@@ -12,7 +12,7 @@ describe("bundled homewear character", () => {
   });
 
   it("keeps the shared resolution and non-overlapping clips for all states", () => {
-    for (const form of builtinManifest.forms.filter((item) => item.id !== "codex")) {
+    for (const form of builtinManifest.forms.filter((item) => item.id === "default")) {
       expect(
         Object.keys(form.clips)
           .filter((key) => !key.startsWith("form-to-"))
@@ -162,7 +162,9 @@ describe("bundled homewear character", () => {
           occupied.add(slot);
         }
       }
-      expect(occupied.size).toBe(1146);
+      const claudeChange = form.clips["form-to-claude"];
+      if (!claudeChange) throw new Error("Missing homewear to Claude Code change");
+      expect(occupied.size).toBe(1146 + claudeChange.frames);
       expect(form.clips["form-to-codex"]).toMatchObject({
         image: "costume-change.webp",
         frames: 74,
@@ -188,6 +190,40 @@ describe("bundled homewear character", () => {
       frames: 76,
       looping: false,
     });
-    expect(codex.clips["form-to-claude"]).toEqual(codex.clips["form-to-default"]);
+    expect(codex.clips["form-to-claude"]?.image).toBe("claude-codex-change.webp");
+  });
+
+  it("uses the Claude Code outfit for all eight states and all four costume directions", () => {
+    const form = (id: string) => {
+      const found = builtinManifest.forms.find((candidate) => candidate.id === id);
+      if (!found) throw new Error(`Missing form ${id}`);
+      return found;
+    };
+    const claude = form("claude");
+    expect(claude.image).toBe("claude-idle.webp");
+    for (const key of Object.keys(STATE_LABELS)) {
+      expect(claude.clips[key]).toMatchObject({
+        fps: 24,
+        looping: !["done", "notification"].includes(key),
+      });
+      expect(claude.clips[key]?.frames).toBeGreaterThan(1);
+    }
+    for (const [source, target, page] of [
+      ["default", "claude", "claude-homewear-change.webp"],
+      ["claude", "default", "claude-homewear-change.webp"],
+      ["codex", "claude", "claude-codex-change.webp"],
+      ["claude", "codex", "claude-codex-change.webp"],
+    ] as const) {
+      const change = form(source).clips[`form-to-${target}`];
+      expect(change).toMatchObject({ image: page, fps: 24, looping: false });
+      expect(change).not.toEqual(form(target).clips[`form-to-${source}`]);
+      expect(builtinAssetUrl(page)).toContain(page);
+    }
+    for (const [key, clip] of Object.entries(claude.clips)) {
+      if (key.startsWith("form-to-")) continue;
+      const page = clip.image ?? claude.image;
+      expect(page).toMatch(/^claude-/);
+      expect(builtinAssetUrl(page)).toContain(page);
+    }
   });
 });

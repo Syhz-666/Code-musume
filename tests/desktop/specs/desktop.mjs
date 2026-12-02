@@ -1302,6 +1302,67 @@ describe("Actual desktop event chain and settings", () => {
       await pet({ renderer, form: "codex", atlas: "codex-idle.png", animationRunning: false });
     }
   });
+  it("plays all Claude Code costume directions and renders its eight states", async () => {
+    const view = () => browser.execute(() => ({ ...document.querySelector("#app").dataset }));
+    for (const renderer of ["pixi", "dom"]) {
+      const config = { ...initialConfig, renderer, reducedMotion: false, formLock: "default" };
+      await selectWindow("settings");
+      await nativeInvoke("set_config", { config });
+      await pet({ renderer, form: "default", atlas: "spritesheet.png" });
+      for (const [source, target, page, idle] of [
+        ["default", "claude", "claude-homewear-change.webp", "claude-idle.webp"],
+        ["claude", "codex", "claude-codex-change.webp", "codex-idle.png"],
+        ["codex", "claude", "claude-codex-change.webp", "claude-idle.webp"],
+        ["claude", "default", "claude-homewear-change.webp", "spritesheet.png"],
+      ]) {
+        await nativeInvoke("set_config", { config: { ...config, formLock: target } });
+        await browser.waitUntil(
+          async () => {
+            const frame = await view();
+            return (
+              frame.visualForm === source &&
+              frame.segment === `form-to-${target}` &&
+              frame.atlas === page &&
+              Number(frame.frame) > 0 &&
+              frame.visualReady === "false"
+            );
+          },
+          { timeoutMsg: `${renderer}: no dedicated costume animation for ${source} to ${target}` },
+        );
+        await pet({ renderer, form: target, atlas: idle });
+      }
+      await nativeInvoke("set_config", {
+        config: { ...config, formLock: "claude", reducedMotion: true },
+      });
+      await pet({ renderer, form: "claude", atlas: "claude-idle.webp", animationRunning: false });
+      await nativeInvoke("set_config", { config: { ...config, formLock: "claude" } });
+      await nativeInvoke("set_animation_preview_enabled", { enabled: true });
+      for (const [state, page] of Object.entries({
+        idle: "idle",
+        thinking: "thinking",
+        working: "work",
+        "waiting-permission": "work",
+        error: "rest",
+        sleeping: "sleeping",
+        notification: "reactions",
+        done: "reactions",
+      })) {
+        await nativeInvoke("set_animation_preview_state", { state });
+        await browser.waitUntil(
+          async () => {
+            const frame = await view();
+            return (
+              frame.displayState === state &&
+              frame.visualState === state &&
+              frame.atlas === `claude-${page}.webp`
+            );
+          },
+          { timeoutMsg: `${renderer}: wrong Claude Code artwork for ${state}` },
+        );
+      }
+      await nativeInvoke("set_animation_preview_enabled", { enabled: false });
+    }
+  });
   it("keeps Codex gestures held and sequences interrupted state changes", async () => {
     const clearFrames = () =>
       browser.execute(() => {

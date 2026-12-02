@@ -238,6 +238,18 @@ pub fn asset_page(id: &str, form: &str, image: Option<&str>) -> Result<String, S
             "thinking.png" => include_bytes!("../../assets/builtin/thinking.png"),
             "working.png" => include_bytes!("../../assets/builtin/working.png"),
             "attention.png" => include_bytes!("../../assets/builtin/attention.png"),
+            "claude-codex-change.webp" => {
+                include_bytes!("../../assets/builtin/claude-codex-change.webp")
+            }
+            "claude-homewear-change.webp" => {
+                include_bytes!("../../assets/builtin/claude-homewear-change.webp")
+            }
+            "claude-idle.webp" => include_bytes!("../../assets/builtin/claude-idle.webp"),
+            "claude-reactions.webp" => include_bytes!("../../assets/builtin/claude-reactions.webp"),
+            "claude-sleeping.webp" => include_bytes!("../../assets/builtin/claude-sleeping.webp"),
+            "claude-rest.webp" => include_bytes!("../../assets/builtin/claude-rest.webp"),
+            "claude-thinking.webp" => include_bytes!("../../assets/builtin/claude-thinking.webp"),
+            "claude-work.webp" => include_bytes!("../../assets/builtin/claude-work.webp"),
             "codex-idle.png" => include_bytes!("../../assets/builtin/codex-idle.png"),
             "codex-reactions.webp" => include_bytes!("../../assets/builtin/codex-reactions.webp"),
             "codex-rest.webp" => include_bytes!("../../assets/builtin/codex-rest.webp"),
@@ -448,8 +460,8 @@ mod tests {
             "error",
             "sleeping",
         ];
-        for form in manifest.forms.iter().filter(|form| form.id != "codex") {
-            assert_eq!(form.clips.len(), states.len() + 13);
+        for form in manifest.forms.iter().filter(|form| form.id == "default") {
+            assert_eq!(form.clips.len(), states.len() + 14);
             for state in &states {
                 let clip = &form.clips[*state];
                 if *state == "thinking" {
@@ -626,11 +638,17 @@ mod tests {
             }
             frame
         };
-        let codex_pose = visible_cell(&codex_idle, 0);
-        let home_pose = visible_cell(&image, 0);
-        let pages: std::collections::BTreeMap<_, _> = asset_names(codex)
+        let claude = manifest
+            .forms
+            .iter()
+            .find(|form| form.id == "claude")
+            .unwrap();
+        assert_eq!(claude.image, "claude-idle.webp");
+        let pages: BTreeMap<_, _> = [codex, claude]
             .into_iter()
-            .filter(|name| *name != codex.image)
+            .flat_map(asset_names)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
             .map(|name| {
                 let page = decode(&image_bytes(&dir.join(name)).unwrap())
                     .unwrap()
@@ -638,6 +656,19 @@ mod tests {
                 (name, page)
             })
             .collect();
+        let poses = BTreeMap::from([
+            ("default", visible_cell(&image, 0)),
+            ("codex", visible_cell(&codex_idle, 0)),
+            ("claude", visible_cell(&pages[claude.image.as_str()], 0)),
+        ]);
+        for name in asset_names(claude) {
+            assert!(
+                asset_page("builtin", "claude", Some(name))
+                    .unwrap()
+                    .starts_with("data:image/webp;base64,"),
+                "{name} is unavailable to the desktop renderer"
+            );
+        }
         let bound_clip = |form_id: &str, key: &str| {
             let current = manifest
                 .forms
@@ -652,39 +683,105 @@ mod tests {
                 visible_cell(page, start + clip.frames - 1),
             )
         };
-        for state in [
-            "thinking",
-            "working",
-            "waiting-permission",
-            "error",
-            "sleeping",
+        let claude_pose = &poses["claude"];
+        assert!(bound_clip("claude", "idle") == (claude_pose.clone(), claude_pose.clone()));
+        let idle_page = &pages[claude.image.as_str()];
+        let idle = &claude.clips["idle"];
+        let start = idle.row * claude.columns + idle.column;
+        let last = start + idle.frames - 1;
+        assert_eq!(idle.frames, 243);
+        for (key, count) in [
+            ("idle", 243),
+            ("sleeping-enter", 63),
+            ("sleeping", 123),
+            ("sleeping-exit", 63),
         ] {
-            let (first, last) = bound_clip("codex", state);
-            assert!(first == last, "{state} loop must meet at the same pose");
-            assert_eq!(
-                bound_clip("codex", &format!("{state}-enter")),
-                (codex_pose.clone(), first.clone())
-            );
-            assert_eq!(
-                bound_clip("codex", &format!("{state}-exit")),
-                (first, codex_pose.clone())
+            let clip = &claude.clips[key];
+            assert_eq!(clip.frames, count);
+            assert_eq!(clip.fps, 24.0);
+            let page = &pages[clip.image.as_deref().unwrap_or(&claude.image)];
+            let first = clip.row * claude.columns + clip.column;
+            let base = visible_cell(page, first);
+            // Hair and clothing must retain silhouette motion outside the face.
+            assert!(
+                (1..count).step_by(5).any(|offset| {
+                    let frame = visible_cell(page, first + offset);
+                    (90..180).any(|y| {
+                        (0..frame.width())
+                            .filter(|&x| {
+                                base.get_pixel(x, y)[3].abs_diff(frame.get_pixel(x, y)[3]) > 80
+                            })
+                            .count()
+                            >= 2
+                    })
+                }),
+                "Claude {key} lost body motion"
             );
         }
-        for state in ["notification", "done"] {
-            assert_eq!(
-                bound_clip("codex", state),
-                (codex_pose.clone(), codex_pose.clone())
+        for slot in [start + 1, start + 2, last - 2, last - 1] {
+            let neighbor = visible_cell(idle_page, slot);
+            let (change, samples) = claude_pose
+                .pixels()
+                .zip(neighbor.pixels())
+                .filter(|(a, b)| a[3].max(b[3]) > 5)
+                .fold((0_u64, 0_u64), |(change, samples), (a, b)| {
+                    let rgb = (0..3)
+                        .map(|i| {
+                            let left = u32::from(a[i]) * u32::from(a[3]);
+                            let right = u32::from(b[i]) * u32::from(b[3]);
+                            u64::from(left.abs_diff(right))
+                        })
+                        .sum::<u64>();
+                    let alpha = u64::from(a[3].abs_diff(b[3])) * 255;
+                    (change + rgb + alpha, samples + 4)
+                });
+            let mean = change as f64 / (255 * samples) as f64;
+            assert!(
+                mean < 2.5,
+                "Claude idle frame {slot} flashes at the loop join: {mean}"
             );
         }
-        for form_id in ["default", "claude"] {
-            assert_eq!(
-                bound_clip(form_id, "form-to-codex"),
-                (home_pose.clone(), codex_pose.clone())
-            );
-            assert_eq!(
-                bound_clip("codex", &format!("form-to-{form_id}")),
-                (codex_pose.clone(), home_pose.clone())
-            );
+        for form_id in ["codex", "claude"] {
+            let pose = &poses[form_id];
+            for state in [
+                "thinking",
+                "working",
+                "waiting-permission",
+                "error",
+                "sleeping",
+            ] {
+                let (first, last) = bound_clip(form_id, state);
+                assert!(
+                    first == last,
+                    "{form_id} {state} loop must meet at the same pose"
+                );
+                assert!(
+                    bound_clip(form_id, &format!("{state}-enter")) == (pose.clone(), first.clone()),
+                    "{form_id} {state} entry must meet the held pose"
+                );
+                assert!(
+                    bound_clip(form_id, &format!("{state}-exit")) == (first, pose.clone()),
+                    "{form_id} {state} exit must end in idle"
+                );
+            }
+            for state in ["notification", "done"] {
+                assert!(
+                    bound_clip(form_id, state) == (pose.clone(), pose.clone()),
+                    "{form_id} {state} must start and end in idle"
+                );
+            }
+        }
+        for source in ["default", "codex", "claude"] {
+            for target in ["default", "codex", "claude"]
+                .into_iter()
+                .filter(|target| *target != source)
+            {
+                assert!(
+                    bound_clip(source, &format!("form-to-{target}"))
+                        == (poses[source].clone(), poses[target].clone()),
+                    "{source} to {target} must join both forms' idle poses"
+                );
+            }
         }
         assert!(
             asset_page("builtin", "default", Some("costume-change.webp"))

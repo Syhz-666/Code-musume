@@ -1,7 +1,10 @@
-# 内置角色 · 居家睡衣
+# 内置角色图集
 
-`musume.json`、`spritesheet.png`、`thinking.png`、`working.png` 与 `attention.png` 是正式运行时素材。应用构建直接读取这里的清单和图片。
-Rust 通过 `include_str!` / `include_bytes!` 打包，浏览器预览使用同一份清单和 PNG。
+`musume.json` 指定居家睡衣、Claude Code 和 Codex 三个形态的图集与动作。桌面应用与浏览器预览使用同一份清单和 PNG／WebP 文件。
+
+Claude Code 的八态使用 `claude-idle.webp`、`claude-thinking.webp`、`claude-work.webp`、`claude-reactions.webp`、`claude-rest.webp` 和 `claude-sleeping.webp`。与睡衣、Codex 的四个换装方向分别取自独立原片，打包于 `claude-homewear-change.webp` 和 `claude-codex-change.webp`。持有设计母图和原片时，可用 `python tools/build-claude-atlas.py --install` 重建。
+
+## 居家睡衣制作记录
 
 - 基础图集：3072 × 3328，16 列 × 16 行；思考图集：3072 × 2912，16 列 × 14 行。单格保持 192 × 208，透明 RGBA。
 - 待机：243 帧，24fps，10.125 秒一轮，按行跨列连续存放在编号 0–242 的格子中。
@@ -12,8 +15,6 @@ Rust 通过 `include_str!` / `include_bytes!` 打包，浏览器预览使用同�
 - `row` 与 `column` 是动作起始格；之后按从左到右、从上到下读取 `frames` 个格子。旧包缺少 `column` 时按 0 处理。
 - `Clip.image` 可选，缺省使用形态的 `image`；有值时使用该页。所有页采用同一帧格与列数；旧单页角色包保持兼容。
 - “减少动画”直接显示对应持续段首帧。思考为手靠下巴，工作为双手在腰前，等待为抬手定姿。
-- `default`、`claude`、`codex` 暂时共用这套睡衣，保留原有形态 ID 和映射兼容性。
-- 不添加未经设计的换装、精灵或点击动作；现有团子绘制逻辑保留作资源加载失败时的回退。
 
 ## 制作记录
 

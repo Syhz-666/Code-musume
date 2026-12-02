@@ -587,7 +587,8 @@ function draw() {
   }
   const preparingCostume = animate && formPending() && costumeClip();
   const sequenced =
-    loadedCharacter === "builtin" && (form.id === "codex" || Boolean(preparingCostume));
+    loadedCharacter === "builtin" &&
+    (form.id === "codex" || form.id === "claude" || Boolean(preparingCostume));
   const paintedForm = costumeChange?.from ?? form;
   const sample =
     costumeChange && changeSample

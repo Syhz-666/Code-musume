@@ -1,5 +1,13 @@
 import type { CharacterManifest, Clip } from "@code-musume/protocol";
 import attentionUrl from "../assets/builtin/attention.png";
+import claudeCodexChangeUrl from "../assets/builtin/claude-codex-change.webp";
+import claudeHomewearChangeUrl from "../assets/builtin/claude-homewear-change.webp";
+import claudeIdleUrl from "../assets/builtin/claude-idle.webp";
+import claudeReactionsUrl from "../assets/builtin/claude-reactions.webp";
+import claudeSleepingUrl from "../assets/builtin/claude-sleeping.webp";
+import claudeRestUrl from "../assets/builtin/claude-rest.webp";
+import claudeThinkingUrl from "../assets/builtin/claude-thinking.webp";
+import claudeWorkUrl from "../assets/builtin/claude-work.webp";
 import codexIdleUrl from "../assets/builtin/codex-idle.png";
 import codexReactionsUrl from "../assets/builtin/codex-reactions.webp";
 import codexRestUrl from "../assets/builtin/codex-rest.webp";
@@ -29,6 +37,14 @@ export function builtinAssetUrl(image: string) {
   if (image === "thinking.png") return thinkingUrl;
   if (image === "working.png") return workingUrl;
   if (image === "attention.png") return attentionUrl;
+  if (image === "claude-codex-change.webp") return claudeCodexChangeUrl;
+  if (image === "claude-homewear-change.webp") return claudeHomewearChangeUrl;
+  if (image === "claude-idle.webp") return claudeIdleUrl;
+  if (image === "claude-reactions.webp") return claudeReactionsUrl;
+  if (image === "claude-sleeping.webp") return claudeSleepingUrl;
+  if (image === "claude-rest.webp") return claudeRestUrl;
+  if (image === "claude-thinking.webp") return claudeThinkingUrl;
+  if (image === "claude-work.webp") return claudeWorkUrl;
   if (image === "codex-idle.png") return codexIdleUrl;
   if (image === "codex-reactions.webp") return codexReactionsUrl;
   if (image === "codex-rest.webp") return codexRestUrl;
