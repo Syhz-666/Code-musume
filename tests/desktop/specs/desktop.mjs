@@ -98,7 +98,38 @@ describe("Actual desktop event chain and settings", () => {
       await pet({ renderer, state: "idle" });
       await screenshot(`${renderer}-idle`);
       await hook(cc, "UserPromptSubmit");
-      await pet({ state: "thinking", agent: cc, form: "claude" }, { latency: true });
+      await pet(
+        {
+          state: "thinking",
+          agent: cc,
+          form: "claude",
+          atlas: "claude-thinking.webp",
+          frameCount: 54,
+        },
+        { latency: true },
+      );
+      const claudeImages = await browser.execute(() =>
+        performance
+          .getEntriesByType("resource")
+          .map((entry) => new URL(entry.name).pathname.split("/").pop())
+          .filter((name) => name?.startsWith("claude-") && name.endsWith(".webp")),
+      );
+      assert(claudeImages.some((name) => name.startsWith("claude-thinking")));
+      assert(
+        claudeImages.every((name) => name.startsWith("claude-thinking")),
+        `First Claude frame loaded unrelated artwork: ${claudeImages.join(", ")}`,
+      );
+      await hook(cc, "PreToolUse", { tool_use_id: "first-claude-work" });
+      await pet(
+        { state: "working", visualForm: "claude", atlas: "claude-work.webp", frameCount: 79 },
+        { latency: true },
+      );
+      await hook(cc, "PostToolUse", { tool_use_id: "first-claude-work" });
+      await pet({ state: "thinking", visualForm: "claude", atlas: "claude-thinking.webp" });
+      // Reviewed screenshots depict the homewear skin; Claude has its own eight-state suite.
+      const config = await nativeInvoke("get_config");
+      await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });
+      await pet({ state: "thinking", agent: cc, visualForm: "default", atlas: "thinking.png" });
       await screenshot(`${renderer}-thinking`);
       await hook(cc, "PreToolUse", { tool_use_id: "one", tool_name: "Read" });
       await pet({ state: "working" }, { latency: true });
@@ -646,7 +677,7 @@ describe("Actual desktop event chain and settings", () => {
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       await nativeInvoke("reset_sessions");
-      const config = await nativeInvoke("get_config");
+      const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
       await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } });
       await pet({ renderer, state: "idle", frameCount: 243, animationRunning: true });
       const initial = Number(
@@ -702,7 +733,7 @@ describe("Actual desktop event chain and settings", () => {
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       await nativeInvoke("reset_sessions");
-      const config = await nativeInvoke("get_config");
+      const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
       await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } });
       await pet({ state: "idle", renderer, visualReady: true });
       await hook(cc, "UserPromptSubmit");
@@ -896,7 +927,7 @@ describe("Actual desktop event chain and settings", () => {
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       await nativeInvoke("reset_sessions");
-      const config = await nativeInvoke("get_config");
+      const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
       await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } });
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
       await hook(cc, "UserPromptSubmit");

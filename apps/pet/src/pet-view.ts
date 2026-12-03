@@ -276,6 +276,58 @@ function syncCharacter(immediate: boolean) {
     return;
   characterLoad = loadCharacter(visualTarget);
 }
+function cachePage(key: string, image: HTMLImageElement, url: string) {
+  atlases.set(key, { image, url, texture: config.renderer === "dom" ? null : Texture.from(image) });
+}
+const pendingPages = new Map<string, Promise<void>>();
+function loadBuiltinPage(name: string) {
+  const pending = pendingPages.get(name);
+  if (pending) return pending;
+  const url = builtinAssetUrl(name);
+  const image = new Image();
+  image.src = url;
+  const load = image
+    .decode()
+    .then(() => {
+      if (loadedCharacter === "builtin") cachePage(`builtin:${name}`, image, url);
+    })
+    .finally(() => pendingPages.delete(name));
+  pendingPages.set(name, load);
+  return load;
+}
+function builtinPageReady(imageName: string) {
+  if (loadedCharacter !== "builtin" || atlases.has(`builtin:${imageName}`)) return true;
+  poseReady = false;
+  if (!pendingPages.has(imageName)) {
+    const epoch = loadEpoch;
+    void loadBuiltinPage(imageName)
+      .then(() => {
+        if (epoch === loadEpoch) apply(current);
+      })
+      .catch(() => {
+        if (epoch !== loadEpoch) return;
+        form = null;
+        showFallback(true);
+        apply(current);
+      });
+  }
+  return false;
+}
+function showFallback(fallback: boolean) {
+  if (blob) blob.visible = fallback;
+  if (sprite) sprite.visible = !fallback;
+  const el = stageNode.querySelector<HTMLElement>(".dom-pet");
+  const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
+  if (el) el.style.display = fallback ? "block" : "none";
+  if (ds && fallback) ds.style.display = "none";
+}
+function firstPage(target: CharacterForm, action: string, animate: boolean) {
+  const first =
+    target.clips[`${action}-${animate ? "enter" : "still"}`] ??
+    target.clips[action] ??
+    target.clips.idle;
+  return first?.image ?? target.image;
+}
 async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, playCostume = false) {
   const previous = form;
   const canPlayChange = playCostume && characterReady && loadedCharacter === p.characterId;
@@ -304,12 +356,18 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
   let selectedForm = target;
   const changeKey = `form-to-${target?.id ?? ""}`;
   const changeClip = canPlayChange && previous?.id !== target?.id && previous?.clips[changeKey];
-  const names = target
-    ? new Set([
-        target.image,
-        ...Object.values(target.clips).map((clip) => clip.image ?? target.image),
-      ])
-    : new Set<string>();
+  // Built-in forms share large atlas pages. Decode the incoming pose first.
+  // Imported packs keep the full validation/fallback path.
+  const names = new Set<string>();
+  if (target?.image) {
+    if (p.characterId === "builtin") {
+      names.add(firstPage(target, visualTarget.state, !reduced()));
+      if (changeClip && previous && !reduced()) names.add(changeClip.image ?? previous.image);
+    } else {
+      names.add(target.image);
+      for (const clip of Object.values(target.clips)) names.add(clip.image ?? target.image);
+    }
+  }
   const reuseAssets = [...names].every((name) => atlases.has(`${p.characterId}:${name}`));
   if ((!reuseAssets && !changeClip) || loadedCharacter !== p.characterId) {
     if (sprite) sprite.visible = false;
@@ -328,23 +386,19 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
         [...names].map(async (name) => {
           const key = `${p.characterId}:${name}`;
           if (atlases.has(key)) return;
-          const source = isTauri()
-            ? await invoke<string>("get_character_asset", {
-                id: p.characterId,
-                form: target.id,
-                image: name,
-              })
-            : builtinAssetUrl(name);
-          if (epoch !== loadEpoch) return;
+          if (p.characterId === "builtin") {
+            await loadBuiltinPage(name);
+            return;
+          }
+          const source = await invoke<string>("get_character_asset", {
+            id: p.characterId,
+            form: target.id,
+            image: name,
+          });
           const image = new Image();
           image.src = source;
           await image.decode();
-          if (epoch !== loadEpoch) return;
-          atlases.set(key, {
-            image,
-            url: source,
-            texture: config.renderer === "dom" ? null : Texture.from(image),
-          });
+          if (epoch === loadEpoch) cachePage(key, image, source);
         }),
       );
     } catch {
@@ -369,13 +423,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
       playback: new CostumePlayback(performance.now(), changeClip.frames, changeClip.fps),
     };
   }
-  const builtin = !form?.image || !atlases.has(`${p.characterId}:${form.image}`);
-  if (blob) blob.visible = builtin;
-  if (sprite) sprite.visible = !builtin;
-  const el = stageNode.querySelector<HTMLElement>(".dom-pet"),
-    ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
-  if (el) el.style.display = form?.image ? "none" : "block";
-  if (ds && !form?.image) ds.style.display = "none";
+  showFallback(!form?.image);
   characterReady = true;
   draw();
   app?.render();
@@ -590,6 +638,9 @@ function draw() {
     loadedCharacter === "builtin" &&
     (form.id === "codex" || form.id === "claude" || Boolean(preparingCostume));
   const paintedForm = costumeChange?.from ?? form;
+  const requested = preparingCostume ? "idle" : action;
+  // Start the clip clock only once its first frame can actually be painted.
+  if (!costumeChange && !builtinPageReady(firstPage(form, requested, animate))) return;
   const sample =
     costumeChange && changeSample
       ? {
@@ -602,13 +653,7 @@ function draw() {
           ready: false,
           transitioning: true,
         }
-      : playback.sample(
-          form.clips,
-          preparingCostume ? "idle" : action,
-          elapsed,
-          animate,
-          sequenced,
-        );
+      : playback.sample(form.clips, requested, elapsed, animate, sequenced);
   if (!sample) return;
   const { clip } = sample;
   const atNeutral = Boolean(
@@ -616,6 +661,7 @@ function draw() {
   );
   const index = atNeutral ? 0 : sample.index;
   const imageName = clip.image ?? paintedForm.image;
+  if (!builtinPageReady(imageName)) return;
   const atlas = atlases.get(`${current.characterId}:${imageName}`);
   if (!atlas) return;
   transition.paint(

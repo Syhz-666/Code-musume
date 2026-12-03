@@ -34,8 +34,8 @@ function isNavigationTimeout(error) {
 export async function refreshWindow(label) {
   await browser.waitUntil(async () => (await browser.getWindowHandles()).includes(label));
   await browser.switchToWindow(label);
-  // Identify the outgoing document without requiring its application to be ready.
-  const previous = await browser.execute(() => performance.timeOrigin);
+  // WebDriver and both WebViews use the same machine clock. The outgoing page may be busy.
+  const refreshStarted = Date.now();
   await browser.refresh();
   await browser.waitUntil(
     async () => {
@@ -43,12 +43,12 @@ export async function refreshWindow(label) {
         await browser.switchToWindow(label);
         return await browser.execute(
           (origin, target) =>
-            performance.timeOrigin !== origin &&
+            performance.timeOrigin >= origin &&
             window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label === target &&
             (target === "pet"
               ? !!document.querySelector("#app")?.dataset.instance
               : !!document.querySelector('[data-testid="settings"]')),
-          previous,
+          refreshStarted,
           label,
         );
       } catch (error) {
