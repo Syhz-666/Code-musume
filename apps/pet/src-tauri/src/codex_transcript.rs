@@ -312,8 +312,19 @@ fn turn_boundary(row: &Row<'_>, turn: &str) -> Option<bool> {
 fn rollout_name(path: &Path, session: &str) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| {
-            name.starts_with("rollout-") && name.ends_with(&format!("-{session}.jsonl"))
+        .and_then(|name| name.strip_prefix("rollout-")?.strip_suffix(".jsonl"))
+        .is_some_and(|stem| {
+            // Some rollouts append a second UUID. Only the first identifies the session.
+            let primary = match stem.split_once('_') {
+                Some((primary, suffix))
+                    if suffix.len() == 36 && uuid::Uuid::parse_str(suffix).is_ok() =>
+                {
+                    primary
+                }
+                Some(_) => return false,
+                None => stem,
+            };
+            primary.ends_with(&format!("-{session}"))
         })
 }
 
@@ -375,6 +386,52 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.home);
         }
+    }
+
+    #[test]
+    fn fork_rollout_uses_primary_session_and_only_reads_new_matching_turn_text() {
+        let rows: Vec<_> = ROWS.lines().collect();
+        let parent = uuid::Uuid::new_v4().to_string();
+        let suffix = uuid::Uuid::new_v4().to_string();
+        let parent_turn = uuid::Uuid::new_v4().to_string();
+        let header =
+            json!({"type":"session_meta","payload":{"id":SESSION,"forked_from_id":parent}});
+        let mut fixture = Fixture::new(&format!(
+            "{header}\n{}\n{}\n",
+            rows[1].replace(TURN, &parent_turn),
+            rows[3]
+        ));
+        let path = fixture.path.with_file_name(format!(
+            "rollout-2026-11-25T14-00-00-{SESSION}_{suffix}.jsonl"
+        ));
+        fs::rename(&fixture.path, &path).unwrap();
+        fixture.path = path;
+        for other in [&parent, &suffix] {
+            assert!(matches!(
+                Transcript::open_in(&fixture.home.join("sessions"), &fixture.path, other, TURN),
+                Err("invalid-transcript-path")
+            ));
+        }
+        let mut tail = fixture.open(TURN).unwrap();
+        fixture.append(&format!("{}\n", rows[3]));
+        assert!(tail.read().unwrap().0.is_empty());
+        fixture.append(&format!("{}\n{}\n{}\n", rows[1], rows[3], rows[6]));
+        let (messages, _) = tail.read().unwrap();
+        assert!(
+            matches!(&messages[..], [p, f] if p.kind == BanterKind::Progress && f.kind == BanterKind::Completion)
+        );
+        assert!(messages
+            .iter()
+            .all(|p| p.session == SESSION && p.turn == TURN));
+        fs::write(
+            &fixture.path,
+            format!("{}\n", rows[0].replace(SESSION, &parent)),
+        )
+        .unwrap();
+        assert!(matches!(
+            fixture.open(TURN),
+            Err("transcript-session-unverified")
+        ));
     }
 
     #[test]
