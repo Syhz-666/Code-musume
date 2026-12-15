@@ -62,7 +62,7 @@ fn open_settings(app: &AppHandle) -> Result<(), String> {
         let builder =
             WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
                 .title("代码娘 · 设置")
-                .inner_size(850.0, 760.0)
+                .inner_size(969.0, 687.0)
                 .min_inner_size(640.0, 500.0);
         #[cfg(feature = "e2e")]
         let builder = e2e_environment::configure_window(builder, app)?;
@@ -123,7 +123,16 @@ fn hook_options(
     cwd: Option<String>,
 ) -> Result<installer::Options, String> {
     let root = if scope == "user" {
-        PathBuf::from(std::env::var_os("USERPROFILE").ok_or("找不到用户目录")?)
+        // Opening settings checks user hooks immediately. Keep the desktop test
+        // build isolated even if the host has already installed both agents.
+        #[cfg(feature = "e2e")]
+        {
+            runtime::data_dir().join("hook-profile")
+        }
+        #[cfg(not(feature = "e2e"))]
+        {
+            PathBuf::from(std::env::var_os("USERPROFILE").ok_or("找不到用户目录")?)
+        }
     } else if scope == "project" {
         let p = PathBuf::from(cwd.ok_or("请填写项目目录")?);
         if !p.is_absolute() || !p.is_dir() {

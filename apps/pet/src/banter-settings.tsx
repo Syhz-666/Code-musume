@@ -1,6 +1,7 @@
 import type { BanterConfig, BanterStatus, BanterUsage } from "@code-musume/protocol";
 import { useEffect, useState } from "react";
-import { invoke } from "./bridge";
+import { invoke, isTauri } from "./bridge";
+import { Icon } from "./settings-art";
 
 function Usage({ usage }: { usage: BanterUsage }) {
   const number = (value: number | null) => value ?? "未知";
@@ -26,6 +27,18 @@ export function BanterSettings() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (!isTauri()) {
+      setDraft({
+        enabled: false,
+        idleEnabled: false,
+        protocol: "open-ai",
+        baseUrl: "",
+        model: "",
+        nickname: "",
+        promptCache: false,
+      });
+      return;
+    }
     let stopped = false;
     async function refresh() {
       try {
@@ -49,9 +62,9 @@ export function BanterSettings() {
     };
   }, []);
 
-  if (!draft || !status) return <p role="status">{feedback || "正在读取设置…"}</p>;
+  if (!draft) return <p role="status">{feedback || "正在读取设置…"}</p>;
   const sameAddress =
-    draft.protocol === status.config.protocol &&
+    draft.protocol === status?.config.protocol &&
     draft.baseUrl.trim().replace(/\/+$/, "") === status.config.baseUrl;
   const endpoint = `${draft.baseUrl.trim().replace(/\/+$/, "")}/${draft.protocol === "anthropic" ? "messages" : "chat/completions"}`;
 
@@ -87,120 +100,168 @@ export function BanterSettings() {
   }
 
   return (
-    <section className="panel" data-testid="banter-settings">
-      <h2>工作碎碎念</h2>
-      <p>
-        开启后，会把选取的工作进度、最终回复、工作状态和昵称发送给所填服务。工作中两分钟没有新进展时，可能请模型生成陪伴短句。每轮结束可能额外请求一次小结。回复可能包含代码或私人信息。
-      </p>
-      <fieldset disabled={busy} className="banter-fields">
-        <label>
-          <input
-            type="checkbox"
-            checked={draft.enabled}
-            onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-          />
-          开启工作碎碎念
-        </label>
-        <label>
-          接口类型
-          <select
-            value={draft.protocol}
-            onChange={(e) => {
-              const protocol = e.target.value === "anthropic" ? "anthropic" : "open-ai";
-              setKey("");
-              setDraft({ ...draft, protocol, promptCache: false });
-            }}
-          >
-            <option value="open-ai">OpenAI 兼容</option>
-            <option value="anthropic">Anthropic 兼容</option>
-          </select>
-        </label>
-        <label>
-          API 基础地址
-          <input
-            value={draft.baseUrl}
-            placeholder="https://api.example.com/v1"
-            onChange={(e) => {
-              setKey("");
-              setDraft({ ...draft, baseUrl: e.target.value });
-            }}
-          />
-        </label>
-        {draft.baseUrl && <p className="banter-endpoint">请求地址 {endpoint}</p>}
-        <label>
-          模型名
-          <input
-            value={draft.model}
-            onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-          />
-        </label>
-        <label>
-          API Key
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={key}
-            placeholder={sameAddress && status.hasKey ? "已保存，留空沿用" : "填写该地址的密钥"}
-            onChange={(e) => setKey(e.target.value)}
-          />
-        </label>
-        <label>
-          昵称
-          <input
-            value={draft.nickname}
-            onChange={(e) => setDraft({ ...draft, nickname: e.target.value })}
-          />
-        </label>
-        {draft.protocol === "anthropic" && (
-          <label>
+    <section className="banter" data-testid="banter-settings">
+      <fieldset disabled={busy}>
+        <div className="panel banter-switches">
+          <label className="toggle-row">
+            <Icon name="sessions" />
+            <span>
+              <strong>工作碎碎念</strong>
+              <small>
+                把选取的进度、最终回复、工作状态和昵称发给模型，内容可能含代码或隐私。两分钟无进展时可能请求一句陪伴，结束时可能多请求一次小结。
+              </small>
+            </span>
             <input
               type="checkbox"
-              checked={draft.promptCache}
-              onChange={(e) => setDraft({ ...draft, promptCache: e.target.checked })}
+              data-testid="banter-enabled"
+              checked={draft.enabled}
+              onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
             />
-            服务支持 Anthropic 提示缓存
           </label>
-        )}
-        <label>
-          <input
-            type="checkbox"
-            checked={draft.idleEnabled}
-            onChange={(e) => setDraft({ ...draft, idleEnabled: e.target.checked })}
-          />
-          开启空闲碎碎念
-        </label>
-        <small>
-          清醒空闲时每 30 秒掷一次骰，平均约 3 分钟请求一次。只发送角色设定、昵称和近期闲聊。
-        </small>
-        <div className="actions">
-          <button type="button" onClick={() => void run("save")}>
-            保存
-          </button>
-          <button
-            type="button"
-            disabled={!sameAddress || !status.hasKey}
-            onClick={() => void run("delete")}
-          >
-            删除密钥
-          </button>
-          <button type="button" onClick={() => void run("test")}>
-            测试连接
-          </button>
-          <button type="button" onClick={() => void run("preview")}>
-            角色台词预览
-          </button>
+          <label className="toggle-row">
+            <Icon name="heart" />
+            <span>
+              <strong>空闲碎碎念</strong>
+              <small>
+                清醒空闲时每 30 秒掷骰，平均约 3 分钟请求一次。仅发送角色设定、昵称和近期闲聊。
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              data-testid="banter-idle"
+              checked={draft.idleEnabled}
+              onChange={(e) => setDraft({ ...draft, idleEnabled: e.target.checked })}
+            />
+          </label>
         </div>
-        <small>测试与预览使用固定样例，可能产生少量费用。</small>
+        <div className="panel">
+          <h3>
+            <Icon name="sparkle" />
+            模型服务
+          </h3>
+          <div className="form-grid">
+            <label>
+              接口类型
+              <select
+                value={draft.protocol}
+                onChange={(e) => {
+                  const protocol = e.target.value === "anthropic" ? "anthropic" : "open-ai";
+                  setKey("");
+                  setDraft({ ...draft, protocol, promptCache: false });
+                }}
+              >
+                <option value="open-ai">OpenAI 兼容</option>
+                <option value="anthropic">Anthropic 兼容</option>
+              </select>
+            </label>
+            <label>
+              模型名
+              <input
+                data-testid="banter-model"
+                value={draft.model}
+                placeholder="填写服务支持的模型名"
+                onChange={(e) => setDraft({ ...draft, model: e.target.value })}
+              />
+            </label>
+            <label className="wide">
+              API 基础地址
+              <input
+                data-testid="banter-url"
+                value={draft.baseUrl}
+                placeholder="https://api.example.com/v1"
+                onChange={(e) => {
+                  setKey("");
+                  setDraft({ ...draft, baseUrl: e.target.value });
+                }}
+              />
+              {draft.baseUrl && <small className="endpoint">请求地址 {endpoint}</small>}
+            </label>
+            <label>
+              API Key
+              <input
+                data-testid="banter-key"
+                type="password"
+                autoComplete="new-password"
+                value={key}
+                placeholder={sameAddress && status.hasKey ? "已保存，留空沿用" : "填写该地址的密钥"}
+                onChange={(e) => setKey(e.target.value)}
+              />
+            </label>
+            <label>
+              你的昵称
+              <input
+                data-testid="banter-nickname"
+                value={draft.nickname}
+                placeholder="想让她怎么称呼你？"
+                onChange={(e) => setDraft({ ...draft, nickname: e.target.value })}
+              />
+            </label>
+            {draft.protocol === "anthropic" && (
+              <label className="toggle-row wide">
+                <strong>服务支持 Anthropic 提示缓存</strong>
+                <input
+                  type="checkbox"
+                  checked={draft.promptCache}
+                  onChange={(e) => setDraft({ ...draft, promptCache: e.target.checked })}
+                />
+              </label>
+            )}
+          </div>
+          <div className="actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={!status}
+              onClick={() => void run("test")}
+            >
+              测试连接
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!status}
+              onClick={() => void run("preview")}
+            >
+              角色台词预览
+            </button>
+            {sameAddress && status.hasKey && (
+              <button type="button" className="text-button" onClick={() => void run("delete")}>
+                删除密钥
+              </button>
+            )}
+            <button
+              type="button"
+              className="banter-save"
+              disabled={!status}
+              onClick={() => void run("save")}
+            >
+              保存
+            </button>
+          </div>
+          <small>测试与预览使用固定样例，可能产生少量费用。</small>
+          {feedback && (
+            <p
+              className={failed ? "notice error" : "notice success"}
+              role={failed ? "alert" : "status"}
+            >
+              {feedback}
+            </p>
+          )}
+        </div>
       </fieldset>
-      {feedback && <p role={failed ? "alert" : "status"}>{feedback}</p>}
-      <p>
-        Codex {status.codexReady ? "已收到进展" : "等待进展"} · Claude Code{" "}
-        {status.claudeReady ? "已找到会话记录" : "等待会话记录"}
-      </p>
-      <p>
-        {status.outcome} · 超长回复已跳过 {status.skippedLong} 条
-      </p>
-      {status.usage && <Usage usage={status.usage} />}
+      {status && (
+        <details className="panel">
+          <summary>服务状态与用量</summary>
+          <p>
+            Codex {status.codexReady ? "已收到进展" : "等待进展"} · Claude Code{" "}
+            {status.claudeReady ? "已找到会话记录" : "等待会话记录"}
+          </p>
+          <p>
+            {status.outcome} · 超长回复已跳过 {status.skippedLong} 条
+          </p>
+          {status.usage && <Usage usage={status.usage} />}
+        </details>
+      )}
     </section>
   );
 }
