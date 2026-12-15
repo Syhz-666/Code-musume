@@ -237,6 +237,7 @@ impl Service {
         {
             self.abort_task(now);
         }
+        self.codex_capture.clear();
         self.clear_work(now);
     }
     fn clear_work(&mut self, now: u64) {
@@ -248,7 +249,15 @@ impl Service {
         self.capture
             .send_replace(enabled.then_some(self.generation));
         self.transcripts.clear();
-        self.codex_capture.clear();
+        // The shared Codex reader also tracks local question cards without a model.
+        for capture in self.codex_capture.values_mut() {
+            capture.backup.clear();
+            capture.final_source = None;
+            capture.seen_progress.clear();
+            if let Some(reader) = &mut capture.transcript {
+                reader.reset_text_capture(enabled);
+            }
+        }
         self.claude_ready = false;
         self.codex_ready = false;
         self.core.reset(enabled);
@@ -292,7 +301,7 @@ impl Service {
         }
     }
     pub fn hook(&mut self, envelope: &EnvelopeV2, engine: &Engine, applied: bool) {
-        if !self.config.enabled || !self.has_key || !applied {
+        if !applied || (envelope.agent != Agent::Codex && !(self.config.enabled && self.has_key)) {
             return;
         }
         let Ok(Some(event)) = normalize(envelope) else {
@@ -353,6 +362,7 @@ impl Service {
         let Some(turn) = engine.active_turn(Agent::Codex, session) else {
             return;
         };
+        let capture_text = self.config.enabled && self.has_key;
         let capture = self.codex_turn(session, turn);
         if capture.transcript.is_some() {
             return;
@@ -366,7 +376,7 @@ impl Service {
             self.codex_transcript_diagnostics.last_issue = Some("missing-transcript-path");
             return;
         };
-        match codex_transcript::Transcript::open(path, session, turn) {
+        match codex_transcript::Transcript::open(path, session, turn, capture_text) {
             Ok(transcript) => {
                 capture.transcript = Some(transcript);
                 self.codex_transcript_diagnostics.opened += 1;
@@ -593,12 +603,17 @@ impl Service {
         disposition
     }
 
-    fn poll_codex(&mut self, engine: &Engine, now: u64) {
+    fn poll_codex(&mut self, engine: &mut Engine, now: u64) {
         let mut batch = Vec::new();
-        for capture in self.codex_capture.values_mut() {
+        for (id, capture) in &mut self.codex_capture {
             if let Some(transcript) = &mut capture.transcript {
+                let before = transcript.questions();
                 match transcript.read() {
                     Ok((messages, issue)) => {
+                        let after = transcript.questions();
+                        if before != after {
+                            engine.update_codex_questions(id, &capture.turn, after, now);
+                        }
                         if let Some(issue) = issue {
                             self.codex_transcript_diagnostics.last_issue = Some(issue);
                         }
@@ -613,6 +628,7 @@ impl Service {
                     }
                     Err(issue) => {
                         capture.transcript = None;
+                        engine.update_codex_questions(id, &capture.turn, Default::default(), now);
                         self.codex_transcript_diagnostics.last_issue = Some(issue);
                     }
                 }
@@ -653,23 +669,7 @@ impl Service {
         Ok(())
     }
 
-    pub fn refresh(
-        &mut self,
-        engine: &Engine,
-        preview: bool,
-        now: u64,
-        dispatch: bool,
-        idle_provider_available: Option<bool>,
-    ) -> BanterProjection {
-        self.core
-            .retain(|key| engine.tracked_sessions().any(|tracked| tracked == key));
-        let finishing = self.core.completion_target().cloned();
-        self.core.retain_finals(|agent, session, turn| {
-            engine.active_turn(agent, session) == Some(turn)
-                || finishing
-                    .as_ref()
-                    .is_some_and(|t| t.0 == agent && t.1 == session && t.2 == turn)
-        });
+    pub fn poll_sources(&mut self, engine: &mut Engine, now: u64, dispatch: bool) {
         self.transcripts.retain(|id, t| {
             engine.active_turn(Agent::ClaudeCode, id) == Some(t.turn())
                 || self
@@ -703,6 +703,25 @@ impl Service {
                 self.progress_from(self.generation, engine, message, now, None);
             }
         }
+    }
+
+    pub fn refresh(
+        &mut self,
+        engine: &Engine,
+        preview: bool,
+        now: u64,
+        dispatch: bool,
+        idle_provider_available: Option<bool>,
+    ) -> BanterProjection {
+        self.core
+            .retain(|key| engine.tracked_sessions().any(|tracked| tracked == key));
+        let finishing = self.core.completion_target().cloned();
+        self.core.retain_finals(|agent, session, turn| {
+            engine.active_turn(agent, session) == Some(turn)
+                || finishing
+                    .as_ref()
+                    .is_some_and(|t| t.0 == agent && t.1 == session && t.2 == turn)
+        });
         let snapshot = engine.snapshot();
         let work = (!preview)
             .then(|| engine.banter_work(self.core.work_target(), now))

@@ -1,5 +1,5 @@
 use code_musume_contracts::*;
-use code_musume_core::engine::CodexApprovals;
+use code_musume_core::engine::{CodexApprovals, CodexQuestions};
 use code_musume_core::Engine;
 use serde_json::{json, Value};
 fn event(
@@ -35,6 +35,103 @@ fn event(
 }
 fn engine() -> Engine {
     Engine::new("test".into(), Config::default())
+}
+#[test]
+fn local_questions_preempt_work_without_treating_automatic_review_as_a_question() {
+    let mut e = engine().require_confirmed_codex_review();
+    let ask = CodexQuestions {
+        blocking: 0,
+        asynchronous: 1,
+    };
+    let cx = Agent::Codex;
+    let tool = json!({"tool_name":"Bash","tool_use_id":"cmd"});
+    for (i, id) in ["one", "two"].into_iter().enumerate() {
+        e.ingest(
+            event(cx, "UserPromptSubmit", id, "t", json!({}), id),
+            i as u64,
+        );
+    }
+    e.ingest(
+        event(cx, "PermissionRequest", "one", "t", tool.clone(), "review"),
+        2,
+    );
+    assert_eq!(e.snapshot().pending_count, 0);
+    assert_eq!(
+        e.latest_diagnostic().unwrap().outcome,
+        "unconfirmed-codex-review"
+    );
+    e.update_codex_questions("one", "old", ask, 3);
+    e.update_codex_questions("missing", "t", ask, 3);
+    assert_eq!(e.snapshot().pending_count, 0);
+    e.update_codex_questions("one", "t", ask, 4);
+    let revision = e.snapshot().revision;
+    e.update_codex_questions("one", "t", ask, 5);
+    assert_eq!(e.snapshot().revision, revision);
+    e.ingest(
+        event(cx, "PreToolUse", "one", "t", tool.clone(), "start"),
+        6,
+    );
+    assert_eq!(e.snapshot().state, DisplayState::WaitingPermission);
+    e.update_codex_questions("two", "t", ask, 7);
+    assert_eq!(e.snapshot().pending_count, 2);
+    e.ingest(event(cx, "PostToolUse", "one", "t", tool, "end"), 8);
+    assert_eq!(e.snapshot().pending_count, 2);
+    e.ingest(event(cx, "Interrupt", "two", "t", json!({}), "cancel"), 9);
+    assert_eq!(e.snapshot().pending_count, 1);
+    e.update_codex_questions("one", "t", CodexQuestions::default(), 10);
+    assert_eq!(e.snapshot().state, DisplayState::Thinking);
+    e.update_codex_questions("one", "t", ask, 11);
+    e.ingest(event(cx, "Stop", "one", "t", json!({}), "stop"), 12);
+    e.update_codex_questions("one", "t", ask, 13);
+    assert_eq!(e.snapshot().pending_count, 0);
+    assert_eq!(e.snapshot().state, DisplayState::Done);
+    assert!(e.take_completed_turn().is_some());
+}
+
+#[test]
+fn desktop_sync_does_not_double_count_or_erase_local_questions() {
+    let mut e = engine().with_codex_approval_sync(true);
+    let ask = CodexQuestions {
+        blocking: 1,
+        asynchronous: 1,
+    };
+    e.ingest(
+        event(Agent::Codex, "UserPromptSubmit", "s", "t", json!({}), "1"),
+        1,
+    );
+    e.update_codex_questions("s", "t", ask, 2);
+    e.update_codex_approvals(
+        "s".into(),
+        Some(CodexApprovals {
+            manual: 1,
+            human_input: 1,
+            automatic: 1,
+        }),
+        3,
+    );
+    assert_eq!(e.snapshot().pending_count, 3);
+    e.update_codex_approvals("s".into(), None, 4);
+    assert_eq!(e.snapshot().pending_count, 2);
+    assert_eq!(e.snapshot().certainty, Certainty::Observed);
+    e.ingest(
+        event(
+            Agent::Codex,
+            "UserPromptSubmit",
+            "s",
+            "next",
+            json!({}),
+            "2",
+        ),
+        5,
+    );
+    e.update_codex_questions("s", "t", ask, 6);
+    assert_eq!(e.snapshot().pending_count, 0);
+    e.update_codex_questions("s", "next", ask, 7);
+    e.ingest(
+        event(Agent::Codex, "SessionEnd", "s", "next", json!({}), "3"),
+        8,
+    );
+    assert_eq!(e.snapshot().pending_count, 0);
 }
 #[test]
 fn idle_banter_preserves_work_and_lost_signal_and_overrides_confirmed_sleep() {

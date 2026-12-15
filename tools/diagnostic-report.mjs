@@ -28,7 +28,8 @@ export function diagnosticHints(report, view = {}) {
     if (
       entry.stage === "core" &&
       entry.outcome !== "applied" &&
-      entry.outcome !== "awaiting-desktop-approval-state"
+      entry.outcome !== "awaiting-desktop-approval-state" &&
+      entry.outcome !== "unconfirmed-codex-review"
     )
       hints.push(`core:${entry.outcome};event=${entry.eventId}`);
   }

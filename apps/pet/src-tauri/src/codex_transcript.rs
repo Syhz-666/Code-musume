@@ -1,11 +1,15 @@
 use code_musume_contracts::{Agent, BanterKind, VisibleProgress};
+use code_musume_core::engine::CodexQuestions;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use std::{
     fs::File,
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
+    time::SystemTime,
 };
+
+mod questions;
 
 const MAX_LINE: usize = 128 * 1024;
 const BATCH: usize = 512 * 1024;
@@ -63,6 +67,9 @@ pub struct Transcript {
     session: String,
     turn: String,
     turn_matched: bool,
+    questions: questions::Questions,
+    text_from: Option<u64>,
+    last_modified: Option<SystemTime>,
     offset: u64,
     anchor: Vec<u8>,
     partial: Vec<u8>,
@@ -70,12 +77,32 @@ pub struct Transcript {
 }
 
 impl Transcript {
-    pub fn open(path: &str, session: &str, turn: &str) -> Result<Self, &'static str> {
+    pub fn open(
+        path: &str,
+        session: &str,
+        turn: &str,
+        capture_text: bool,
+    ) -> Result<Self, &'static str> {
         let home = std::env::var_os("CODEX_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::home_dir().map(|p| p.join(".codex")))
             .ok_or("codex-home-unavailable")?;
-        Self::open_in(&home.join("sessions"), Path::new(path), session, turn)
+        let mut reader = Self::open_in(&home.join("sessions"), Path::new(path), session, turn)?;
+        reader.text_from = capture_text.then_some(reader.offset);
+        Ok(reader)
+    }
+
+    pub fn questions(&self) -> CodexQuestions {
+        self.questions.counts()
+    }
+
+    /// A model/config change must not replay earlier text or forget outstanding questions.
+    pub fn reset_text_capture(&mut self, enabled: bool) {
+        self.text_from = if enabled {
+            std::fs::metadata(&self.path).ok().map(|m| m.len())
+        } else {
+            None
+        };
     }
 
     fn open_in(root: &Path, path: &Path, session: &str, turn: &str) -> Result<Self, &'static str> {
@@ -107,6 +134,9 @@ impl Transcript {
             session: session.into(),
             turn: turn.into(),
             turn_matched: false,
+            questions: Default::default(),
+            text_from: Some(0),
+            last_modified: None,
             offset: 0,
             anchor: Vec::new(),
             partial: Vec::new(),
@@ -117,7 +147,11 @@ impl Transcript {
     }
 
     fn baseline(&mut self, file: &mut File) -> Result<(), &'static str> {
-        let len = file.metadata().map_err(|_| "transcript-read")?.len();
+        let metadata = file.metadata().map_err(|_| "transcript-read")?;
+        let len = metadata.len();
+        self.last_modified = metadata.modified().ok();
+        self.questions = Default::default();
+        self.text_from = self.text_from.map(|_| len);
         self.verify_header(file)?;
         // Inspect only framing and turn boundaries before EOF. Existing text is never replayed.
         let mut end = len;
@@ -194,6 +228,14 @@ impl Transcript {
     }
 
     pub fn read(&mut self) -> Result<(Vec<VisibleProgress>, Option<&'static str>), &'static str> {
+        // Unchanged file: no file open, header parsing, or reads on the polling tick.
+        let stat = std::fs::metadata(&self.path).map_err(|_| "transcript-unavailable")?;
+        if stat.len() == self.offset
+            && self.last_modified.is_some()
+            && stat.modified().ok() == self.last_modified
+        {
+            return Ok((Vec::new(), None));
+        }
         if self.path.canonicalize().as_ref().ok() != Some(&self.path) {
             return Err("transcript-path-changed");
         }
@@ -203,6 +245,7 @@ impl Transcript {
             return Err("invalid-transcript-path");
         }
         self.verify_header(&mut file)?;
+        self.last_modified = metadata.modified().ok();
         let len = metadata.len();
         let issue = if len < self.offset || !self.anchor_matches(&mut file).unwrap_or(false) {
             Some("transcript-rewritten")
@@ -219,7 +262,6 @@ impl Transcript {
         file.take(BATCH as u64)
             .read_to_end(&mut bytes)
             .map_err(|_| "transcript-read")?;
-        self.offset += bytes.len() as u64;
         self.anchor
             .extend_from_slice(&bytes[bytes.len().saturating_sub(ANCHOR)..]);
         if self.anchor.len() > ANCHOR {
@@ -229,6 +271,8 @@ impl Transcript {
         let mut output = Vec::new();
         let mut issue = None;
         for fragment in bytes.split_inclusive(|b| *b == b'\n') {
+            let line_start = self.offset - self.partial.len() as u64;
+            self.offset += fragment.len() as u64;
             let complete = fragment.ends_with(b"\n");
             if !self.skip_line && self.partial.len() + fragment.len() <= MAX_LINE {
                 self.partial.extend_from_slice(fragment);
@@ -236,9 +280,15 @@ impl Transcript {
                     if let Ok(row) = serde_json::from_slice(&self.partial) {
                         if let Some(matches) = turn_boundary(&row, &self.turn) {
                             self.turn_matched = matches;
+                            if !matches {
+                                self.questions = Default::default();
+                            }
                         } else if self.turn_matched && row.kind == "response_item" {
-                            if let Some(message) = self.visible(row.payload) {
-                                output.push(message);
+                            self.questions.observe(row.payload);
+                            if self.text_from.is_some_and(|from| line_start >= from) {
+                                if let Some(message) = self.visible(row.payload) {
+                                    output.push(message);
+                                }
                             }
                         }
                     }
@@ -386,6 +436,125 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.home);
         }
+    }
+
+    fn item(payload: serde_json::Value) -> String {
+        format!("{}\n", json!({"type":"response_item","payload":payload}))
+    }
+
+    fn ask(id: &str, name: &str) -> String {
+        item(
+            json!({"type":"function_call","name":name,"call_id":id,"status":"completed",
+            "arguments":json!({"questions":[{"title":"private A"},{"title":"private B"}]}).to_string()}),
+        )
+    }
+
+    fn result(id: &str, accepted: bool) -> String {
+        item(json!({"type":"function_call_output","call_id":id,
+            "output":json!({"accepted":accepted}).to_string()}))
+    }
+
+    fn reply(id: &str, index: u32, role: &str) -> String {
+        let key = json!(["request_user_input_async", id, index]).to_string();
+        let data = json!([{"questionItemId":key,"question":"private A","answer":"private answer"}]);
+        item(
+            json!({"type":"message","role":role,"content":[{"type":"input_text",
+            "text":format!("<send_user_message_question_reply>\n{data}\n</send_user_message_question_reply>\n")}]}),
+        )
+    }
+
+    #[test]
+    fn async_ack_is_not_an_answer_and_replies_match_call_and_index() {
+        let fixture = Fixture::new(&format!(
+            "{}\n",
+            ROWS.lines().take(3).collect::<Vec<_>>().join("\n")
+        ));
+        let mut reader = fixture.open(TURN).unwrap();
+        reader.reset_text_capture(false);
+        let call = ask("a", "request_user_input_async");
+        let ack = result("a", true);
+        fixture.append(&format!("{call}{}", ack.trim_end()));
+        assert!(reader.read().unwrap().0.is_empty());
+        assert_eq!(reader.questions(), CodexQuestions::default());
+        fixture.append(&format!("\n{call}{ack}{}\n", ROWS.lines().nth(3).unwrap()));
+        assert!(reader.read().unwrap().0.is_empty());
+        assert_eq!(reader.questions().asynchronous, 1);
+        for row in [
+            ask("b", "request_user_input_async"),
+            result("b", false),
+            result("other", true),
+            reply("other", 0, "user"),
+            reply("a", 1, "assistant"),
+            reply("a", 64, "user"),
+            reply("a", 0, "user"),
+            reply("a", 0, "user"),
+        ] {
+            fixture.append(&row);
+            reader.read().unwrap();
+            assert_eq!(reader.questions().asynchronous, 1);
+        }
+        fixture.append(&format!("{}\n", ROWS.lines().nth(3).unwrap()));
+        reader.reset_text_capture(true);
+        assert!(reader.read().unwrap().0.is_empty());
+        assert_eq!(reader.questions().asynchronous, 1);
+        fixture.append(&format!("{}{call}{ack}", reply("a", 1, "user")));
+        assert!(reader.read().unwrap().0.is_empty());
+        assert_eq!(reader.questions(), CodexQuestions::default());
+    }
+
+    #[test]
+    fn blocking_and_async_questions_are_independent_and_bound_to_the_live_turn() {
+        let rows: Vec<_> = ROWS.lines().collect();
+        let prefix = format!("{}\n", rows[..3].join("\n"));
+        let fixture = Fixture::new(&format!("{prefix}{}", ask("old", "request_user_input")));
+        let mut reader = fixture.open(TURN).unwrap();
+        assert_eq!(reader.questions(), CodexQuestions::default());
+        fixture.append(&ask("sync", "request_user_input"));
+        fixture.append(&ask("async", "request_user_input_async"));
+        fixture.append(&result("async", true));
+        reader.read().unwrap();
+        assert_eq!(
+            reader.questions(),
+            CodexQuestions {
+                blocking: 1,
+                asynchronous: 1
+            }
+        );
+        fixture.append(&item(
+            json!({"type":"function_call_output","call_id":"sync","output":"{\"answers\":{}}"}),
+        ));
+        reader.read().unwrap();
+        assert_eq!(
+            reader.questions(),
+            CodexQuestions {
+                blocking: 0,
+                asynchronous: 1
+            }
+        );
+        fixture.append(&format!(
+            "{}\n{}",
+            rows[7].replace("task_complete", "turn_aborted"),
+            ask("late", "request_user_input")
+        ));
+        reader.read().unwrap();
+        assert_eq!(reader.questions(), CodexQuestions::default());
+        fixture.append(&format!(
+            "{}\n{}",
+            rows[1].replace(TURN, SESSION),
+            ask("wrong", "request_user_input")
+        ));
+        reader.read().unwrap();
+        assert_eq!(reader.questions(), CodexQuestions::default());
+        fixture.append(&format!(
+            "{}\n{}",
+            rows[1],
+            ask("current", "request_user_input")
+        ));
+        reader.read().unwrap();
+        assert_eq!(reader.questions().blocking, 1);
+        fs::write(&fixture.path, prefix).unwrap();
+        assert_eq!(reader.read().unwrap().1, Some("transcript-rewritten"));
+        assert_eq!(reader.questions(), CodexQuestions::default());
     }
 
     #[test]

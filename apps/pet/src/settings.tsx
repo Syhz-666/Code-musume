@@ -37,7 +37,13 @@ const defaults: Config = {
 const agentNames: Record<Agent, string> = { "claude-code": "Claude Code", codex: "Codex 桌面" };
 type CodexSync = {
   enabled: boolean;
-  sessions: Record<string, { status: "observed" | "degraded" | "never" }>;
+  sessions: Record<
+    string,
+    {
+      status: "observed" | "degraded" | "never";
+      questions: { blocking: number; asynchronous: number };
+    }
+  >;
   metrics: CodexSyncMetrics | null;
 };
 const syncFailureText: Record<CodexSyncFailure, string> = {
@@ -48,12 +54,17 @@ const syncFailureText: Record<CodexSyncFailure, string> = {
   disconnected: "桌面同步已断开",
 };
 function codexSyncText(sync: CodexSync) {
-  if (!sync.enabled) return "未启用";
   const sessions = Object.values(sync.sessions);
+  const pending = sessions.reduce(
+    (sum, s) => sum + s.questions.blocking + s.questions.asynchronous,
+    0,
+  );
+  const local = `本地待回答问题卡 ${pending} 张`;
+  if (!sync.enabled) return `${local}，旧版同步已关闭，命令审批状态未知`;
   const observed = sessions.filter((s) => s.status === "observed").length;
   const metrics = sync.metrics;
   const state = sessions.length ? `已同步 ${observed}/${sessions.length}` : "尚无会话";
-  const details = [state];
+  const details = [local, state];
   if (sessions.length > observed) details.push("未同步会话的人工审批状态未知");
   if (metrics) {
     details.push(
@@ -675,9 +686,7 @@ function Settings() {
               · 丢失或无效事件：{p.missedEvents}
             </p>
             {codexSync && (
-              <p data-testid="codex-approval-sync">
-                Codex 桌面审批同步：{codexSyncText(codexSync)}
-              </p>
+              <p data-testid="codex-approval-sync">Codex 提问与审批：{codexSyncText(codexSync)}</p>
             )}
             <div className="actions">
               <button

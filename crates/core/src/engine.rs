@@ -28,6 +28,13 @@ impl CodexApprovals {
     }
 }
 
+/// One pending card per tool call. The legacy desktop feed also counts blocking cards.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct CodexQuestions {
+    pub blocking: usize,
+    pub asynchronous: usize,
+}
+
 #[derive(Debug, Clone)]
 struct Tool {
     turn: Option<String>,
@@ -62,6 +69,7 @@ struct Actor {
     active: bool,
     tools: BTreeMap<String, Tool>,
     pending: Vec<Pending>,
+    questions: Option<(CodexQuestions, u64)>,
     closed_turns: VecDeque<String>,
     compacting: bool,
     last: u64,
@@ -96,6 +104,7 @@ struct Session {
 pub struct CodexApprovalStatus {
     pub status: &'static str,
     pub approvals: Option<CodexApprovals>,
+    pub questions: CodexQuestions,
 }
 impl Session {
     fn new(now: u64) -> Self {
@@ -119,12 +128,17 @@ impl Session {
                 actor.active || actor.compacting || actor.tools.values().any(|tool| !tool.terminal)
             })
     }
-    // A desktop snapshot supplies Codex human waits. Hook-only adapters track actor requests.
+    fn questions(&self) -> Option<(CodexQuestions, u64)> {
+        self.actors.get("@main")?.questions
+    }
+
     fn pending(&self) -> usize {
-        match self.codex_approvals {
-            Some((state, _)) => state.pending(),
+        let (questions, _) = self.questions().unwrap_or_default();
+        let other: usize = match self.codex_approvals {
+            Some((state, _)) => state.manual + state.human_input.saturating_sub(questions.blocking),
             None => self.actors.values().map(|a| a.pending.len()).sum(),
-        }
+        };
+        other + questions.blocking + questions.asynchronous
     }
     fn view(&self, now: u64) -> (DisplayState, Certainty, u64) {
         let pending_since = match self.codex_approvals {
@@ -136,13 +150,17 @@ impl Session {
                 .map(|p| p.since)
                 .min(),
         };
+        let pending_since = pending_since
+            .into_iter()
+            .chain(self.questions().map(|(_, since)| since))
+            .min();
         if let Some(since) = pending_since {
             return (
                 DisplayState::WaitingPermission,
                 if now.saturating_sub(since) >= SLEEP_MS
                     || self.ambiguous
                     || self.hook_loss.is_some()
-                    || self.approval_degraded
+                    || self.approval_degraded && self.questions().is_none()
                 {
                     Certainty::Stale
                 } else {
@@ -239,6 +257,7 @@ pub struct Engine {
     pub config: Config,
     missed: u64,
     codex_approval_sync: bool,
+    require_confirmed_review: bool,
     pub character_forms: BTreeMap<String, String>,
     pub default_form: String,
 }
@@ -256,6 +275,7 @@ impl Engine {
             idle_resting: None,
             missed: 0,
             codex_approval_sync: false,
+            require_confirmed_review: false,
             character_forms: BTreeMap::from([
                 ("claude-code".into(), "claude".into()),
                 ("codex".into(), "codex".into()),
@@ -387,7 +407,42 @@ impl Engine {
     }
     pub fn with_codex_approval_sync(mut self, enabled: bool) -> Self {
         self.codex_approval_sync = enabled;
+        self.require_confirmed_review = enabled;
         self
+    }
+    /// A PermissionRequest hook cannot distinguish automatic review from a real prompt.
+    pub fn require_confirmed_codex_review(mut self) -> Self {
+        self.require_confirmed_review = true;
+        self
+    }
+    pub fn update_codex_questions(&mut self, id: &str, turn: &str, next: CodexQuestions, now: u64) {
+        let Some(session) = self.sessions.get_mut(&(Agent::Codex, id.to_owned())) else {
+            return;
+        };
+        let Some(actor) = session
+            .actors
+            .get_mut("@main")
+            .filter(|a| a.active && a.turn.as_deref() == Some(turn))
+        else {
+            return;
+        };
+        let (previous, since) = actor.questions.unwrap_or((CodexQuestions::default(), now));
+        if next == previous {
+            return;
+        }
+        let pending = next != CodexQuestions::default();
+        actor.questions = pending.then_some((next, since));
+        actor.last = now;
+        session.last = now;
+        self.last_activity = now;
+        self.seq += 1;
+        self.log(
+            Some(Agent::Codex),
+            "codex-question",
+            Some(id),
+            if pending { "pending" } else { "cleared" },
+        );
+        self.tick(now);
     }
     pub fn codex_sessions(&self) -> Vec<String> {
         self.sessions
@@ -409,7 +464,15 @@ impl Engine {
                 } else {
                     "never"
                 };
-                (short_hash(id), CodexApprovalStatus { status, approvals })
+                let questions = session.questions().unwrap_or_default().0;
+                (
+                    short_hash(id),
+                    CodexApprovalStatus {
+                        status,
+                        approvals,
+                        questions,
+                    },
+                )
             })
             .collect()
     }
@@ -545,12 +608,16 @@ impl Engine {
                     })
                     .flatten()
                     .filter(|turn| e.turn.as_ref() == Some(turn));
-                let outcome = if self.codex_approval_sync
+                let outcome = if self.require_confirmed_review
                     && e.agent == Agent::Codex
                     && e.kind == Kind::Permission
                 {
                     // The hook fires before Codex chooses automatic or human review.
-                    "awaiting-desktop-approval-state"
+                    if self.codex_approval_sync {
+                        "awaiting-desktop-approval-state"
+                    } else {
+                        "unconfirmed-codex-review"
+                    }
                 } else {
                     Self::apply(s, &e, now)
                 };
@@ -667,6 +734,7 @@ impl Engine {
                 }
                 a.tools.clear();
                 a.pending.clear();
+                a.questions = None;
                 a.turn = e.turn.clone();
                 a.active = true;
                 a.compacting = false;
@@ -881,6 +949,7 @@ impl Engine {
                 }
                 a.tools.retain(|_, t| t.turn != turn);
                 a.pending.retain(|p| p.turn != turn);
+                a.questions = None;
                 a.active = false;
                 a.compacting = false;
                 a.turn = None;

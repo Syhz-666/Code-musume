@@ -8,7 +8,11 @@ Windows 桌面伴侣，接收 Claude Code 与本机 Codex 桌面应用的工作�
 
 启动代码娘，从托盘打开「设置与接入」。分别预览并写入 Claude / Codex 接线；在各自受信任项目中新开会话验证。Codex 定义需在 Codex 中审阅和信任，升级后重新检查；安装器不代替信任确认。
 
-Windows 桌面版 Codex 普通启动即可同步审批。hooks 仍负责识别会话和工作状态。本地会话同步确认人工审批或阻塞式回答请求时才显示「等你处理」，自动审批属于工作状态。若桌面未提供受支持的同步数据，审批状态为未知。运行 `pnpm diagnostics --dev`（开发版）或 `pnpm diagnostics`（发布版）可以在诊断报告的 `codexApprovalSync` 中查看。代码娘只保留匿名会话标签和审批数量。
+Codex 普通启动即可使用。hooks 提供工作状态和当前会话记录的位置。代码娘从校验过的本地记录中识别同步和异步问题卡。只要还有问题没答完，就显示「等你处理」，期间 Codex 可以继续执行命令。答完、轮次结束或中断后，桌宠恢复相应状态。此功能无需开启碎碎念，不调用模型。问题与答案不进入总结请求或诊断。
+
+旧版桌面同步默认关闭，不再反复连接缺失的本地管道。普通权限 hook 无法确认命令是否需要人工批准，因此不会单独触发等待。仍提供协议 11 或 13 的旧版 Codex 如需同步人工审批和备用进度，可在启动代码娘的进程环境中设置 `CODE_MUSUME_LEGACY_CODEX_SYNC=1`。当前 Codex 没有该管道时，命令审批状态未知。
+
+在设置的「诊断」页刷新事件记录，或运行 `pnpm diagnostics --dev`（开发版）、`pnpm diagnostics`（发布版）。`codexApprovalSync.enabled` 表示旧通道开关，`transport.connectAttempts` 表示连接尝试次数，`sessions` 中的 `questions.blocking` 和 `questions.asynchronous` 分别统计本地同步和异步待答卡片。没有可靠的会话路径或轮次身份时无法识别本地提问。
 
 角色页可选择内置「代码娘 · 居家睡衣」、设置自动形态、导入角色文件夹或 Codex PNG/WebP 图集。兼容 1536×1872(v1) / 1536×2288(v2)；图片 ≤20MiB，导入结构验证不等于对美术语义的认可。
 

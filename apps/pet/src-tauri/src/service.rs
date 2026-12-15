@@ -236,7 +236,11 @@ impl Native {
     }
     pub fn start(app: Option<AppHandle>, mode: &str) -> Result<Arc<Self>, String> {
         #[cfg(all(windows, not(feature = "e2e")))]
-        let approval_pipe = app.is_some().then_some(super::codex_approval::PIPE);
+        // Modern Codex desktops no longer expose this pipe. Never start a retry
+        // task unless the user explicitly needs the legacy desktop protocol.
+        let approval_pipe = (app.is_some()
+            && std::env::var("CODE_MUSUME_LEGACY_CODEX_SYNC").as_deref() == Ok("1"))
+        .then_some(super::codex_approval::PIPE);
         #[cfg(all(windows, feature = "e2e"))]
         let test_pipe = std::env::var("CODE_MUSUME_E2E_CODEX_PIPE").ok();
         #[cfg(all(windows, feature = "e2e"))]
@@ -357,8 +361,9 @@ impl Native {
         tauri::async_runtime::spawn(async move {
             let mut banter =
                 super::banter_service::Service::new(instance.clone(), &mode, capture, outcome_tx);
-            let mut engine =
-                Engine::new(instance, config).with_codex_approval_sync(codex_approval_sync);
+            let mut engine = Engine::new(instance, config)
+                .with_codex_approval_sync(codex_approval_sync)
+                .require_confirmed_codex_review();
             engine.character_forms = character.agent_forms;
             engine.default_form = character.default_form;
             let mut subscribers = SnapshotSubscriptions::<Projection>::default();
@@ -562,6 +567,7 @@ impl Native {
                         .as_ref()
                         .and_then(|app| app.get_webview_window("pet"))
                         .is_some_and(|window| window.is_visible().unwrap_or(false));
+                banter.poll_sources(&mut engine, now, dispatch_banter);
                 banter.reconcile_idle(&engine, preview || hidden, now);
                 if let Some((id, result)) = outcome {
                     banter.finish(id, result, now, &engine, window_visible);

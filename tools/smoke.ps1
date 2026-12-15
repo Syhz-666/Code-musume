@@ -95,6 +95,8 @@ try {
     $latency=$watch.ElapsedMilliseconds
     Send-Hook 'codex' 'PreToolUse' $cx
     Assert-That ((Snapshot).activeSessions -eq 2) 'same ID is isolated by source'
+    Send-Hook 'codex' 'PermissionRequest' $cx
+    Assert-That ((Snapshot).pendingCount -eq 0) 'unconfirmed Codex review does not request human input'
     Send-Hook 'claude-code' 'PermissionRequest' $p
     Send-Hook 'codex' 'Stop' $cx
     Assert-That ((Snapshot).pendingCount -eq 1) 'other source stop preserves waiting'
@@ -110,6 +112,7 @@ try {
     $probe=@{v=2;id='diagnostic-bom-probe';agent='claude-code';event='PreToolUse';ts=0;src=@{cli='fixture';pid=1};payload=([string][char]0xfeff+'{"session_id":"private-diagnostic-session","prompt":"never-save-diagnostic-content"}');parseError=@{kind='json'}}|ConvertTo-Json -Depth 5 -Compress
     Invoke-RestMethod -Method Post -Uri ($url+'/v2/event') -Headers $headers -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($probe))|Out-Null
     $detail=Invoke-RestMethod -Uri ($url+'/v2/diagnostics') -Headers $headers -TimeoutSec 2
+    Assert-That (-not $detail.codexApprovalSync.enabled -and $detail.codexApprovalSync.transport.connectAttempts -eq 0) 'legacy Codex transport stays off'
     $inputTrace=$detail.pipeline.entries|Where-Object {$_.input.utf8Bom}|Select-Object -Last 1
     Assert-That ($inputTrace.input.errorKind -eq 'utf8-bom') 'diagnostics identifies input BOM'
     $coreTrace=$detail.pipeline.entries|Where-Object {$_.eventId -eq $inputTrace.eventId -and $_.stage -eq 'core'}|Select-Object -Last 1

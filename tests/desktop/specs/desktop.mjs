@@ -157,6 +157,85 @@ describe("Actual desktop event chain and settings", () => {
       await pet({ state: "idle" });
     });
   }
+  it("tracks Codex questions without banter or an available desktop sync peer", async () => {
+    assert.equal((await nativeInvoke("get_banter_status")).config.enabled, false);
+    const fixture = readFileSync(
+      new URL("../../../fixtures/codex-sync/rollout-0.171.jsonl", import.meta.url),
+      "utf8",
+    ).split(/\r?\n/);
+    const session = JSON.parse(fixture[0]).payload.id;
+    const turn = JSON.parse(fixture[1]).payload.turn_id;
+    const day = join(runDir, "codex-home", "sessions", "2026", "12", "15");
+    mkdirSync(day, { recursive: true });
+    const path = join(day, `rollout-2026-12-15T10-00-00-${session}.jsonl`);
+    writeFileSync(path, `${fixture.slice(0, 3).join("\n")}\n`);
+    const append = (...items) => {
+      for (const payload of items) {
+        appendFileSync(path, `${JSON.stringify({ type: "response_item", payload })}\n`);
+      }
+    };
+    const call = {
+      type: "function_call",
+      call_id: "private-question-id",
+      name: "request_user_input_async",
+      arguments: JSON.stringify({ questions: [{ title: "private-question-title" }] }),
+    };
+    const ack = {
+      type: "function_call_output",
+      call_id: call.call_id,
+      output: '{"accepted":true}',
+    };
+    const answer = [
+      {
+        questionItemId: JSON.stringify([call.name, call.call_id, 0]),
+        answer: "private-answer",
+      },
+    ];
+    const diagnostics = () => nativeInvoke("get_pipeline_diagnostics");
+    const before = await diagnostics();
+    await hook(cx, "UserPromptSubmit", { transcript_path: path }, session, turn);
+    await pet({ state: "thinking", agent: cx });
+    append(call, ack, JSON.parse(fixture[3]).payload);
+    await pet({ state: "waiting-permission", pending: 1 });
+    const tool = { tool_use_id: "other-tool", tool_name: "Bash" };
+    await hook(cx, "PreToolUse", tool, session, turn);
+    await hook(cx, "PermissionRequest", tool, session, turn);
+    await pet({ state: "waiting-permission", pending: 1 });
+    const report = await diagnostics();
+    const sessions = Object.values(report.codexApprovalSync.sessions);
+    assert.equal(sessions[0].questions.asynchronous, 1);
+    assert.equal(
+      report.banterPipeline.codexTranscript.progressMessages,
+      before.banterPipeline.codexTranscript.progressMessages,
+    );
+    append({
+      type: "message",
+      role: "user",
+      content: [
+        {
+          type: "input_text",
+          text: `<send_user_message_question_reply>\n${JSON.stringify(answer)}\n</send_user_message_question_reply>\n`,
+        },
+      ],
+    });
+    await pet({ state: "working", pending: 0 });
+    await hook(cx, "PostToolUse", tool, session, turn);
+    await pet({ state: "thinking", pending: 0 });
+    const sync = { ...call, call_id: "blocking-card", name: "request_user_input" };
+    append(sync);
+    await pet({ state: "waiting-permission", pending: 1 });
+    await hook(cx, "Interrupt", {}, session, turn);
+    await pet({ state: "idle", pending: 0 });
+    const evidence = JSON.stringify([report, await diagnostics()]);
+    for (const value of [
+      call.call_id,
+      "private-question-title",
+      "private-answer",
+      "blocking-card",
+    ]) {
+      assert(!evidence.includes(value));
+    }
+  });
   it("configures banter and displays progress and completion summaries in both renderers", async function () {
     this.timeout(150_000);
     const requests = [];
