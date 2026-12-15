@@ -2,83 +2,83 @@
   "schemaVersion": 1,
   "images": {
     "settings-connect": {
-      "sha256": "6f766af12df40956053e5696e632d44a0e033f7d65110291b1fdb9735f1ba031",
+      "sha256": "60678df131fcda3171ea73901f6da0ba40461c90ba2e6d1eacbaa933900a655d",
       "reviewer": "Codex",
       "reviewMode": "user-delegated-agent",
-      "authorization": "用户此前明确委托“帮我完成决策”；已检查完整桌宠和设置截图，确认本轮只有测试滚动条样式的预期变化。",
-      "reviewedAt": "2026-10-30T03:55:34.311Z",
-      "sourceRun": "ui-2026-10-29T15-37-18-967Z",
+      "authorization": "用户此前委托",
+      "reviewedAt": "2026-12-15T11:04:20.790Z",
+      "sourceRun": "ui-sky-push-20261215-185346",
       "environment": {
         "dpr": 1,
         "font": "\"Code Musume Test\", sans-serif",
-        "height": 760,
+        "height": 687,
         "language": "zh-CN",
-        "scrollHeight": 760,
+        "scrollHeight": 687,
         "scrollbarWidth": 0,
         "systemReducedMotion": false,
-        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
-        "viewportWidth": 850,
-        "width": 850
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+        "viewportWidth": 969,
+        "width": 969
       }
     },
     "settings-character": {
-      "sha256": "9b914c59367b929c2a7e686bd20228d5ea307a1d162c6e9f6db0a90bd65b10c7",
+      "sha256": "72da5f40345e092930bc20ef00b9c87a33184bdd10c5c5650506613d85dd8448",
       "reviewer": "Codex",
       "reviewMode": "user-delegated-agent",
-      "authorization": "用户此前明确委托“帮我完成决策”；已检查完整桌宠和设置截图，确认本轮只有测试滚动条样式的预期变化。",
-      "reviewedAt": "2026-10-30T03:55:34.313Z",
-      "sourceRun": "ui-2026-10-29T15-37-18-967Z",
+      "authorization": "用户此前委托",
+      "reviewedAt": "2026-12-15T11:04:20.831Z",
+      "sourceRun": "ui-sky-push-20261215-185346",
       "environment": {
         "dpr": 1,
         "font": "\"Code Musume Test\", sans-serif",
-        "height": 760,
+        "height": 687,
         "language": "zh-CN",
-        "scrollHeight": 1129,
-        "scrollbarWidth": 12,
+        "scrollHeight": 687,
+        "scrollbarWidth": 0,
         "systemReducedMotion": false,
-        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
-        "viewportWidth": 838,
-        "width": 850
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+        "viewportWidth": 969,
+        "width": 969
       }
     },
     "settings-preferences": {
-      "sha256": "c46a49b500684bf79eb802c64729b9c6e4027de8d3da4cc9f0d38ad69e5db5d4",
+      "sha256": "f9846858e0af3fd0cea80270653906a86b3167a75cc657c086e57e3cf9319190",
       "reviewer": "Codex",
       "reviewMode": "user-delegated-agent",
-      "authorization": "用户此前明确委托“帮我完成决策”；已检查完整桌宠和设置截图，确认本轮只有测试滚动条样式的预期变化。",
-      "reviewedAt": "2026-10-30T03:55:34.315Z",
-      "sourceRun": "ui-2026-10-29T15-37-18-967Z",
+      "authorization": "用户此前委托",
+      "reviewedAt": "2026-12-15T11:04:20.839Z",
+      "sourceRun": "ui-sky-push-20261215-185346",
       "environment": {
         "dpr": 1,
         "font": "\"Code Musume Test\", sans-serif",
-        "height": 760,
+        "height": 687,
         "language": "zh-CN",
-        "scrollHeight": 957,
-        "scrollbarWidth": 12,
+        "scrollHeight": 687,
+        "scrollbarWidth": 0,
         "systemReducedMotion": false,
-        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
-        "viewportWidth": 838,
-        "width": 850
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+        "viewportWidth": 969,
+        "width": 969
       }
     },
     "settings-diagnostics": {
-      "sha256": "f1e86f8c7f2a3254ed64f68921dc3db2b03c9eab601cc9e3766ae1d03caffde0",
+      "sha256": "e2a87b4c00576e87879cdda3d825a2c950eda2ccae5efdb791328db60b38609a",
       "reviewer": "Codex",
       "reviewMode": "user-delegated-agent",
-      "authorization": "用户此前明确委托“帮我完成决策”；已检查完整桌宠和设置截图，确认本轮只有测试滚动条样式的预期变化。",
-      "reviewedAt": "2026-10-30T03:55:34.317Z",
-      "sourceRun": "ui-2026-10-29T15-37-18-967Z",
+      "authorization": "用户此前委托",
+      "reviewedAt": "2026-12-15T11:04:20.843Z",
+      "sourceRun": "ui-sky-push-20261215-185346",
       "environment": {
         "dpr": 1,
         "font": "\"Code Musume Test\", sans-serif",
-        "height": 760,
+        "height": 687,
         "language": "zh-CN",
-        "scrollHeight": 760,
+        "scrollHeight": 687,
         "scrollbarWidth": 0,
         "systemReducedMotion": false,
-        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
-        "viewportWidth": 850,
-        "width": 850
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+        "viewportWidth": 969,
+        "width": 969
       }
     },
     "pixi-idle": {
@@ -439,6 +439,26 @@
         "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
         "viewportWidth": 160,
         "width": 160
+      }
+    },
+    "settings-banter": {
+      "sha256": "c274c3cc736c31876917762880ee780877271258223ada74494998db6afeae68",
+      "reviewer": "Codex",
+      "reviewMode": "user-delegated-agent",
+      "authorization": "用户此前委托",
+      "reviewedAt": "2026-12-15T11:04:20.836Z",
+      "sourceRun": "ui-sky-push-20261215-185346",
+      "environment": {
+        "dpr": 1,
+        "font": "\"Code Musume Test\", sans-serif",
+        "height": 687,
+        "language": "zh-CN",
+        "scrollHeight": 687,
+        "scrollbarWidth": 0,
+        "systemReducedMotion": false,
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+        "viewportWidth": 969,
+        "width": 969
       }
     }
   }

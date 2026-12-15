@@ -11,6 +11,7 @@ import { localRequest } from "../../tools/capture-live-hooks.mjs";
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const runDir = process.env.CODE_MUSUME_UI_RUN_DIR;
 export const visuals = [];
+export const settingsSize = { width: 969, height: 687 };
 const renderedLatencies = [];
 let hookSequence = 0;
 // e2e 构建的 hook 允许更长的投递预算（生产上限仍是 300ms）；共享 CI 机器上的
@@ -101,7 +102,7 @@ export async function selectWindow(label, { prepare = true } = {}) {
       try {
         await nativeInvoke("plugin:window|set_size", {
           label,
-          value: { Physical: { width: isPet ? 160 : 850, height: isPet ? 210 : 760 } },
+          value: { Physical: isPet ? { width: 160, height: 210 } : settingsSize },
         });
         return true;
       } catch (error) {
@@ -284,6 +285,7 @@ export async function tab(name) {
   const id = {
     工作联动: "connect",
     角色与形态: "character",
+    碎碎念: "banter",
     使用偏好: "preferences",
     诊断: "diagnostics",
   }[name];

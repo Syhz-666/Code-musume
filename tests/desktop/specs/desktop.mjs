@@ -17,6 +17,7 @@ import {
   runDir,
   screenshot,
   selectWindow,
+  settingsSize,
   tab,
   visuals,
 } from "../helpers.mjs";
@@ -61,6 +62,16 @@ describe("Actual desktop event chain and settings", () => {
     assert.equal(await (await browser.$(".character")).getAttribute("title"), "右键打开菜单");
     // Native menus are exercised separately through Windows computer use.
     await nativeInvoke("show_settings");
+    // Check the actual native default before normalizing the screenshot viewport.
+    await selectWindow("settings", { prepare: false });
+    const nativeSize = await nativeInvoke("plugin:window|inner_size");
+    const scale = await nativeInvoke("plugin:window|scale_factor");
+    for (const dimension of ["width", "height"]) {
+      assert(
+        Math.abs(nativeSize[dimension] - settingsSize[dimension] * scale) <= 1,
+        `Default settings ${dimension} was ${nativeSize[dimension]}px at scale ${scale}`,
+      );
+    }
     await selectWindow("settings");
     initialConfig = await nativeInvoke("get_config");
   });
@@ -76,17 +87,64 @@ describe("Actual desktop event chain and settings", () => {
     await pet({ state: "idle", animationMode: "real", renderer: initialConfig.renderer });
     await selectWindow("settings");
   });
-  it("opens all four settings pages and checks their visible content", async () => {
+  it("checks the settings navigation, artwork and visible content", async () => {
     assert(await (await browser.$('[data-testid="exit-app"]')).isDisplayed());
     assert(await (await browser.$('[data-testid="exit-app"]')).isEnabled());
     for (const [name, heading, image] of [
       ["工作联动", "连接你的工作", "settings-connect"],
       ["角色与形态", "一个角色，不同面貌", "settings-character"],
+      ["碎碎念", "碎碎念", "settings-banter"],
       ["使用偏好", "让她适合你的桌面", "settings-preferences"],
       ["诊断", "检查工作联动", "settings-diagnostics"],
     ]) {
       await tab(name);
       assert.equal(await (await browser.$("h2")).getText(), heading);
+      if (image === "settings-connect") {
+        const all = await browser.$('[data-testid="scope-user"]');
+        const project = await browser.$('[data-testid="scope-project"]');
+        assert.equal(await all.getAttribute("aria-pressed"), "true");
+        assert.equal(await browser.$('[aria-label="项目目录"]').isExisting(), false);
+        await project.click();
+        await browser.$('[aria-label="项目目录"]').waitForDisplayed();
+        assert.equal(await project.getAttribute("aria-pressed"), "true");
+        await all.click();
+        await browser.waitUntil(
+          () =>
+            browser.execute(
+              () =>
+                document.querySelector(".connections")?.getAttribute("aria-busy") === "false" &&
+                document.querySelectorAll(".agent-row .tag").length === 2 &&
+                [...document.querySelectorAll(".agent-row .tag")].every(
+                  (tag) => tag.textContent === "尚未接线",
+                ),
+            ),
+          { timeoutMsg: "The isolated profile should start without user hooks" },
+        );
+      }
+      if (image === "settings-banter") {
+        await (await browser.$('[data-testid="banter-settings"]')).waitForDisplayed();
+      }
+      if (image === "settings-character") {
+        await (
+          await browser.$('[data-testid="character-portrait"][data-state="ready"]')
+        ).waitForDisplayed();
+      }
+      await browser.waitUntil(
+        () =>
+          browser.execute(
+            () =>
+              document.fonts.status === "loaded" &&
+              [...document.images].every((img) => img.complete && img.naturalWidth > 0),
+          ),
+        { timeoutMsg: "Settings artwork did not load" },
+      );
+      assert(
+        await browser.execute(() => {
+          const page = document.querySelector(".workspace");
+          return page.scrollWidth === page.clientWidth;
+        }),
+        `${name} overflows horizontally`,
+      );
       await screenshot(image);
     }
   });
@@ -273,17 +331,18 @@ describe("Actual desktop event chain and settings", () => {
     };
     try {
       peer = await startCodexPeer();
-      await tab("使用偏好");
-      await (await browser.$('[data-testid="open-banter"]')).click();
+      await tab("碎碎念");
       const panel = await browser.$('[data-testid="banter-settings"]');
       await panel.waitForDisplayed();
-      const input = await panel.$$("input");
-      assert.equal(await input[0].isSelected(), false);
-      await input[0].click();
-      await input[1].setValue(`http://127.0.0.1:${mock.address().port}/v1`);
-      await input[2].setValue("mock-model");
-      await input[3].setValue("synthetic-key");
-      await input[4].setValue("小蓝");
+      const work = await panel.$('[data-testid="banter-enabled"]');
+      assert.equal(await work.isSelected(), false);
+      await work.click();
+      await (await panel.$('[data-testid="banter-url"]')).setValue(
+        `http://127.0.0.1:${mock.address().port}/v1`,
+      );
+      await (await panel.$('[data-testid="banter-model"]')).setValue("mock-model");
+      await (await panel.$('[data-testid="banter-key"]')).setValue("synthetic-key");
+      await (await panel.$('[data-testid="banter-nickname"]')).setValue("小蓝");
       await (await panel.$("button=保存")).click();
       await browser.waitUntil(async () => (await panel.getText()).includes("已保存"));
       // WebView startup and atlas loading use real time. Keep the model bubble's
@@ -683,17 +742,16 @@ describe("Actual desktop event chain and settings", () => {
         key: "synthetic-key",
         deleteKey: false,
       });
-      await tab("使用偏好");
-      await (await browser.$('[data-testid="open-banter"]')).click();
+      await tab("碎碎念");
       const panel = await browser.$('[data-testid="banter-settings"]');
       await panel.waitForDisplayed();
-      const workToggle = await panel.$("label=开启工作碎碎念");
-      const idleToggle = await panel.$("label=开启空闲碎碎念");
-      assert.equal(await (await idleToggle.$("input")).isSelected(), false);
+      const workToggle = await panel.$('[data-testid="banter-enabled"]');
+      const idleToggle = await panel.$('[data-testid="banter-idle"]');
+      assert.equal(await idleToggle.isSelected(), false);
       await idleToggle.click();
       await (await panel.$("button=保存")).click();
       await browser.waitUntil(async () => (await status()).config.idleEnabled);
-      assert.equal(await (await workToggle.$("input")).isSelected(), false);
+      assert.equal(await workToggle.isSelected(), false);
 
       for (const [index, renderer] of ["pixi", "dom"].entries()) {
         await selectWindow("settings");
@@ -1171,6 +1229,7 @@ describe("Actual desktop event chain and settings", () => {
         );
       });
       const rest = Buffer.from(await browser.takeScreenshot(), "base64");
+      writeFileSync(join(runDir, `attention-${renderer}-notification-rest.png`), rest);
       await browser.pause(500);
       assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), rest);
 
@@ -1185,9 +1244,13 @@ describe("Actual desktop event chain and settings", () => {
           data.visualReady === "true"
         );
       });
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), rest);
-      await browser.pause(350);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), rest);
+      for (const moment of ["rest", "held"]) {
+        if (moment === "held") await browser.pause(350);
+        const done = Buffer.from(await browser.takeScreenshot(), "base64");
+        const file = `attention-${renderer}-done-${moment}.png`;
+        writeFileSync(join(runDir, file), done);
+        assert(done.equals(rest), `${file} differs from the notification resting pose`);
+      }
 
       assertEntryTiming(await observePreviewEntry("error", "error-enter"));
       await browser.waitUntil(async () => {
@@ -1316,6 +1379,16 @@ describe("Actual desktop event chain and settings", () => {
     await pet({ state: "working", agent: cx, form: "codex" });
     await tab("角色与形态");
     await choose('[data-testid="form-select"]', "claude");
+    await browser.waitUntil(
+      async () => {
+        const portrait = await browser.$('[data-testid="character-portrait"]');
+        return (
+          (await portrait.getAttribute("data-state")) === "ready" &&
+          (await portrait.getText()).includes("Claude 形态")
+        );
+      },
+      { timeoutMsg: "The wardrobe did not preview the selected Claude form before saving" },
+    );
     await (await browser.$("button=保存角色选择")).click();
     await pet({ agent: cx, form: "claude" });
     await selectWindow("settings");

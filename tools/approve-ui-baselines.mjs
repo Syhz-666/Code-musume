@@ -25,7 +25,7 @@ try {
       args.includes("--from") &&
       args.includes("--reviewer") &&
       reviewer?.trim(),
-    "Usage after review: approve-ui-baselines.mjs --from RUN_DIR --reviewer NAME --reviewed [--delegated --authorization TEXT]",
+    "Usage after review: approve-ui-baselines.mjs --from RUN_DIR --reviewer NAME --reviewed [--settings-only] [--delegated --authorization TEXT]",
   );
   if (reviewMode === "user-delegated-agent")
     assert(
@@ -41,14 +41,18 @@ try {
   );
   assert(cold.length === 2 && cold.every((c) => c.passed), "Cold-start acceptance has failures");
   const visuals = JSON.parse(readFileSync(join(directory, "visual-results.json"), "utf8"));
-  assert.equal(visuals.length, 22, "Expected the complete reviewed screenshot set");
+  assert.equal(visuals.length, 23, "Expected the complete reviewed screenshot set");
+  assert.equal(new Set(visuals.map((item) => item.name)).size, 23, "Duplicate screenshot");
+  const settings = visuals.filter((item) => item.name.startsWith("settings-"));
+  assert.equal(settings.length, 5, "Expected all five settings pages");
+  const selected = args.includes("--settings-only") ? settings : visuals;
   const target = join(root, "tests/desktop/baselines");
   mkdirSync(target, { recursive: true });
   const manifestPath = join(target, "review.json");
   const manifest = existsSync(manifestPath)
     ? JSON.parse(readFileSync(manifestPath, "utf8"))
     : { schemaVersion: 1, images: {} };
-  for (const item of visuals) {
+  for (const item of selected) {
     assert(/^[a-z0-9-]+$/.test(item.name));
     const source = realpathSync(join(directory, `${item.name}.png`));
     const withinRun = relative(realpathSync(directory), source);
@@ -69,7 +73,9 @@ try {
     };
   }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`Recorded ${visuals.length} reviewed baselines. Rerun pnpm test:ui to compare them.`);
+  console.log(
+    `Recorded ${selected.length} reviewed baselines. Rerun pnpm test:ui to compare them.`,
+  );
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
