@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { changeRenderer, hook, nativeInvoke, pet, runDir, selectWindow } from "../helpers.mjs";
+import { hook, nativeInvoke, pet, runDir, selectWindow, setRendererConfig } from "../helpers.mjs";
 
 describe("System reduced-motion preference", () => {
   it("[motion/system] keeps both renderers still when the application animation preference is off", async () => {
@@ -19,9 +19,7 @@ describe("System reduced-motion preference", () => {
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       const config = await nativeInvoke("get_config");
-      await changeRenderer(renderer, () =>
-        nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } }),
-      );
+      await setRendererConfig({ ...config, renderer, reducedMotion: false });
       await nativeInvoke("reset_sessions");
       await pet({
         renderer,

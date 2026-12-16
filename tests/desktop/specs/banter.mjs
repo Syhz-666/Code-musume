@@ -3,7 +3,15 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { startCodexPeer } from "../codex-peer.mjs";
-import { hook, nativeInvoke, pet, runDir, selectWindow, tab } from "../helpers.mjs";
+import {
+  hook,
+  nativeInvoke,
+  pet,
+  runDir,
+  selectWindow,
+  setRendererConfig,
+  tab,
+} from "../helpers.mjs";
 
 const cc = "claude-code";
 const cx = "codex";
@@ -80,7 +88,7 @@ export function register(initialConfig) {
         const session = `codex-banter-${renderer}`;
         await selectWindow("settings");
         await nativeInvoke("reset_sessions");
-        await nativeInvoke("set_config", { config: { ...initialConfig, renderer } });
+        await setRendererConfig({ ...initialConfig, renderer });
         await nativeInvoke("e2e_advance_clock", { ms: 30_001 });
         await waitForRenderer(renderer);
         await hook(cx, "UserPromptSubmit", {}, session, "id118");
@@ -182,7 +190,7 @@ export function register(initialConfig) {
         const session = `complete-${renderer}`;
         await selectWindow("settings");
         await nativeInvoke("reset_sessions");
-        await nativeInvoke("set_config", { config: { ...initialConfig, renderer } });
+        await setRendererConfig({ ...initialConfig, renderer });
         await waitForRenderer(renderer);
         if (renderer === "dom") {
           await nativeInvoke("e2e_advance_clock", { ms: 30_001 });
@@ -483,7 +491,7 @@ export function register(initialConfig) {
       for (const [index, renderer] of ["pixi", "dom"].entries()) {
         await selectWindow("settings");
         const visible = { ...initialConfig, renderer, userHidden: false };
-        await nativeInvoke("set_config", { config: visible });
+        await setRendererConfig(visible);
         await nativeInvoke("reset_sessions");
         await nativeInvoke("e2e_idle_dice", { faces: [6, 1, 1, 1, 6, 6, 6] });
         await pet({ state: "idle", renderer, visualReady: true });

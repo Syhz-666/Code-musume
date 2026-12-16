@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import {
-  changeRenderer,
   hook,
   makeCharacter,
   manualPet,
   nativeInvoke,
   pet,
   selectWindow,
+  setRendererConfig,
 } from "../helpers.mjs";
 
 describe("Isolated restart setup", () => {
@@ -17,11 +17,7 @@ describe("Isolated restart setup", () => {
     await nativeInvoke("show_settings");
     await selectWindow("settings");
     const config = await nativeInvoke("get_config");
-    await changeRenderer("dom", () =>
-      nativeInvoke("set_config", {
-        config: { ...config, renderer: "dom", reducedMotion: true },
-      }),
-    );
+    await setRendererConfig({ ...config, renderer: "dom", reducedMotion: true });
     await pet({ state: "idle", renderer: "dom", configuredReducedMotion: true });
     await selectWindow("settings");
     await nativeInvoke("set_animation_preview_enabled", { enabled: true });

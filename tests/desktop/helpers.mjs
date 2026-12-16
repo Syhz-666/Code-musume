@@ -309,7 +309,7 @@ export async function manualPet(state, realState, { prepare = true } = {}) {
 }
 // Run from settings. A renderer switch reloads the pet, which can drop an in-flight
 // WebDriver command. Wait here for the new document's subscription before reading it.
-export async function changeRenderer(renderer, save) {
+async function changeRenderer(renderer, save) {
   const ticket = async () => {
     const { pipeline } = await nativeInvoke("get_pipeline_diagnostics");
     return pipeline.entries.findLast(
@@ -327,6 +327,9 @@ export async function changeRenderer(renderer, save) {
       timeoutMsg: `Pet did not resubscribe after changing renderer to ${renderer}`,
     });
   }
+}
+export async function setRendererConfig(config) {
+  return changeRenderer(config.renderer, () => nativeInvoke("set_config", { config }));
 }
 export async function chooseRenderer(renderer) {
   await tab("使用偏好");

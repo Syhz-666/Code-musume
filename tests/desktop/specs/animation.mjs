@@ -3,7 +3,16 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 import { assertEntryTiming, observePreviewEntry } from "../animation-observation.mjs";
-import { health, hook, manualPet, nativeInvoke, pet, runDir, selectWindow } from "../helpers.mjs";
+import {
+  health,
+  hook,
+  manualPet,
+  nativeInvoke,
+  pet,
+  runDir,
+  selectWindow,
+  setRendererConfig,
+} from "../helpers.mjs";
 
 const cc = "claude-code";
 export function register(initialConfig) {
@@ -12,7 +21,7 @@ export function register(initialConfig) {
       await selectWindow("settings");
       await nativeInvoke("reset_sessions");
       const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
-      await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } });
+      await setRendererConfig({ ...config, renderer, reducedMotion: false });
       await pet({ renderer, state: "idle", frameCount: 243, animationRunning: true });
       const initial = Number(
         await browser.execute(() => document.querySelector("#app").dataset.frame),
@@ -68,7 +77,7 @@ export function register(initialConfig) {
       await selectWindow("settings");
       await nativeInvoke("reset_sessions");
       const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
-      await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } });
+      await setRendererConfig({ ...config, renderer, reducedMotion: false });
       await pet({ state: "idle", renderer, visualReady: true });
       await hook(cc, "UserPromptSubmit");
       await pet({ state: "thinking", segment: "thinking-enter", visualReady: true });
@@ -262,7 +271,7 @@ export function register(initialConfig) {
       await selectWindow("settings");
       await nativeInvoke("reset_sessions");
       const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
-      await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } });
+      await setRendererConfig({ ...config, renderer, reducedMotion: false });
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
       await hook(cc, "UserPromptSubmit");
       await pet({ state: "thinking", segment: "thinking", renderer });
@@ -374,7 +383,7 @@ export function register(initialConfig) {
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       const config = { ...initialConfig, renderer, reducedMotion: false };
-      await nativeInvoke("set_config", { config });
+      await setRendererConfig(config);
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
       await nativeInvoke("set_animation_preview_state", { state: null });
       await pet({ renderer, state: "idle", animationMode: "real", visualReady: true });
@@ -550,8 +559,11 @@ export function register(initialConfig) {
     };
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
-      await nativeInvoke("set_config", {
-        config: { ...initialConfig, renderer, formLock: "default", reducedMotion: false },
+      await setRendererConfig({
+        ...initialConfig,
+        renderer,
+        formLock: "default",
+        reducedMotion: false,
       });
       await pet({ renderer, form: "default", atlas: "spritesheet.png" });
       const config = await nativeInvoke("get_config");
@@ -619,7 +631,7 @@ export function register(initialConfig) {
     for (const renderer of ["pixi", "dom"]) {
       const config = { ...initialConfig, renderer, reducedMotion: false, formLock: "default" };
       await selectWindow("settings");
-      await nativeInvoke("set_config", { config });
+      await setRendererConfig(config);
       await pet({ renderer, form: "default", atlas: "spritesheet.png" });
       for (const [source, target, page, idle] of [
         ["default", "claude", "claude-homewear-change.webp", "claude-idle.webp"],
@@ -687,7 +699,7 @@ export function register(initialConfig) {
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       const config = { ...initialConfig, renderer, formLock: "codex", reducedMotion: false };
-      await nativeInvoke("set_config", { config });
+      await setRendererConfig(config);
       await pet({ renderer, form: "codex", atlas: "codex-idle.png" });
       await browser.execute(() => {
         window.codexPlaybackFrames = [];
