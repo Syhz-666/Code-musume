@@ -1,0 +1,227 @@
+import { execFileSync } from "node:child_process";
+import { parseSuites, suites } from "./test-suites.mjs";
+
+const allChecks = [
+  "docs",
+  "release",
+  "frontend",
+  "settings-web",
+  "tools",
+  "rust",
+  "smoke",
+  "production",
+  "installer",
+];
+// A full Rust workspace run includes the native, core, hook and replay tests.
+const rust = ["core", "native", "hook", "replay"];
+const rules = [
+  [/^docs\/(releases\/.*\.md|使用说明-2026-10-14\.md)$/, "发布资料", "docs release"],
+  [/\.md$/i, "文档", "docs"],
+  [
+    /^apps\/pet\/(src\/settings(-art\.tsx|-layout\.tsx|\.css)|assets\/branding\/(avatar|settings-desk)\.png|settings\.html)$/,
+    "设置外观",
+    "frontend settings-web",
+  ],
+  [
+    /^apps\/pet\/src\/settings\.tsx$/,
+    "设置交互",
+    "frontend settings-web",
+    "settings character window restart",
+    true,
+  ],
+  [
+    /^apps\/pet\/src\/settings-preferences\.tsx$/,
+    "偏好交互",
+    "frontend settings-web",
+    "settings window restart motion",
+    true,
+  ],
+  [
+    /^apps\/pet\/src\/banter-settings\.tsx$/,
+    "碎碎念设置",
+    "frontend settings-web",
+    "settings banter restart",
+    true,
+  ],
+  [
+    /^apps\/pet\/src\/character-portrait\.tsx$/,
+    "角色预览",
+    "frontend settings-web",
+    "settings character",
+    true,
+  ],
+  [
+    /^apps\/pet\/(assets\/builtin\/|src\/builtin-character(\.test)?\.ts$)/,
+    "角色图集",
+    "frontend settings-web",
+    "animation character work",
+    true,
+  ],
+  [
+    /^apps\/pet\/(src\/(sprite-[\w-]+|waiting-presentation)(\.test)?\.ts|src\/pet\.css|index\.html)$/,
+    "动画播放",
+    "frontend tools",
+    "work animation character motion",
+    true,
+  ],
+  [
+    /^apps\/pet\/src\/pet-view\.ts$/,
+    "桌宠显示",
+    "frontend tools",
+    "work animation banter character window motion",
+    true,
+  ],
+  [
+    /^apps\/pet\/src\/bridge\.ts$/,
+    "订阅与通信",
+    "frontend settings-web",
+    "settings work window restart banter",
+    true,
+  ],
+  [
+    /^apps\/pet\/src-tauri\/src\/(snapshot_subscriptions|platform|render_receipts)\.rs$/,
+    "窗口与订阅",
+    "native",
+    "window restart motion",
+  ],
+  [
+    /^apps\/pet\/src-tauri\/src\/(characters|animation_preview)\.rs$/,
+    "角色与预览",
+    "native",
+    "animation character restart",
+  ],
+  [
+    /^crates\/core\/src\/banter[./]|^apps\/pet\/src-tauri\/src\/banter_/,
+    "碎碎念",
+    "core native",
+    "banter",
+  ],
+  [
+    /^apps\/pet\/src-tauri\/src\/(codex_|claude_)|^fixtures\/codex-sync\//,
+    "会话采集",
+    "native replay",
+    "work banter",
+  ],
+  [
+    /^crates\/core\/(src\/(engine|adapter)\.rs$|tests\/)|^fixtures\/(hooks|scenarios)\//,
+    "状态与事件",
+    "core smoke",
+    "work banter",
+  ],
+  [
+    /^hooks\/cli\/(src\/(installer|main|lib)\.rs|tests\/installer\.rs)$/,
+    "接线",
+    "hook smoke installer",
+  ],
+  [/^hooks\/cli\/(src|tests)\//, "Hook CLI", "hook smoke"],
+  [
+    /^tools\/(package-windows|test-installer)\.ps1$|^apps\/pet\/src-tauri\/(windows\/|tauri\.release\.conf\.json$|icons\/)/,
+    "打包与安装",
+    "installer",
+  ],
+  [/^tools\/smoke\.ps1$/, "事件通路", "smoke"],
+  [
+    /^tools\/(capture-live-hooks|diagnostic-report|animation-observation)(\.test)?\.mjs$/,
+    "诊断工具",
+    "tools",
+  ],
+  [/^tests\/desktop\/baselines\/settings-[\w-]+\.png$/, "设置基准", "frontend", "settings"],
+  [/^tests\/desktop\/baselines\/(pixi-|dom-|both-)/, "状态基准", "frontend", "work"],
+  [/^tests\/desktop\/baselines\/imported-character\.png$/, "导入基准", "frontend", "character"],
+  [/^tools\/desktop-cold-start\.mjs$/, "重启检查", "tools", "restart"],
+  ...suites.map((s) => [new RegExp(`^tests/desktop/specs/${s}\\.mjs$`), "桌面用例", "tools", s]),
+];
+export function changedFiles({ base, head, pr = false, cwd = process.cwd() } = {}) {
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 16 * 1024 * 1024,
+    })
+      .split("\0")
+      .filter(Boolean);
+  const commit = (ref) =>
+    git("rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`)[0].trim();
+  const diff = (...args) => git("diff", "--no-renames", "--name-only", "-z", ...args, "--");
+  const from = commit(base ?? "HEAD");
+  if (head) {
+    const to = commit(head);
+    const start = pr ? git("merge-base", from, to)[0].trim() : from;
+    return diff(start, to);
+  }
+  return [
+    ...new Set([
+      ...diff("--cached", from),
+      ...diff(),
+      ...git("ls-files", "--others", "--exclude-standard", "-z"),
+    ]),
+  ];
+}
+export function select(files, { full = false, manual, reason } = {}) {
+  const checks = new Set(),
+    desktop = new Set(),
+    windows = new Set(),
+    reasons = [];
+  if (reason) reasons.push(reason);
+  if (manual) {
+    for (const s of parseSuites(manual)) desktop.add(s);
+    reasons.push("手动指定桌面组");
+  }
+  let review = false;
+  for (const file of files) {
+    if (
+      file === "tests/desktop/baselines/review.json" &&
+      files.some((path) => /^tests\/desktop\/baselines\/[^/]+\.png$/.test(path))
+    ) {
+      checks.add("tools");
+      reasons.push("审图记录 → 校验全部图片哈希，并按改动的 PNG 选组");
+      continue;
+    }
+    const match = rules.find(([pattern]) => pattern.test(file));
+    if (!match) {
+      full = true;
+      reasons.push(`${file} → 公共文件或未分类，完整检查`);
+      continue;
+    }
+    const [, label, tasks, groups = "", ui = false] = match;
+    reasons.push(`${file} → ${label}`);
+    for (const task of tasks.split(" ")) checks.add(task);
+    if (tasks.includes("settings-web")) review = true;
+    if (groups)
+      for (const s of groups.split(" ")) {
+        desktop.add(s);
+        if (ui) windows.add(s);
+      }
+  }
+  if (full) {
+    for (const task of allChecks) checks.add(task);
+    for (const s of suites) desktop.add(s);
+  }
+  if (checks.has("rust")) for (const item of rust) checks.delete(item);
+  if (checks.has("core")) checks.delete("replay");
+  const ordered = suites.filter((s) => desktop.has(s));
+  return {
+    schemaVersion: 1,
+    mode: full ? "full" : manual ? "manual" : "changed",
+    files,
+    reasons,
+    checks: [...checks],
+    suites: ordered,
+    localSuites: ordered.filter((s) => windows.has(s)),
+    reviewSettings: review && !desktop.has("settings"),
+    skipped: [...allChecks.filter((c) => !checks.has(c)), ...suites.filter((s) => !desktop.has(s))],
+  };
+}
+export function planChanges(options = {}) {
+  if (options.full || options.manual) return select([], options);
+  try {
+    if (options.head && !options.base) throw new Error("missing comparison base");
+    const files = changedFiles(options);
+    if (options.head && !files.length)
+      return select([], { full: true, reason: "提交差异为空，保守执行全套" });
+    return select(files);
+  } catch {
+    return select([], { full: true, reason: "无法确定比较基准，保守执行全套" });
+  }
+}
