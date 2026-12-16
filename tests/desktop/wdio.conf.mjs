@@ -20,7 +20,13 @@ const cases = [];
 export const config = {
   runner: "local",
   framework: "mocha",
-  specs: [systemMotion === "reduce" ? "./specs/system-motion.mjs" : "./specs/desktop.mjs"],
+  specs: [
+    systemMotion === "reduce"
+      ? "./specs/motion.mjs"
+      : process.env.CODE_MUSUME_UI_SUITES === "restart"
+        ? "./specs/restart.mjs"
+        : "./specs/desktop.mjs",
+  ],
   maxInstances: 1,
   logLevel: "warn",
   outputDir: join(runDir, "logs"),
@@ -61,6 +67,7 @@ export const config = {
     const previous = cases.find((c) => c.name === test.title);
     const attempts = (previous?.attempts ?? 0) + 1;
     const entry = {
+      id: /^\[([a-z]+\/[a-z]+)\]/.exec(test.title)?.[1],
       name: test.title,
       passed: result.passed,
       attempts,

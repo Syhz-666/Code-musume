@@ -66,7 +66,7 @@ tools/smoke.ps1 验证真实 CLI→HTTP→native 通路，输入为合成样本�
 
 ## 自动验收
 
-固定场景回放、实际桌面界面自动化与渲染回执见 [测试与验收](docs/测试与验收-2026-10-15.md)。
+先用 `pnpm test:plan` 查看范围，再用 `pnpm test:changed` 执行相关检查。纯设置页样式修改默认使用无窗口浏览器。详见[按改动测试](docs/按改动测试.md)和[测试与验收](docs/测试与验收-2026-10-15.md)。
 
 - `pnpm test:replay` 回放工作事件和虚拟时间，失败报告在 .test-artifacts/replay/result.json。
 - `pnpm test:tools`：采集脱敏、关联与转发失败检查。
@@ -76,8 +76,8 @@ tools/smoke.ps1 验证真实 CLI→HTTP→native 通路，输入为合成样本�
 ## 发布 Windows 版本
 
 1. 同步更新 Tauri 配置、`pet` 和 `code-musume-hook` 的版本与 Cargo.lock，更新随包指南。在 `docs/releases/vX.Y.Z.md` 写好带版本号的发布说明。
-2. 推送分支，给同一个提交打 `vX.Y.Z` 标签并推送。标签复用这次分支推送的 `verify` 检查。
-3. 在 GitHub Actions 手动运行 `release`，输入标签，默认勾选预发布。它会从标签独立打包并实测安装和卸载，等待同一提交的检查全部通过。发布前再次核对标签和两个文件的 SHA-256。若检查失败，先查看对应的 `verify` 记录。
+2. 推送分支，给同一个提交打 `vX.Y.Z` 标签并推送。
+3. 在 GitHub Actions 手动运行 `release`，输入标签，默认勾选预发布。流程对标签指向的提交强制执行完整验收，直接使用通过安装测试的产物。发布前再次核对标签和两个文件的 SHA-256。
 
 ## 结构与资料
 

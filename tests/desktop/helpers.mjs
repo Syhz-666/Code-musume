@@ -307,6 +307,37 @@ export async function manualPet(state, realState, { prepare = true } = {}) {
   );
   assert.equal(await (await browser.$(".agent-label")).getText(), "手动预览");
 }
+// Run from settings. A renderer switch reloads the pet, which can drop an in-flight
+// WebDriver command. Wait here for the new document's subscription before reading it.
+async function changeRenderer(renderer, save) {
+  const ticket = async () => {
+    const { pipeline } = await nativeInvoke("get_pipeline_diagnostics");
+    return pipeline.entries.findLast(
+      (e) =>
+        e.stage === "projection-subscription" &&
+        e.outcome === "confirmed" &&
+        e.displayWindow === "pet",
+    )?.subscriptionTicket;
+  };
+  const changed = (await nativeInvoke("get_config")).renderer !== renderer;
+  const previous = changed ? await ticket() : undefined;
+  await save();
+  if (changed) {
+    await browser.waitUntil(async () => (await ticket()) > (previous ?? 0), {
+      timeoutMsg: `Pet did not resubscribe after changing renderer to ${renderer}`,
+    });
+  }
+}
+export async function setRendererConfig(config) {
+  return changeRenderer(config.renderer, () => nativeInvoke("set_config", { config }));
+}
+export async function chooseRenderer(renderer) {
+  await tab("使用偏好");
+  await choose('[data-testid="renderer-select"]', renderer);
+  await changeRenderer(renderer, async () => {
+    await (await browser.$("button=保存使用偏好")).click();
+  });
+}
 export async function choose(selector, value) {
   await (await browser.$(selector)).waitForEnabled();
   await browser.execute(
@@ -341,6 +372,9 @@ export async function choose(selector, value) {
     });
 }
 export async function screenshot(name) {
+  const previous = visuals.findIndex((item) => item.name === name);
+  // A retried Mocha case replaces its earlier attempt, never another case's output.
+  if (previous >= 0) throw new Error(`Duplicate screenshot: ${name}`);
   await browser.execute(() => {
     document.activeElement?.blur();
     window.scrollTo(0, 0);
@@ -373,7 +407,13 @@ export async function screenshot(name) {
     !approval?.reviewer ||
     !approval?.reviewedAt
   ) {
-    visuals.push({ name, status: "pending-review", actual, environment });
+    visuals.push({
+      name,
+      status: "pending-review",
+      actual,
+      environment,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    });
   } else {
     assert.equal(
       createHash("sha256").update(readFileSync(baseline)).digest("hex"),

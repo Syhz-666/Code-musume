@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hook, nativeInvoke, pet, runDir, selectWindow } from "../helpers.mjs";
+import { hook, nativeInvoke, pet, runDir, selectWindow, setRendererConfig } from "../helpers.mjs";
 
 describe("System reduced-motion preference", () => {
-  it("keeps both renderers still when the application animation preference is off", async () => {
+  it("[motion/system] keeps both renderers still when the application animation preference is off", async () => {
     // 共享 CI 机器上的渲染尖峰会让 IPC 往返超过 2s；放宽到与 wdio 的
     // waitforTimeout 一致，真正的卡死仍由 mocha 的用例超时兜底。
     await browser.setTimeout({ script: 10000 });
@@ -19,7 +19,7 @@ describe("System reduced-motion preference", () => {
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       const config = await nativeInvoke("get_config");
-      await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: false } });
+      await setRendererConfig({ ...config, renderer, reducedMotion: false });
       await nativeInvoke("reset_sessions");
       await pet({
         renderer,

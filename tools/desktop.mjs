@@ -1,7 +1,17 @@
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import {
+  assertSet,
+  coldCases,
+  expected,
+  parseSuites,
+  standard,
+  verifyEvidence,
+} from "./test-suites.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pnpm =
@@ -19,7 +29,7 @@ function run(command, args, env = {}) {
 const pm = (args, env) => run(process.execPath, [pnpm, ...args], env);
 const action = process.argv[2];
 try {
-  if (action === "replay" || action === "verify")
+  if (action === "replay")
     run("cargo", [
       "test",
       "-p",
@@ -42,6 +52,8 @@ try {
       "-BinDir",
       join(verificationTarget, "debug"),
     ]);
+  }
+  if (action === "verify" || action === "isolation") {
     for (const file of readdirSync(join(root, "apps/pet/dist/assets"))) {
       if (
         file.endsWith(".js") &&
@@ -60,6 +72,26 @@ try {
       throw new Error("Production build contains desktop-test plugins");
   }
   if (action === "ui" || action === "verify") {
+    const { values: flags } = parseArgs({
+      args: process.argv.slice(3).filter((v) => v !== "--"),
+      options: {
+        suite: { type: "string" },
+        "skip-build": { type: "boolean" },
+        "system-reduced-motion": { type: "boolean" },
+        "review-candidates": { type: "boolean" },
+      },
+    });
+    if (flags["system-reduced-motion"] && flags.suite !== undefined)
+      throw Error("Use --suite motion or --system-reduced-motion");
+    const groups = parseSuites(
+      flags.suite ??
+        (flags["system-reduced-motion"] ? "motion" : [...standard, "restart"].join(",")),
+    );
+    const review = !!flags["review-candidates"];
+    const main = groups.filter((s) => standard.includes(s));
+    const plan = expected(groups);
+    if (review && !plan.screenshots.length) throw Error("No screenshots in selected suites");
+    console.log("Desktop suites:", groups.join(", "), plan);
     if (process.platform !== "win32")
       throw new Error("Desktop UI acceptance requires Windows and WebView2");
     if (!existsSync(join(root, "tests/desktop/node_modules/@wdio/cli")))
@@ -74,29 +106,12 @@ try {
       process.env.CODE_MUSUME_UI_RUN_DIR ??
         join(root, ".test-artifacts", `ui-${new Date().toISOString().replaceAll(/[:.]/g, "-")}`),
     );
-    mkdirSync(join(runDir, "config"), { recursive: true });
-    // A reused run directory must not reuse readiness from an earlier suite.
-    writeFileSync(
-      join(runDir, "acceptance.json"),
-      JSON.stringify({ synthetic: true, coldStartReady: false, visual: "not-run" }),
-    );
-    writeFileSync(join(runDir, "functional-results.json"), JSON.stringify({ cases: [] }));
-    if (!existsSync(join(runDir, "config/config.json")))
-      writeFileSync(
-        join(runDir, "config/config.json"),
-        JSON.stringify({
-          schemaVersion: 1,
-          reducedMotion: true,
-          fullscreenHide: false,
-          autostart: false,
-        }),
-      );
+    if (existsSync(runDir) && readdirSync(runDir).length)
+      throw Error("Choose a fresh, empty UI run directory");
+    mkdirSync(runDir, { recursive: true });
+    console.log("Evidence:", runDir);
     const env = {
-      CODE_MUSUME_UI_RUN_DIR: runDir,
-      CODE_MUSUME_UI_REVIEW: process.argv.includes("--review-candidates") ? "1" : "0",
-      CODE_MUSUME_UI_SYSTEM_MOTION: process.argv.includes("--system-reduced-motion")
-        ? "reduce"
-        : "no-preference",
+      CODE_MUSUME_UI_REVIEW: review ? "1" : "0",
       CARGO_TARGET_DIR: join(root, "target/e2e"),
       VITE_E2E: "1",
     };
@@ -107,9 +122,9 @@ try {
     });
     const dirty = spawnSync("git", ["diff", "--quiet", "HEAD"], { cwd: root, windowsHide: true });
     env.CODE_MUSUME_SOURCE_REVISION =
-      process.env.GITHUB_SHA ?? (revision.status === 0 ? revision.stdout.trim() : "unavailable");
+      revision.status === 0 ? revision.stdout.trim() : "unavailable";
     env.CODE_MUSUME_SOURCE_DIRTY = String(dirty.status === 1);
-    if (!process.argv.includes("--skip-build")) {
+    if (!flags["skip-build"]) {
       // e2e feature 放宽 hook 的投递预算上限；生产构建（package-windows.ps1）不传它。
       run("cargo", ["build", "-p", "code-musume-hook", "--features", "e2e"], env);
       pm(
@@ -128,42 +143,110 @@ try {
         env,
       );
     }
-    let uiFailure;
-    try {
-      pm(["--dir", "tests/desktop", "test"], env);
-    } catch (error) {
-      uiFailure = error;
+    const load = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8"));
+    const report = {
+      synthetic: true,
+      groups,
+      expected: plan,
+      revision: env.CODE_MUSUME_SOURCE_REVISION,
+      review,
+      completed: [],
+      screenshots: Object.fromEntries(
+        groups.map((group) => [
+          group,
+          expected([group]).screenshots.map((name) => ({ name, status: "not-run" })),
+        ]),
+      ),
+      visual: "not-run",
+      manual: ["tray", "native-file-picker", "focus", "click-through"],
+      realAgents: "not-exercised-by-this-suite",
+    };
+    function save() {
+      writeFileSync(join(runDir, "acceptance.json"), JSON.stringify(report, null, 2));
     }
-    let coldFailure;
-    if (env.CODE_MUSUME_UI_SYSTEM_MOTION !== "reduce") {
-      const acceptance = JSON.parse(readFileSync(join(runDir, "acceptance.json"), "utf8"));
-      const functional = JSON.parse(readFileSync(join(runDir, "functional-results.json"), "utf8"));
-      if (
-        acceptance.coldStartReady &&
-        functional.cases.length &&
-        functional.cases.every((c) => c.passed)
-      ) {
-        try {
-          run(process.execPath, ["tools/desktop-cold-start.mjs"], env);
-        } catch (error) {
-          coldFailure = error;
+    save();
+    function batch(selected, dir) {
+      const started = Date.now();
+      mkdirSync(join(dir, "config"), { recursive: true });
+      writeFileSync(
+        join(dir, "config/config.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          reducedMotion: true,
+          fullscreenHide: false,
+          autostart: false,
+        }),
+      );
+      const batchEnv = {
+        ...env,
+        CODE_MUSUME_UI_SUITES: selected.join(","),
+        CODE_MUSUME_UI_RUN_DIR: dir,
+        CODE_MUSUME_UI_SYSTEM_MOTION: selected.includes("motion") ? "reduce" : "no-preference",
+      };
+      let visuals = [];
+      try {
+        pm(["--dir", "tests/desktop", "test"], batchEnv);
+      } finally {
+        if (selected === main && existsSync(join(dir, "visual-results.json"))) {
+          visuals = load(dir, "visual-results");
+          for (const group of selected) {
+            for (const entry of report.screenshots[group]) {
+              const match = visuals.find((v) => v.name === entry.name);
+              if (match) entry.status = match.status;
+              const actual = `${entry.name}.png`;
+              const diff = `${entry.name}.diff.png`;
+              if (existsSync(join(dir, actual))) entry.actual = actual;
+              if (existsSync(join(dir, diff))) entry.diff = diff;
+            }
+          }
+          if (plan.screenshots.length) report.visual = "incomplete-or-failed";
+          save();
         }
-      } else {
-        const reason = "Main UI suite did not prepare restart settings and character fixtures";
-        writeFileSync(
-          join(runDir, "cold-start-results.json"),
-          JSON.stringify([{ status: "skipped", passed: false, reason }], null, 2),
-        );
-        console.error(`[cold-start] skipped: ${reason}`);
-        coldFailure = new Error(reason);
       }
+      const cases = load(dir, "functional-results").cases;
+      verifyEvidence(selected, cases, visuals, review);
+      for (const group of selected) {
+        for (const item of report.screenshots[group]) {
+          assert(item.actual && (review || item.diff), `Missing image evidence: ${item.name}`);
+        }
+      }
+      if (selected.includes("restart")) {
+        run(process.execPath, ["tools/desktop-cold-start.mjs"], batchEnv);
+        const cold = load(dir, "cold-start-results");
+        assertSet(
+          cold.map((c) => c.name),
+          coldCases,
+          "Missing restart scenario",
+        );
+        assert(cold.every((c) => c.passed));
+        if (dir !== runDir)
+          writeFileSync(join(runDir, "cold-start-results.json"), JSON.stringify(cold, null, 2));
+      }
+      if (selected.includes("motion")) {
+        const motion = load(dir, "system-motion-results");
+        assertSet(
+          motion.map((c) => c.renderer),
+          ["pixi", "dom"],
+          "Missing renderer motion evidence",
+        );
+        assert(motion.every((c) => c.pixelsUnchanged));
+      }
+      if (visuals.length) report.visual = review ? "pending-human-review" : "passed";
+      report.completed.push(...selected);
+      console.log(selected.join(","), "passed in", Date.now() - started, "ms");
+      save();
     }
-    if (uiFailure) throw uiFailure;
-    if (coldFailure) throw coldFailure;
+    if (main.length) batch(main, runDir);
+    for (const group of ["restart", "motion"])
+      if (groups.includes(group)) {
+        batch([group], groups.length === 1 ? runDir : join(runDir, group));
+      }
+    assertSet(report.completed, groups, "Incomplete desktop run");
+    if (review) throw Error(`Candidates await review: ${runDir}`);
   }
-  if (!["replay", "ui", "verify"].includes(action))
+  if (!["replay", "ui", "verify", "isolation"].includes(action))
     throw new Error(
-      "Usage: desktop.mjs replay|ui|verify [--skip-build] [--review-candidates] [--system-reduced-motion]",
+      "Usage: desktop.mjs replay|ui|verify|isolation [--suite settings,work,...] [--skip-build] [--review-candidates] [--system-reduced-motion]",
     );
 } catch (error) {
   console.error(error.message);
