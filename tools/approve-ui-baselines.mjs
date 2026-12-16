@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertSet, coldCases, standard, verifyEvidence } from "./test-suites.mjs";
 
 // Test runs only create candidates; review records identify a human or explicitly delegated agent.
 const args = process.argv.slice(2);
@@ -34,25 +35,40 @@ try {
     );
   const root = fileURLToPath(new URL("..", import.meta.url));
   const functional = JSON.parse(readFileSync(join(directory, "functional-results.json"), "utf8"));
-  const cold = JSON.parse(readFileSync(join(directory, "cold-start-results.json"), "utf8"));
+  const report = JSON.parse(readFileSync(join(directory, "acceptance.json"), "utf8"));
   assert(
-    functional.cases.length >= 7 && functional.cases.every((c) => c.passed),
-    "Functional UI acceptance has failures",
+    report.review && report.visual === "pending-human-review",
+    "Require a completed candidate run",
   );
-  assert(cold.length === 2 && cold.every((c) => c.passed), "Cold-start acceptance has failures");
+  assertSet(report.completed, report.groups, "Candidate run incomplete");
+  const groups = report.groups.filter((group) => standard.includes(group));
+  const settingsOnly = args.includes("--settings-only");
+  if (settingsOnly) assert(groups.includes("settings"), "No settings evidence");
+  else {
+    assertSet(groups, standard, "Full approval requires all functional groups");
+    const cold = JSON.parse(readFileSync(join(directory, "cold-start-results.json"), "utf8"));
+    assertSet(
+      cold.map((item) => item.name),
+      coldCases,
+      "Incomplete restart evidence",
+    );
+    assert(
+      cold.every((item) => item.passed),
+      "Cold-start acceptance has failures",
+    );
+  }
   const visuals = JSON.parse(readFileSync(join(directory, "visual-results.json"), "utf8"));
-  assert.equal(visuals.length, 23, "Expected the complete reviewed screenshot set");
-  assert.equal(new Set(visuals.map((item) => item.name)).size, 23, "Duplicate screenshot");
+  verifyEvidence(groups, functional.cases, visuals, true);
   const settings = visuals.filter((item) => item.name.startsWith("settings-"));
   assert.equal(settings.length, 5, "Expected all five settings pages");
-  const selected = args.includes("--settings-only") ? settings : visuals;
+  const selected = settingsOnly ? settings : visuals;
   const target = join(root, "tests/desktop/baselines");
   mkdirSync(target, { recursive: true });
   const manifestPath = join(target, "review.json");
   const manifest = existsSync(manifestPath)
     ? JSON.parse(readFileSync(manifestPath, "utf8"))
     : { schemaVersion: 1, images: {} };
-  for (const item of selected) {
+  const verified = selected.map((item) => {
     assert(/^[a-z0-9-]+$/.test(item.name));
     const source = realpathSync(join(directory, `${item.name}.png`));
     const withinRun = relative(realpathSync(directory), source);
@@ -61,6 +77,10 @@ try {
       "Screenshot escapes its test run",
     );
     const sha256 = createHash("sha256").update(readFileSync(source)).digest("hex");
+    assert.equal(sha256, item.sha256, "Candidate image changed after capture");
+    return { item, source, sha256 };
+  });
+  for (const { item, source, sha256 } of verified) {
     copyFileSync(source, join(target, `${item.name}.png`));
     manifest.images[item.name] = {
       sha256,

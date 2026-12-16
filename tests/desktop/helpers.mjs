@@ -341,6 +341,9 @@ export async function choose(selector, value) {
     });
 }
 export async function screenshot(name) {
+  const previous = visuals.findIndex((item) => item.name === name);
+  // A retried Mocha case replaces its earlier attempt, never another case's output.
+  if (previous >= 0) throw new Error(`Duplicate screenshot: ${name}`);
   await browser.execute(() => {
     document.activeElement?.blur();
     window.scrollTo(0, 0);
@@ -373,7 +376,13 @@ export async function screenshot(name) {
     !approval?.reviewer ||
     !approval?.reviewedAt
   ) {
-    visuals.push({ name, status: "pending-review", actual, environment });
+    visuals.push({
+      name,
+      status: "pending-review",
+      actual,
+      environment,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    });
   } else {
     assert.equal(
       createHash("sha256").update(readFileSync(baseline)).digest("hex"),

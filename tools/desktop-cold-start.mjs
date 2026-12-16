@@ -6,6 +6,7 @@ import net from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localRequest } from "./capture-live-hooks.mjs";
+import { coldCases } from "./test-suites.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const directory = process.env.CODE_MUSUME_UI_RUN_DIR;
@@ -57,6 +58,7 @@ async function check(name) {
       ...process.env,
       CODE_MUSUME_DATA_DIR: join(directory, "runtime"),
       CODE_MUSUME_CONFIG_DIR: join(directory, "config"),
+      CODEX_HOME: join(directory, "codex-home"),
       TAURI_WEBDRIVER_PORT: String(port),
     },
   });
@@ -181,7 +183,7 @@ async function check(name) {
   }
 }
 try {
-  await check("whole-application-restart-preserves-settings-and-clears-work");
+  await check(coldCases[0]);
   const characterRoot = join(directory, "config/characters");
   const imported = readdirSync(characterRoot).find((id) => id.startsWith("import-"));
   assert(imported, "the UI import scenario did not create a test character");
@@ -191,7 +193,7 @@ try {
   config.characterId = imported;
   writeFileSync(configPath, JSON.stringify(config));
   writeFileSync(join(characterRoot, imported, manifest.forms[0].image), "damaged test image");
-  await check("damaged-character-falls-back-to-builtin-with-valid-preferences");
+  await check(coldCases[1]);
   console.log("PASS: restart, damaged-character recovery and settings exit button");
 } catch (error) {
   console.error(error.message);

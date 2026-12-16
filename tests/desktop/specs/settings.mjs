@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { screenshot, tab } from "../helpers.mjs";
+export function register() {
+  it("[settings/navigation] checks the settings navigation, artwork and visible content", async () => {
+    assert(await (await browser.$('[data-testid="exit-app"]')).isDisplayed());
+    assert(await (await browser.$('[data-testid="exit-app"]')).isEnabled());
+    for (const [name, heading, image] of [
+      ["工作联动", "连接你的工作", "settings-connect"],
+      ["角色与形态", "一个角色，不同面貌", "settings-character"],
+      ["碎碎念", "碎碎念", "settings-banter"],
+      ["使用偏好", "让她适合你的桌面", "settings-preferences"],
+      ["诊断", "检查工作联动", "settings-diagnostics"],
+    ]) {
+      await tab(name);
+      assert.equal(await (await browser.$("h2")).getText(), heading);
+      if (image === "settings-connect") {
+        const all = await browser.$('[data-testid="scope-user"]');
+        const project = await browser.$('[data-testid="scope-project"]');
+        assert.equal(await all.getAttribute("aria-pressed"), "true");
+        assert.equal(await browser.$('[aria-label="项目目录"]').isExisting(), false);
+        await project.click();
+        await browser.$('[aria-label="项目目录"]').waitForDisplayed();
+        assert.equal(await project.getAttribute("aria-pressed"), "true");
+        await all.click();
+        await browser.waitUntil(
+          () =>
+            browser.execute(
+              () =>
+                document.querySelector(".connections")?.getAttribute("aria-busy") === "false" &&
+                document.querySelectorAll(".agent-row .tag").length === 2 &&
+                [...document.querySelectorAll(".agent-row .tag")].every(
+                  (tag) => tag.textContent === "尚未接线",
+                ),
+            ),
+          { timeoutMsg: "The isolated profile should start without user hooks" },
+        );
+      }
+      if (image === "settings-banter") {
+        await (await browser.$('[data-testid="banter-settings"]')).waitForDisplayed();
+      }
+      if (image === "settings-character") {
+        await (
+          await browser.$('[data-testid="character-portrait"][data-state="ready"]')
+        ).waitForDisplayed();
+      }
+      await browser.waitUntil(
+        () =>
+          browser.execute(
+            () =>
+              document.fonts.status === "loaded" &&
+              [...document.images].every((img) => img.complete && img.naturalWidth > 0),
+          ),
+        { timeoutMsg: "Settings artwork did not load" },
+      );
+      assert(
+        await browser.execute(() => {
+          const page = document.querySelector(".workspace");
+          return page.scrollWidth === page.clientWidth;
+        }),
+        `${name} overflows horizontally`,
+      );
+      await screenshot(image);
+    }
+  });
+}
