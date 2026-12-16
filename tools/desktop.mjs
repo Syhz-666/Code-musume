@@ -151,6 +151,12 @@ try {
       revision: env.CODE_MUSUME_SOURCE_REVISION,
       review,
       completed: [],
+      screenshots: Object.fromEntries(
+        groups.map((group) => [
+          group,
+          expected([group]).screenshots.map((name) => ({ name, status: "not-run" })),
+        ]),
+      ),
       visual: "not-run",
       manual: ["tray", "native-file-picker", "focus", "click-through"],
       realAgents: "not-exercised-by-this-suite",
@@ -177,10 +183,33 @@ try {
         CODE_MUSUME_UI_RUN_DIR: dir,
         CODE_MUSUME_UI_SYSTEM_MOTION: selected.includes("motion") ? "reduce" : "no-preference",
       };
-      pm(["--dir", "tests/desktop", "test"], batchEnv);
+      let visuals = [];
+      try {
+        pm(["--dir", "tests/desktop", "test"], batchEnv);
+      } finally {
+        if (selected === main && existsSync(join(dir, "visual-results.json"))) {
+          visuals = load(dir, "visual-results");
+          for (const group of selected) {
+            for (const entry of report.screenshots[group]) {
+              const match = visuals.find((v) => v.name === entry.name);
+              if (match) entry.status = match.status;
+              const actual = `${entry.name}.png`;
+              const diff = `${entry.name}.diff.png`;
+              if (existsSync(join(dir, actual))) entry.actual = actual;
+              if (existsSync(join(dir, diff))) entry.diff = diff;
+            }
+          }
+          if (plan.screenshots.length) report.visual = "incomplete-or-failed";
+          save();
+        }
+      }
       const cases = load(dir, "functional-results").cases;
-      const visuals = selected === main ? load(dir, "visual-results") : [];
       verifyEvidence(selected, cases, visuals, review);
+      for (const group of selected) {
+        for (const item of report.screenshots[group]) {
+          assert(item.actual && (review || item.diff), `Missing image evidence: ${item.name}`);
+        }
+      }
       if (selected.includes("restart")) {
         run(process.execPath, ["tools/desktop-cold-start.mjs"], batchEnv);
         const cold = load(dir, "cold-start-results");

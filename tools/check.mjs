@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -30,8 +30,7 @@ const plan =
 const has = (name) => plan.checks.includes(name);
 const chosen = action === "changed" ? plan.localSuites : plan.suites;
 const deferred = plan.suites.filter((s) => !chosen.includes(s));
-const allDocs = () =>
-  execFileSync("git", ["ls-files", "-z", "*.md"], { encoding: "utf8" }).split("\0").filter(Boolean);
+if (action === "changed" && has("installer")) deferred.push("installer");
 const tasks = plan.checks.filter((s) => s !== "installer");
 if (action === "ci") {
   assert(tasks.length > 0, "Empty CI check list");
@@ -51,8 +50,10 @@ const details = [
   `桌面组 ${chosen.join(", ") || "无"}`,
   `跳过 ${plan.skipped.join(", ") || "无"}`,
   ...(plan.reviewSettings ? ["真实桌面截图待复核。发布前必须通过真实比对。"] : []),
-  ...(deferred.length ? [`交给 GitHub 的桌面组 ${deferred.join(", ")}`] : []),
-  ...(action === "changed" && has("installer") ? ["安装和卸载交给 GitHub 执行"] : []),
+  ...(action === "plan" && !args.ci && !args.suite && !args.full
+    ? [`本地选测可自动打开的桌面组 ${plan.localSuites.join(", ") || "无"}`]
+    : []),
+  ...(deferred.length ? [`交给 GitHub 验证 ${deferred.join(", ")}`] : []),
   ...(!plan.checks.length && !plan.suites.length ? ["没有发现改动，未执行测试"] : []),
 ];
 if (action !== "ci") {
@@ -99,6 +100,14 @@ const pm = (params, env, capture) =>
   run(process.execPath, [process.env.npm_execpath, ...params], env, capture);
 const cargo = (...params) => run("cargo", params);
 const taskLog = [];
+function saveReport() {
+  writeFileSync(
+    ".test-artifacts/check-results.json",
+    JSON.stringify({ tasks: taskLog, deferred }, null, 2),
+  );
+}
+// An empty or CI-only selection must never leave an old passing report behind.
+saveReport();
 function step(name, perform) {
   const start = Date.now();
   const entry = { name, passed: false };
@@ -109,10 +118,7 @@ function step(name, perform) {
     entry.passed = true;
   } finally {
     entry.durationMs = Date.now() - start;
-    writeFileSync(
-      ".test-artifacts/check-results.json",
-      JSON.stringify({ tasks: taskLog, deferred }, null, 2),
-    );
+    saveReport();
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
@@ -120,14 +126,7 @@ function step(name, perform) {
       );
   }
 }
-if (has("docs"))
-  step("文档", () =>
-    checkDocs(
-      plan.mode === "full" || plan.files.some((f) => f.endsWith(".md"))
-        ? [...new Set([...allDocs(), ...plan.files])]
-        : plan.files,
-    ),
-  );
+if (has("docs")) step("文档", checkDocs);
 if (has("release")) step("发布资料", () => checkRelease());
 if (has("rust"))
   step("格式和协议", () => {

@@ -18,9 +18,16 @@ const rules = [
   [/^docs\/(releases\/.*\.md|使用说明-2026-10-14\.md)$/, "发布资料", "docs release"],
   [/\.md$/i, "文档", "docs"],
   [
+    /^apps\/pet\/(test-settings|tests\/settings-bridge)\.mjs$/,
+    "设置页浏览器用例",
+    "frontend settings-web",
+  ],
+  [
     /^apps\/pet\/(src\/settings(-art\.tsx|-layout\.tsx|\.css)|assets\/branding\/(avatar|settings-desk)\.png|settings\.html)$/,
     "设置外观",
     "frontend settings-web",
+    "",
+    true,
   ],
   [
     /^apps\/pet\/src\/settings\.tsx$/,
@@ -187,7 +194,7 @@ export function select(files, { full = false, manual, reason } = {}) {
     const [, label, tasks, groups = "", ui = false] = match;
     reasons.push(`${file} → ${label}`);
     for (const task of tasks.split(" ")) checks.add(task);
-    if (tasks.includes("settings-web")) review = true;
+    if (ui && tasks.includes("settings-web")) review = true;
     if (groups)
       for (const s of groups.split(" ")) {
         desktop.add(s);

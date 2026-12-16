@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 
 const read = (file) => readFileSync(file, "utf8");
-export function checkDocs(files) {
-  for (const file of files.filter((p) => p.endsWith(".md") && existsSync(p))) {
+export function checkDocs() {
+  // Ignored local artwork can exist on a developer's PC but not on the runner.
+  const files = execFileSync(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    { encoding: "utf8" },
+  )
+    .split("\0")
+    .filter(Boolean);
+  const paths = new Set(files.map((p) => resolve(p)));
+  for (const file of files.filter((p) => /\.md$/i.test(p) && existsSync(p))) {
     const content = read(file);
     assert(
       content.trim() && !content.includes("\uFFFD") && !/^<{7} /m.test(content),
@@ -14,7 +24,11 @@ export function checkDocs(files) {
     for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
       if (/^(?:[a-z]+:|#|\/)/i.test(link)) continue;
       const target = resolve(dirname(file), decodeURIComponent(link.split("#")[0]));
-      assert(existsSync(target), `Broken local link in ${file}: ${link}`);
+      assert(
+        existsSync(target) &&
+          (paths.has(target) || [...paths].some((path) => path.startsWith(target + sep))),
+        `Broken or ignored local link in ${file}: ${link}`,
+      );
     }
   }
 }

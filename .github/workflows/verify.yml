@@ -97,13 +97,17 @@ jobs:
         with:
           key: verification
       - uses: pnpm/action-setup@v4
+        if: needs.plan.outputs.dependencies == 'true' || needs.plan.outputs.rust == 'true'
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ needs.plan.outputs.dependencies == 'true' && 'pnpm' || '' }}
       - if: needs.plan.outputs.dependencies == 'true'
         run: pnpm install --frozen-lockfile
-      - run: pnpm test:ci
+      - if: needs.plan.outputs.dependencies == 'true' || needs.plan.outputs.rust == 'true'
+        run: pnpm test:ci
+      - if: needs.plan.outputs.dependencies != 'true' && needs.plan.outputs.rust != 'true'
+        run: node tools/check.mjs ci
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -148,8 +152,10 @@ jobs:
         id: package
         shell: pwsh
         run: |
+          $timer = [Diagnostics.Stopwatch]::StartNew()
           $log = pnpm package:windows
           $log | Write-Output
+          "打包用时 $([int]$timer.Elapsed.TotalSeconds) 秒" >> $env:GITHUB_STEP_SUMMARY
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $match = $log | Select-String '^SETUP=(.+)$' | Select-Object -Last 1
           if (-not $match) { throw 'package-windows did not report an installer path' }
@@ -157,7 +163,12 @@ jobs:
       - name: Install, edit, uninstall
         env:
           SETUP: ${{ steps.package.outputs.setup }}
-        run: powershell -NoProfile -File tools/test-installer.ps1 -Setup $env:SETUP
+        run: |
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          powershell -NoProfile -File tools/test-installer.ps1 -Setup $env:SETUP
+          $code = $LASTEXITCODE
+          "安装卸载用时 $([int]$timer.Elapsed.TotalSeconds) 秒，退出码 $code" >> $env:GITHUB_STEP_SUMMARY
+          exit $code
       - name: Verify tested packages and installer evidence
         env:
           SETUP: ${{ steps.package.outputs.setup }}
