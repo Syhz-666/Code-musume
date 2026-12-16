@@ -1,41 +1,60 @@
 name: release
-# Manual only. Publishes the installer that was just installed, edited and uninstalled
-# by tools/test-installer.ps1, built from the commit the tag points to.
+run-name: Release ${{ inputs.tag }} · ${{ inputs.prerelease && '预发布' || '正式发布' }}
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to release, e.g. v0.1.0 (create and push it first)
+        description: 已推送的版本标签，例如 v0.2.0（同一提交需有分支推送检查和对应发布说明）
         required: true
         type: string
       prerelease:
-        description: Mark as pre-release
+        description: 标记为预发布版
         required: false
         type: boolean
         default: true
 
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write
+  contents: read
+  actions: read
+
+env:
+  TAG: ${{ inputs.tag }}
+  GH_REPO: ${{ github.repository }}
 
 jobs:
-  release:
+  build:
     runs-on: windows-latest
-    env:
-      TAG: ${{ inputs.tag }}
+    timeout-minutes: 45
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
     steps:
       # A missing tag fails here instead of releasing the default branch.
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag }}
-      - name: Check tag matches app version
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check tag, app, hook CLI, bundled guide and release notes
+        id: source
         shell: pwsh
         run: |
           $version = (Get-Content apps/pet/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($env:TAG -cne "v$version") { throw "Tag $env:TAG does not match app version v$version" }
-          Write-Output "Building $env:TAG from $(git rev-parse HEAD)"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+          if ($env:TAG -cne "v$version" -or $version -notmatch '^\d+\.\d+\.\d+(-[\w.-]+)?$') { throw 'Invalid tag or app version mismatch' }
+          $metadata = cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'Failed to read Cargo versions' }
+          foreach ($name in 'pet','code-musume-hook') {
+            $package = $metadata.packages | Where-Object name -eq $name
+            if ($package.version -cne $version) { throw "$name version must match $version" }
+          }
+          $guide = Get-Content -LiteralPath 'docs/使用说明-2026-10-14.md' -Encoding utf8 -TotalCount 1
+          if ($guide -cne "# 代码娘 $version 使用说明") { throw "Update the bundled guide for $version" }
+          $notes = Get-Content -LiteralPath "docs/releases/$env:TAG.md" -Encoding utf8 -Raw
+          if ([string]::IsNullOrWhiteSpace($notes) -or !$notes.Contains($env:TAG)) { throw "Missing release notes for $env:TAG" }
+          "sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
       - uses: Swatinem/rust-cache@v2
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -48,7 +67,6 @@ jobs:
           key: tauri-tools-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: tauri-tools-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm verify
       # Same script as the installer check in verify.yml; no second packaging recipe.
       - name: Package
         id: package
@@ -66,28 +84,39 @@ jobs:
         env:
           SETUP: ${{ steps.package.outputs.setup }}
         run: powershell -NoProfile -File tools/test-installer.ps1 -Setup $env:SETUP
-      - name: Confirm tested files are unchanged
+      - name: Wait for the same commit to pass verify (Windows, installer and desktop UI)
         shell: pwsh
-        env:
-          DIR: ${{ steps.package.outputs.dir }}
-        run: |
-          $expected = Get-Content (Join-Path $env:DIR 'checksums.json') -Raw | ConvertFrom-Json
-          foreach ($entry in @($expected)) {
-            $actual = (Get-FileHash (Join-Path $env:DIR $entry.file) -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne $entry.sha256) { throw "$($entry.file) changed after packaging" }
-          }
-      - name: Publish
-        shell: pwsh
+        timeout-minutes: 25
         env:
           GH_TOKEN: ${{ github.token }}
-          DIR: ${{ steps.package.outputs.dir }}
-          PRERELEASE: ${{ inputs.prerelease }}
+          SHA: ${{ steps.source.outputs.sha }}
         run: |
-          $files = @(Get-ChildItem $env:DIR -File | Where-Object { $_.Extension -in '.exe', '.zip' -or $_.Name -eq 'checksums.json' } | ForEach-Object FullName)
-          $flags = @('--verify-tag', '--title', "代码娘 $env:TAG", '--notes', "Built from $(git rev-parse HEAD). Unsigned Windows build.")
-          if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' }
-          gh release create $env:TAG @flags @files
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          do {
+            $run = gh run list --workflow verify.yml --event push --commit $env:SHA --limit 1 --json headSha,status,conclusion,url | ConvertFrom-Json
+            if ($LASTEXITCODE -or $run.headSha -cne $env:SHA) { throw "No branch verification found for $env:SHA" }
+            Write-Output "$($run.url) $($run.status) $($run.conclusion)"
+            if ($run.status -eq 'completed') { break }
+            Start-Sleep -Seconds 30
+          } while ($true)
+          if ($run.conclusion -ne 'success') { throw 'Fix or rerun verify before publishing' }
+      - name: Stage only the tested package, portable ZIP, checksums and notes
+        shell: pwsh
+        env:
+          DIR: ${{ steps.package.outputs.dir }}
+        run: |
+          $v = $env:TAG.Substring(1)
+          New-Item -ItemType Directory -Path release-files | Out-Null
+          foreach ($file in "code-musume_${v}_x64-setup.exe","code-musume-$v-windows-x64.zip",'checksums.json') {
+            Copy-Item -LiteralPath (Join-Path $env:DIR $file) -Destination release-files
+          }
+          Copy-Item -LiteralPath "docs/releases/$env:TAG.md" -Destination release-files/notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release-files/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -95,3 +124,36 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           path: .test-artifacts/install-*/result.json
+
+  # Only this job can publish. It never checks out or runs the tagged application.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+      - name: Recheck tag and SHA-256 hashes, publish with versioned notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.build.outputs.sha }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $remote = gh api "repos/$env:GH_REPO/commits/$env:TAG" --jq .sha
+          if ($LASTEXITCODE -or $remote -cne $env:SHA) { throw 'Tag changed after checkout' }
+          $v = $env:TAG.Substring(1)
+          $files = @("code-musume_${v}_x64-setup.exe","code-musume-$v-windows-x64.zip")
+          $manifest = Get-Content -LiteralPath checksums.json -Raw | ConvertFrom-Json
+          if ($manifest.Count -ne $files.Count) { throw 'Incomplete or unexpected checksums' }
+          foreach ($file in $files) {
+            $entry = $manifest | Where-Object file -CEQ $file
+            if (!$entry -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.sha256) { throw "Missing or changed file: $file" }
+          }
+          $flags = @('--verify-tag', '--title', "代码娘 $env:TAG", '--notes-file', 'notes.md')
+          if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' }
+          gh release create $env:TAG @flags @files checksums.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

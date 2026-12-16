@@ -1,5 +1,10 @@
 name: verify
-on: [push, pull_request]
+on:
+  push:
+    # A release reuses the branch push checks for the exact same commit.
+    branches: ['**']
+    tags-ignore: ['v*']
+  pull_request:
 jobs:
   windows:
     runs-on: windows-latest
