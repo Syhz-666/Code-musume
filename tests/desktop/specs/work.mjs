@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  choose,
+  chooseRenderer,
   health,
   hook,
   nativeInvoke,
@@ -10,7 +10,6 @@ import {
   runDir,
   screenshot,
   selectWindow,
-  tab,
 } from "../helpers.mjs";
 
 const cc = "claude-code";
@@ -18,9 +17,7 @@ const cx = "codex";
 export function register() {
   for (const renderer of ["pixi", "dom"]) {
     it(`[work/${renderer}] ${renderer}: renders eight states through the real CLI and native core`, async () => {
-      await tab("使用偏好");
-      await choose('[data-testid="renderer-select"]', renderer);
-      await (await browser.$("button=保存使用偏好")).click();
+      await chooseRenderer(renderer);
       await pet({ renderer, state: "idle" });
       await screenshot(`${renderer}-idle`);
       await hook(cc, "UserPromptSubmit");
