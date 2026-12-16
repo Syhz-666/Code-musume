@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
-import { hook, makeCharacter, manualPet, nativeInvoke, selectWindow } from "../helpers.mjs";
+import { hook, makeCharacter, manualPet, nativeInvoke, pet, selectWindow } from "../helpers.mjs";
 
 describe("Isolated restart setup", () => {
   it("[restart/prepare] persists preferences and leaves a real work event active", async () => {
     await browser.setTimeout({ script: 10000 });
-    await selectWindow("pet");
+    await pet({ state: "idle" });
+    // Switching renderers reloads the pet WebView. Keep the command's caller alive.
+    await nativeInvoke("show_settings");
+    await selectWindow("settings");
     const config = await nativeInvoke("get_config");
     await nativeInvoke("set_config", {
       config: { ...config, renderer: "dom", reducedMotion: true },
     });
+    await pet({ state: "idle", renderer: "dom", configuredReducedMotion: true });
+    await selectWindow("settings");
     await nativeInvoke("set_animation_preview_enabled", { enabled: true });
     await nativeInvoke("set_animation_preview_state", { state: "sleeping" });
     const imported = await nativeInvoke("import_character", { source: makeCharacter() });
