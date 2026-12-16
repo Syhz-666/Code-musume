@@ -1,50 +1,133 @@
 name: verify
 on:
   push:
-    # A release reuses the branch push checks for the exact same commit.
-    branches: ['**']
-    tags-ignore: ['v*']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: full 或用英文逗号分隔的桌面组
+        type: string
+        required: true
+        default: full
+  workflow_call:
+    inputs:
+      release_sha:
+        type: string
+        required: true
+      release_tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      checks: ${{ steps.select.outputs.checks }}
+      rust: ${{ steps.select.outputs.rust }}
+      dependencies: ${{ steps.select.outputs.dependencies }}
+      installer: ${{ steps.select.outputs.installer }}
+      ui: ${{ steps.select.outputs.ui }}
+      suites: ${{ steps.select.outputs.suites }}
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout: tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Select checks
+        id: select
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          SUITE: ${{ inputs.suite }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ -n "$RELEASE_SHA" ]]; then
+            test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+            node tools/check.mjs plan --ci --full
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SUITE" != full ]]; then
+            node tools/check.mjs plan --ci --suite "$SUITE"
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            node tools/check.mjs plan --ci --pr --base "$BASE" --head "$HEAD"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            node tools/check.mjs plan --ci --base "$BEFORE" --head "$GITHUB_SHA"
+          else
+            node tools/check.mjs plan --ci --full
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-plan
+          include-hidden-files: true
+          path: .test-artifacts/test-plan.json
+          if-no-files-found: error
+
   windows:
+    needs: plan
+    if: needs.plan.outputs.checks == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-plan
+          path: .test-artifacts
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.plan.outputs.rust == 'true'
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        if: needs.plan.outputs.rust == 'true'
+        with:
+          key: verification
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: cargo fmt --all --check
-      - run: pnpm contracts:generate
-      - run: git diff --exit-code -- packages/protocol/src/generated.ts
-      - run: pnpm verify
-      - run: pnpm test:tools
-      - run: pnpm build
-      - run: cargo build --workspace
-      - run: powershell -NoProfile -File tools/smoke.ps1
-      - name: Smoke with UTF-8 console preamble regression
-        run: powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Text.Encoding]::UTF8; & './tools/smoke.ps1'"
+      - if: needs.plan.outputs.dependencies == 'true'
+        run: pnpm install --frozen-lockfile
+      - run: pnpm test:ci
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: smoke-failure-evidence
+          name: check-evidence
           include-hidden-files: true
           path: |
+            .test-artifacts/check-results.json
+            .test-artifacts/replay/result.json
+            .test-artifacts/settings-web/*.png
+            .test-artifacts/settings-web/results.json
             .test-artifacts/smoke-*/failure-projection.json
             .test-artifacts/smoke-*/failure-diagnostics.json
             .test-artifacts/smoke-*/pipeline-verification.json
             .test-artifacts/smoke-*/hook-*.json
+
   installer:
-    # Builds the real NSIS installer, installs it into a temp directory, edits the user's
-    # hook config, uninstalls, and checks that only our own entries were removed.
+    needs: plan
+    if: needs.plan.outputs.installer == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha || github.sha }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: pnpm/action-setup@v4
@@ -75,6 +158,35 @@ jobs:
         env:
           SETUP: ${{ steps.package.outputs.setup }}
         run: powershell -NoProfile -File tools/test-installer.ps1 -Setup $env:SETUP
+      - name: Verify tested packages and installer evidence
+        env:
+          SETUP: ${{ steps.package.outputs.setup }}
+          TAG: ${{ inputs.release_tag }}
+          SHA: ${{ inputs.release_sha }}
+        run: |
+          node tools/check-packages.mjs $env:SETUP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $report = Get-Content .test-artifacts/install-*/result.json -Raw | ConvertFrom-Json
+          if (!$report.passed -or $report.checks.Count -lt 13) { throw "Incomplete installer checks" }
+          "安装卸载通过 $($report.checks.Count) 项，安装包和便携版校验通过。" >> $env:GITHUB_STEP_SUMMARY
+          if ($env:SHA) {
+            if ((git rev-parse HEAD) -cne $env:SHA) { throw 'Release checkout mismatch' }
+            $dir = Split-Path -Parent $env:SETUP
+            $v = $env:TAG.Substring(1)
+            New-Item -ItemType Directory -Path release-files | Out-Null
+            foreach ($file in "code-musume_${v}_x64-setup.exe","code-musume-$v-windows-x64.zip",'checksums.json') {
+              Copy-Item -LiteralPath (Join-Path $dir $file) -Destination release-files
+            }
+            Copy-Item -LiteralPath "docs/releases/$env:TAG.md" -Destination release-files/notes.md
+          }
+      - uses: actions/upload-artifact@v4
+        if: inputs.release_sha != ''
+        with:
+          name: release-files
+          path: release-files/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -82,11 +194,21 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           path: .test-artifacts/install-*/result.json
+
   desktop-ui:
+    needs: plan
+    if: needs.plan.outputs.ui == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha || github.sha }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-e2e
+          workspaces: ". -> target/e2e"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -107,9 +229,15 @@ jobs:
             imageOS = $env:ImageOS
             elevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
           } | ConvertTo-Json -Compress
-      - run: pnpm test:ui
-      - name: System reduced-motion acceptance
-        run: pnpm test:ui --skip-build --system-reduced-motion
+      - name: Run selected desktop suites
+        env:
+          SUITES: ${{ needs.plan.outputs.suites }}
+        run: |
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          pnpm test:ui --suite "$env:SUITES"
+          $code = $LASTEXITCODE
+          "桌面组 $env:SUITES 用时 $([int]$timer.Elapsed.TotalSeconds) 秒，退出码 $code" >> $env:GITHUB_STEP_SUMMARY
+          exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -117,15 +245,45 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           path: |
-            .test-artifacts/ui-*/functional-results.json
-            .test-artifacts/ui-*/visual-results.json
-            .test-artifacts/ui-*/cold-start-results.json
-            .test-artifacts/ui-*/render-latencies.json
+            .test-artifacts/ui-*/**/*results.json
+            .test-artifacts/ui-*/**/render-latencies.json
             .test-artifacts/ui-*/acceptance.json
-            .test-artifacts/ui-*/system-motion-results.json
             .test-artifacts/ui-*/thinking-*-wake.json
             .test-artifacts/ui-*/attention-*-notification-entry.json
-            .test-artifacts/ui-*/failure-*.json
-            .test-artifacts/ui-*/hook-*.json
-            .test-artifacts/ui-*/logs/**
-            .test-artifacts/ui-*/*.png
+            .test-artifacts/ui-*/**/failure-*.json
+            .test-artifacts/ui-*/**/hook-*.json
+            .test-artifacts/ui-*/**/logs/**
+            .test-artifacts/ui-*/**/*.png
+
+  acceptance:
+    if: always()
+    needs: [plan, windows, installer, desktop-ui]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected job, and all jobs for release
+        env:
+          PLAN: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          CHECKS: ${{ needs.plan.outputs.checks }}
+          PACKAGE: ${{ needs.plan.outputs.installer }}
+          UI: ${{ needs.plan.outputs.ui }}
+          RESULT: ${{ needs.windows.result }}
+          INSTALL_RESULT: ${{ needs.installer.result }}
+          UI_RESULT: ${{ needs.desktop-ui.result }}
+          SHA: ${{ inputs.release_sha }}
+          SUITES: ${{ needs.plan.outputs.suites }}
+        run: |
+          echo "范围 $MODE · 常规检查 $RESULT · 安装 $INSTALL_RESULT · 桌面 $UI_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          test "$PLAN" = success
+          if [[ -n "$SHA" || "$MODE" == full ]]; then
+            test "$MODE" = full
+            test "$CHECKS/$PACKAGE/$UI" = true/true/true
+            test "$SUITES" = settings,work,banter,animation,character,window,restart,motion
+          fi
+          [[ "$CHECKS" == true || "$PACKAGE" == true || "$UI" == true ]]
+          check() {
+            if [[ "$1" == true ]]; then test "$2" = success; else test "$2" = skipped; fi
+          }
+          check "$CHECKS" "$RESULT"
+          check "$PACKAGE" "$INSTALL_RESULT"
+          check "$UI" "$UI_RESULT"

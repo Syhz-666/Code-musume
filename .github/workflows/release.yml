@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 已推送的版本标签，例如 v0.2.0（同一提交需有分支推送检查和对应发布说明）
+        description: 已推送的版本标签，例如 v0.2.0（从标签运行完整验收，需有对应发布说明）
         required: true
         type: string
       prerelease:
@@ -26,108 +26,34 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  build:
-    runs-on: windows-latest
-    timeout-minutes: 45
+  source:
+    runs-on: ubuntu-latest
     outputs:
-      sha: ${{ steps.source.outputs.sha }}
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
-      # A missing tag fails here instead of releasing the default branch.
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Check tag, app, hook CLI, bundled guide and release notes
-        id: source
-        shell: pwsh
-        run: |
-          $version = (Get-Content apps/pet/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($env:TAG -cne "v$version" -or $version -notmatch '^\d+\.\d+\.\d+(-[\w.-]+)?$') { throw 'Invalid tag or app version mismatch' }
-          $metadata = cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json
-          if ($LASTEXITCODE) { throw 'Failed to read Cargo versions' }
-          foreach ($name in 'pet','code-musume-hook') {
-            $package = $metadata.packages | Where-Object name -eq $name
-            if ($package.version -cne $version) { throw "$name version must match $version" }
-          }
-          $guide = Get-Content -LiteralPath 'docs/使用说明-2026-10-14.md' -Encoding utf8 -TotalCount 1
-          if ($guide -cne "# 代码娘 $version 使用说明") { throw "Update the bundled guide for $version" }
-          $notes = Get-Content -LiteralPath "docs/releases/$env:TAG.md" -Encoding utf8 -Raw
-          if ([string]::IsNullOrWhiteSpace($notes) -or !$notes.Contains($env:TAG)) { throw "Missing release notes for $env:TAG" }
-          "sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
-      - uses: Swatinem/rust-cache@v2
-      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
-      - uses: actions/cache@v4
-        with:
-          path: target/.tauri
-          key: tauri-tools-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: tauri-tools-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
-      # Same script as the installer check in verify.yml; no second packaging recipe.
-      - name: Package
-        id: package
-        shell: pwsh
+      - name: Check tag, versions, guide and notes
+        id: tag
         run: |
-          $log = pnpm package:windows
-          $log | Write-Output
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $match = $log | Select-String '^SETUP=(.+)$' | Select-Object -Last 1
-          if (-not $match) { throw 'package-windows did not report an installer path' }
-          $setup = $match.Matches[0].Groups[1].Value
-          "setup=$setup" >> $env:GITHUB_OUTPUT
-          "dir=$(Split-Path -Parent $setup)" >> $env:GITHUB_OUTPUT
-      - name: Install, edit, uninstall
-        env:
-          SETUP: ${{ steps.package.outputs.setup }}
-        run: powershell -NoProfile -File tools/test-installer.ps1 -Setup $env:SETUP
-      - name: Wait for the same commit to pass verify (Windows, installer and desktop UI)
-        shell: pwsh
-        timeout-minutes: 25
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.source.outputs.sha }}
-        run: |
-          do {
-            $run = gh run list --workflow verify.yml --event push --commit $env:SHA --limit 1 --json headSha,status,conclusion,url | ConvertFrom-Json
-            if ($LASTEXITCODE -or $run.headSha -cne $env:SHA) { throw "No branch verification found for $env:SHA" }
-            Write-Output "$($run.url) $($run.status) $($run.conclusion)"
-            if ($run.status -eq 'completed') { break }
-            Start-Sleep -Seconds 30
-          } while ($true)
-          if ($run.conclusion -ne 'success') { throw 'Fix or rerun verify before publishing' }
-      - name: Stage only the tested package, portable ZIP, checksums and notes
-        shell: pwsh
-        env:
-          DIR: ${{ steps.package.outputs.dir }}
-        run: |
-          $v = $env:TAG.Substring(1)
-          New-Item -ItemType Directory -Path release-files | Out-Null
-          foreach ($file in "code-musume_${v}_x64-setup.exe","code-musume-$v-windows-x64.zip",'checksums.json') {
-            Copy-Item -LiteralPath (Join-Path $env:DIR $file) -Destination release-files
-          }
-          Copy-Item -LiteralPath "docs/releases/$env:TAG.md" -Destination release-files/notes.md
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-files
-          path: release-files/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: release-installer-evidence
-          include-hidden-files: true
-          if-no-files-found: ignore
-          path: .test-artifacts/install-*/result.json
+          node --input-type=module -e "import {checkRelease} from './tools/check-docs.mjs'; checkRelease(process.env.TAG)"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: source
+    uses: ./.github/workflows/verify.yml
+    with:
+      release_sha: ${{ needs.source.outputs.sha }}
+      release_tag: ${{ inputs.tag }}
 
   # Only this job can publish. It never checks out or runs the tagged application.
   publish:
-    needs: build
+    needs: [source, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -140,7 +66,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ needs.build.outputs.sha }}
+          SHA: ${{ needs.source.outputs.sha }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           $remote = gh api "repos/$env:GH_REPO/commits/$env:TAG" --jq .sha
