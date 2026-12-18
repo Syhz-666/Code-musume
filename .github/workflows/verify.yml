@@ -169,6 +169,27 @@ jobs:
           $code = $LASTEXITCODE
           "安装卸载用时 $([int]$timer.Elapsed.TotalSeconds) 秒，退出码 $code" >> $env:GITHUB_STEP_SUMMARY
           exit $code
+      - name: Verify default and app-initiated upgrades preserve hooks and preferences
+        env:
+          SETUP: ${{ steps.package.outputs.setup }}
+          MUSUME_RUNNER: ${{ runner.environment }}
+        run: |
+          $version = (Get-Content apps/pet/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          foreach ($route in 'default','update') {
+            $from = if ($route -eq 'update' -and [version]$version -gt [version]'0.2.1') { '0.2.1' } else { '0.2.0' }
+            $name = "code-musume_${from}_x64-setup.exe"
+            $previous = Join-Path $env:RUNNER_TEMP $name
+            if (!(Test-Path -LiteralPath $previous)) {
+              curl.exe --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 180 --output $previous "https://github.com/Syhz-666/Code-musume/releases/download/v$from/$name"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            }
+            powershell -NoProfile -File tools/test-upgrade.ps1 -Route $route -Previous $previous -Setup $env:SETUP
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $reports = @(Get-ChildItem .test-artifacts/upgrade-*/result.json | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json } | Where-Object route -eq $route)
+            $report = $reports[0]
+            if ($reports.Count -ne 1 -or !$report.passed -or $report.from -ne $from -or $report.to -ne $version -or $report.checks.Count -ne 10) { throw 'Incomplete upgrade checks' }
+            "覆盖升级 $route · $from → $version 通过 $($report.checks.Count) 项" >> $env:GITHUB_STEP_SUMMARY
+          }
       - name: Verify tested packages and installer evidence
         env:
           SETUP: ${{ steps.package.outputs.setup }}
@@ -179,13 +200,13 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $report = Get-Content .test-artifacts/install-*/result.json -Raw | ConvertFrom-Json
           if (!$report.passed -or $report.checks.Count -lt 18) { throw "Incomplete installer checks" }
-          "安装卸载通过 $($report.checks.Count) 项，安装包和便携版校验通过。" >> $env:GITHUB_STEP_SUMMARY
+          "安装卸载通过 $($report.checks.Count) 项，安装包 SHA-256 校验通过。" >> $env:GITHUB_STEP_SUMMARY
           if ($env:SHA) {
             if ((git rev-parse HEAD) -cne $env:SHA) { throw 'Release checkout mismatch' }
             $dir = Split-Path -Parent $env:SETUP
             $v = $env:TAG.Substring(1)
             New-Item -ItemType Directory -Path release-files | Out-Null
-            foreach ($file in "code-musume_${v}_x64-setup.exe","code-musume-$v-windows-x64.zip",'checksums.json') {
+            foreach ($file in "code-musume_${v}_x64-setup.exe",'checksums.json') {
               Copy-Item -LiteralPath (Join-Path $dir $file) -Destination release-files
             }
             Copy-Item -LiteralPath "docs/releases/$env:TAG.md" -Destination release-files/notes.md
@@ -204,7 +225,9 @@ jobs:
           name: installer-evidence
           include-hidden-files: true
           if-no-files-found: ignore
-          path: .test-artifacts/install-*/result.json
+          path: |
+            .test-artifacts/install-*/result.json
+            .test-artifacts/upgrade-*/result.json
 
   desktop-ui:
     needs: plan

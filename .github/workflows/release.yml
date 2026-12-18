@@ -72,9 +72,9 @@ jobs:
           $remote = gh api "repos/$env:GH_REPO/commits/$env:TAG" --jq .sha
           if ($LASTEXITCODE -or $remote -cne $env:SHA) { throw 'Tag changed after checkout' }
           $v = $env:TAG.Substring(1)
-          $files = @("code-musume_${v}_x64-setup.exe","code-musume-$v-windows-x64.zip")
-          $manifest = Get-Content -LiteralPath checksums.json -Raw | ConvertFrom-Json
-          if ($manifest.Count -ne $files.Count) { throw 'Incomplete or unexpected checksums' }
+          $files = @("code-musume_${v}_x64-setup.exe")
+          $manifest = Get-Content -LiteralPath checksums.json -Raw | ConvertFrom-Json -NoEnumerate
+          if ($manifest -isnot [array] -or $manifest.Count -ne $files.Count) { throw 'Incomplete or unexpected checksums' }
           foreach ($file in $files) {
             $entry = $manifest | Where-Object file -CEQ $file
             if (!$entry -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.sha256) { throw "Missing or changed file: $file" }

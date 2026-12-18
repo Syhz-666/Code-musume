@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 const setup = process.argv[2];
 const dir = dirname(setup);
 const version = JSON.parse(readFileSync("apps/pet/src-tauri/tauri.conf.json", "utf8")).version;
-const files = [`code-musume_${version}_x64-setup.exe`, `code-musume-${version}-windows-x64.zip`];
+const files = [`code-musume_${version}_x64-setup.exe`];
 assert.equal(basename(setup), files[0]);
 const manifest = JSON.parse(
   readFileSync(join(dir, "checksums.json"), "utf8").replace(/^\uFEFF/, ""),

@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 # Load the same validation functions as the settings button. Never run the
 # production entry point or use the current user's data directories here.
-. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $repo 'apps/pet/src-tauri/windows/uninstall.ps1'))))
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $repo 'apps/pet/src-tauri/windows/package.ps1'))))
 $case=Join-Path $repo ('.test-artifacts/install-'+[guid]::NewGuid().ToString('N'))
 $destination=Join-Path $case 'app'
 $project=Join-Path $case 'project'
@@ -31,8 +31,6 @@ function Install-Hooks([string]$agent,[string]$cwd){
 try{
     $setupPath=[IO.Path]::GetFullPath($Setup)
     if(-not (Test-Path -LiteralPath $setupPath -PathType Leaf)){throw ('Installer not found: '+$setupPath)}
-    & (Join-Path $PSScriptRoot 'test-portable.ps1') -Setup $setupPath
-    $checks.Add('portable ZIP cleanup preserves unrelated files')
     # The test must not remove an existing user's autostart choice.
     $runKey=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run')
     $existing=if($runKey){try{$runKey.GetValue('CodeMusume')}finally{$runKey.Dispose()}}else{$null}
@@ -46,6 +44,7 @@ try{
     Assert-That (Test-Path -LiteralPath $cli) 'hook CLI included in installation'
     Assert-That (Test-Path -LiteralPath (Join-Path $destination 'pet.exe')) 'pet executable installed'
     Assert-That (@(Get-ChildItem -LiteralPath $destination -Filter '*.md').Count -ge 1) 'Chinese user guide included'
+    Assert-That ((Get-ItemProperty -LiteralPath $registration).DisplayVersion -eq (Get-Content -LiteralPath (Join-Path $repo 'apps/pet/src-tauri/tauri.conf.json') -Encoding UTF8 -Raw | ConvertFrom-Json).version) 'installed version matches build'
     $registered = Get-PackageFiles (Join-Path $destination 'pet.exe') (Get-ItemProperty -LiteralPath $registration)
     Assert-That ($registered -eq (Join-Path $destination 'uninstall.exe')) 'settings validates the registered uninstaller'
     $sentinel=Join-Path $destination 'unrelated.txt'
