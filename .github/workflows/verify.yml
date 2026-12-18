@@ -178,7 +178,7 @@ jobs:
           node tools/check-packages.mjs $env:SETUP
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $report = Get-Content .test-artifacts/install-*/result.json -Raw | ConvertFrom-Json
-          if (!$report.passed -or $report.checks.Count -lt 13) { throw "Incomplete installer checks" }
+          if (!$report.passed -or $report.checks.Count -lt 18) { throw "Incomplete installer checks" }
           "安装卸载通过 $($report.checks.Count) 项，安装包和便携版校验通过。" >> $env:GITHUB_STEP_SUMMARY
           if ($env:SHA) {
             if ((git rev-parse HEAD) -cne $env:SHA) { throw 'Release checkout mismatch' }

@@ -102,6 +102,36 @@ try {
       const name = `${id}-${width}x${height}`;
       await page.screenshot({ path: join(out, `${name}.png`), animations: "disabled" });
       assert.deepEqual(issues, [], `${name} clipped or covered controls`);
+      if (id === "preferences") {
+        await testId("uninstall").click();
+        const modal = page.getByRole("dialog", { name: "确定彻底卸载代码娘？" });
+        await modal.waitFor();
+        assert.match(await modal.innerText(), /密钥/);
+        assert.match(await modal.innerText(), /无法恢复/);
+        await page.waitForFunction(
+          () => !document.querySelector('[data-testid="confirm-uninstall"]').disabled,
+        );
+        assert.equal(await page.locator(":focus").innerText(), "取消");
+        const bounds = await modal.boundingBox();
+        assert(
+          bounds.x >= 0 &&
+            bounds.y >= 0 &&
+            bounds.x + bounds.width <= width &&
+            bounds.y + bounds.height <= height,
+        );
+        await page.screenshot({
+          path: join(out, `uninstall-${width}x${height}.png`),
+          animations: "disabled",
+        });
+        assert.deepEqual(await page.evaluate(() => window.uninstallTest.calls), ["prepare"]);
+        await page.keyboard.press(width === 640 ? "Escape" : "Enter");
+        await modal.waitFor({ state: "hidden" });
+        await page.waitForFunction(() => window.uninstallTest.calls.includes("cancel"));
+        assert.deepEqual(await page.evaluate(() => window.uninstallTest.calls), [
+          "prepare",
+          "cancel",
+        ]);
+      }
       checks.push(name);
     }
   }
@@ -125,13 +155,38 @@ try {
   await tab("diagnostics");
   await page.getByRole("button", { name: "刷新事件记录" }).click();
   await testId("codex-approval-sync").waitFor();
+  await tab("preferences");
+  await testId("uninstall").click();
+  await testId("confirm-uninstall").click();
+  await page.getByText("模拟卸载失败").waitFor();
+  assert(await testId("confirm-uninstall").isDisabled());
+  await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
+  await page.evaluate(() => {
+    window.uninstallTest.reject = false;
+  });
+  await testId("uninstall").click();
+  await testId("confirm-uninstall").click();
+  await page.getByText("正在卸载…").waitFor();
+  await page.keyboard.press("Escape");
+  assert(await page.getByRole("dialog").isVisible());
+  assert(await testId("confirm-uninstall").isDisabled());
+  assert.deepEqual(await page.evaluate(() => window.uninstallTest.calls), [
+    "prepare",
+    "cancel",
+    "prepare",
+    "confirm",
+    "prepare",
+    "confirm",
+  ]);
   assert.deepEqual(errors, []);
   assert.equal(checks.length, 15);
   writeFileSync(
     join(out, "results.json"),
     JSON.stringify({ synthetic: true, checks, passed: true }, null, 2),
   );
-  console.log("PASS: 15 settings layouts, navigation, preferences, mock save/error, diagnostics");
+  console.log(
+    "PASS: 15 settings layouts, navigation, preferences, mock save/error, diagnostics, uninstall confirmation/cancel/failure",
+  );
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, "failure.png") }).catch(() => {});
   writeFileSync(

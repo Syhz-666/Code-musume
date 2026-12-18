@@ -46,6 +46,11 @@ test("union without duplicate tasks, backend does not open local UI", () => {
   assert.deepEqual(both.suites, ["work", "banter", "animation", "character", "motion"]);
   assert(!both.localSuites.includes("banter"));
   assert(select(["hooks/cli/src/installer.rs"]).checks.includes("installer"));
+  const removal = select(["apps/pet/src-tauri/windows/uninstall.ps1"]);
+  assert.deepEqual(removal.suites, ["settings"]);
+  assert.deepEqual(removal.localSuites, []);
+  assert(removal.checks.includes("installer") && removal.checks.includes("tools"));
+  assert(select(["tools/test-portable.ps1"]).checks.includes("installer"));
   assert.deepEqual(select(["tests/desktop/specs/animation.mjs"]).suites, ["animation"]);
 });
 test("fallback and requested suites cannot silently produce a partial pass", () => {

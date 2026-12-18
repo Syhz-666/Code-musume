@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { screenshot, tab } from "../helpers.mjs";
+import { nativeInvoke, screenshot, tab } from "../helpers.mjs";
 export function register() {
   it("[settings/navigation] checks the settings navigation, artwork and visible content", async () => {
     assert(await (await browser.$('[data-testid="exit-app"]')).isDisplayed());
@@ -60,6 +60,29 @@ export function register() {
         `${name} overflows horizontally`,
       );
       await screenshot(image);
+      if (image === "settings-preferences") {
+        await assert.rejects(nativeInvoke("confirm_uninstall", { ticket: "forged" }), /确认已失效/);
+        const open = await browser.$('[data-testid="uninstall"]');
+        await open.click();
+        const dialog = await browser.$("dialog[open]");
+        await dialog.waitForDisplayed();
+        const confirm = await browser.$('[data-testid="confirm-uninstall"]');
+        await confirm.waitForEnabled();
+        assert.match(await dialog.getText(), /无法恢复/);
+        await (await browser.$("button=取消")).click();
+        await dialog.waitForDisplayed({ reverse: true });
+        await open.click();
+        await dialog.waitForDisplayed();
+        await confirm.waitForEnabled();
+        await confirm.waitForClickable();
+        await confirm.click();
+        // The e2e binary has no real removal backend, even for a valid ticket.
+        const blocked = await browser.$('dialog [role="alert"]');
+        await blocked.waitForDisplayed();
+        assert.match(await blocked.getText(), /已阻止实际卸载/);
+        await (await browser.$("button=关闭")).click();
+        await dialog.waitForDisplayed({ reverse: true });
+      }
     }
   });
 }

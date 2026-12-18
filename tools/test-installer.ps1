@@ -3,6 +3,9 @@ param([Parameter(Mandatory=$true)][string]$Setup)
 # "some" setup.exe is how an old package ends up being tested.
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
+# Load the same validation functions as the settings button. Never run the
+# production entry point or use the current user's data directories here.
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $repo 'apps/pet/src-tauri/windows/uninstall.ps1'))))
 $case=Join-Path $repo ('.test-artifacts/install-'+[guid]::NewGuid().ToString('N'))
 $destination=Join-Path $case 'app'
 $project=Join-Path $case 'project'
@@ -28,10 +31,14 @@ function Install-Hooks([string]$agent,[string]$cwd){
 try{
     $setupPath=[IO.Path]::GetFullPath($Setup)
     if(-not (Test-Path -LiteralPath $setupPath -PathType Leaf)){throw ('Installer not found: '+$setupPath)}
+    & (Join-Path $PSScriptRoot 'test-portable.ps1') -Setup $setupPath
+    $checks.Add('portable ZIP cleanup preserves unrelated files')
     # The test must not remove an existing user's autostart choice.
     $runKey=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run')
     $existing=if($runKey){try{$runKey.GetValue('CodeMusume')}finally{$runKey.Dispose()}}else{$null}
     if($existing){throw 'Existing CodeMusume autostart found: run this test under a clean Windows account.'}
+    $registration='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\code-musume'
+    if(Test-Path -LiteralPath $registration){throw 'Existing CodeMusume installation found: run this test under a clean Windows account.'}
     $installer=Start-Process -FilePath $setupPath -ArgumentList @('/S',('/D='+$destination)) -WindowStyle Hidden -PassThru
     Assert-That ($installer.WaitForExit(60000)) 'installer exits'
     Assert-That ($installer.ExitCode -eq 0) 'installer success'
@@ -39,6 +46,10 @@ try{
     Assert-That (Test-Path -LiteralPath $cli) 'hook CLI included in installation'
     Assert-That (Test-Path -LiteralPath (Join-Path $destination 'pet.exe')) 'pet executable installed'
     Assert-That (@(Get-ChildItem -LiteralPath $destination -Filter '*.md').Count -ge 1) 'Chinese user guide included'
+    $registered = Get-PackageFiles (Join-Path $destination 'pet.exe') (Get-ItemProperty -LiteralPath $registration)
+    Assert-That ($registered -eq (Join-Path $destination 'uninstall.exe')) 'settings validates the registered uninstaller'
+    $sentinel=Join-Path $destination 'unrelated.txt'
+    [IO.File]::WriteAllText($sentinel,'keep')
     foreach($agent in 'claude-code','codex'){Install-Hooks $agent $project}
     # A Codex config.toml that already has inline hook arrays is edited in place.
     $tomlFile=Join-Path $tomlProject '.codex/config.toml'
@@ -54,10 +65,10 @@ try{
     [IO.File]::WriteAllText($claudeFile,($value|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
     $tomlInstalled=[IO.File]::ReadAllText($tomlFile)
     [IO.File]::WriteAllText($tomlFile,("user_setting = 42`n"+$tomlInstalled),[Text.UTF8Encoding]::new($false))
-    $uninstaller=Start-Process -FilePath (Join-Path $destination 'uninstall.exe') -ArgumentList '/S' -WindowStyle Hidden -PassThru
+    $uninstaller=Start-Process -FilePath $registered -ArgumentList '/S','/MUSUME_PURGE' -WindowStyle Hidden -PassThru
     Assert-That ($uninstaller.WaitForExit(60000)) 'uninstaller launcher exits'
     $deadline=[DateTime]::UtcNow.AddSeconds(30)
-    while((Test-Path -LiteralPath $cli) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 250}
+    while(((Test-Path -LiteralPath $cli) -or (Test-Path -LiteralPath $registration)) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 250}
     Assert-That (-not (Test-Path -LiteralPath $cli)) 'application files removed'
     $after=Get-Content -LiteralPath $claudeFile -Encoding UTF8 -Raw|ConvertFrom-Json
     Assert-That ($after.userSetting -eq 42 -and $null -eq $after.hooks) 'external config edit preserved and own Claude hooks removed'
@@ -65,6 +76,9 @@ try{
     $tomlAfter=[IO.File]::ReadAllText($tomlFile)
     Assert-That ($tomlAfter -match '(?m)^user_setting = 42' -and $tomlAfter -match 'other-tool' -and $tomlAfter -notmatch 'EncodedCommand') 'external TOML edit and other hooks preserved, own Codex hooks removed'
     Assert-That (@(Get-ChildItem -LiteralPath (Join-Path $env:CODE_MUSUME_DATA_DIR 'installs') -Filter '*.json').Count -eq 0) 'install receipts cleaned'
+    Assert-That (-not (Test-Path -LiteralPath $registration)) 'uninstaller registration removed'
+    Assert-That (([IO.File]::ReadAllText($sentinel) -eq 'keep') -and [IO.Directory]::GetFileSystemEntries($destination).Length -eq 1) 'only unrelated files remain in the install folder'
+    Assert-That (@(Get-ChildItem -LiteralPath $tomlProject -Recurse -Force -Filter '*.bak').Count -eq 0) 'tracked backups removed'
     Write-Output ('PASS '+$checks.Count+' checks; '+$case)
 }catch{
     $failure=$_.Exception.Message

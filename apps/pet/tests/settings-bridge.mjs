@@ -3,6 +3,8 @@ import { builtinManifest } from "../src/builtin-character";
 
 export { preview, watchAnimationPreview, watchProjection } from "../src/bridge.ts";
 export const isTauri = () => true;
+window.uninstallTest = { calls: [], reject: true };
+let offered;
 let config = {
   schemaVersion: 1,
   characterId: "builtin",
@@ -28,6 +30,18 @@ let banter = {
 };
 export async function invoke(name, args = {}) {
   switch (name) {
+    case "prepare_uninstall":
+      offered = crypto.randomUUID();
+      window.uninstallTest.calls.push("prepare");
+      return offered;
+    case "cancel_uninstall":
+    case "confirm_uninstall": {
+      if (!offered || args.ticket !== offered) throw "无效确认";
+      offered = undefined;
+      window.uninstallTest.calls.push(name === "cancel_uninstall" ? "cancel" : "confirm");
+      if (name === "confirm_uninstall" && window.uninstallTest.reject) throw "模拟卸载失败";
+      return;
+    }
     case "get_config":
       return config;
     case "list_characters":

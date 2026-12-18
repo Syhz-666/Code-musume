@@ -43,6 +43,13 @@ const rules = [
     "settings window restart motion",
     true,
   ],
+  [/^apps\/pet\/src\/uninstall\.tsx$/, "卸载确认", "frontend settings-web tools", "settings", true],
+  [
+    /^apps\/pet\/src-tauri\/(src\/uninstall\.rs|windows\/(uninstall\.ps1|installer-hooks\.nsh))$|^tools\/(test-uninstall\.ps1|uninstall\.test\.mjs)$/,
+    "彻底卸载",
+    "native hook tools installer",
+    "settings",
+  ],
   [
     /^apps\/pet\/src\/banter-settings\.tsx$/,
     "碎碎念设置",
@@ -122,7 +129,7 @@ const rules = [
   ],
   [/^hooks\/cli\/(src|tests)\//, "Hook CLI", "hook smoke"],
   [
-    /^tools\/(package-windows|test-installer)\.ps1$|^apps\/pet\/src-tauri\/(windows\/|tauri\.release\.conf\.json$|icons\/)/,
+    /^tools\/(package-windows|test-installer|test-portable)\.ps1$|^apps\/pet\/src-tauri\/(windows\/|tauri\.release\.conf\.json$|icons\/)/,
     "打包与安装",
     "installer",
   ],
