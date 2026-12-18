@@ -1,14 +1,3 @@
-# Embedded in the app. Loading this file alone performs no action.
-function Assert-PlainPath([string]$Path) {
-    if (!$Path -or ![IO.Path]::IsPathRooted($Path) -or
-        [IO.Path]::GetFullPath($Path) -ne $Path -or $Path -notmatch '^[a-z]:\\') { throw 'UNSAFE' }
-    for ($p = $Path; $p; $p = [IO.Path]::GetDirectoryName($p)) {
-        if ([IO.File]::Exists($p) -or [IO.Directory]::Exists($p)) {
-            if ([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint) { throw 'UNSAFE' }
-        }
-    }
-}
-
 function Remove-EmptyFolder([string]$Path) {
     Assert-PlainPath $Path
     if ([IO.Directory]::Exists($Path) -and ![IO.Directory]::GetFileSystemEntries($Path).Length) {
@@ -21,7 +10,7 @@ function Get-OwnedFiles([string]$Config) {
     if ([IO.Path]::GetFileName($Config) -ne 'code-musume') { throw 'UNSAFE' }
     if (![IO.Directory]::Exists($Config)) { return }
     foreach ($file in [IO.Directory]::GetFiles($Config)) {
-        if ([IO.Path]::GetFileName($file) -match '^(config|banter)\.json$|^config\.invalid-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$|^(config|banter)\.[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$') {
+        if ([IO.Path]::GetFileName($file) -match '^(config|banter|updates)\.json$|^config\.invalid-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$|^(config|banter|updates)\.[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$') {
             Assert-PlainPath $file
             $file
         }
@@ -88,62 +77,6 @@ function Remove-Profile([string]$Config, [string]$Local) {
     Remove-EmptyFolder (Join-Path $Local 'code-musume')
 }
 
-function Get-PackageDigest([string]$Path) {
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try {
-        $stream = [IO.File]::OpenRead($Path)
-        try { [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
-        finally { $stream.Dispose() }
-    } finally { $sha.Dispose() }
-}
-
-function Get-PackageFiles([string]$Exe, $Registration) {
-    Assert-PlainPath $Exe
-    $dir = [IO.Path]::GetDirectoryName($Exe)
-    $cli = Join-Path $dir 'code-musume-hook.exe'
-    Assert-PlainPath $cli
-    if (![IO.File]::Exists($Exe) -or ![IO.File]::Exists($cli)) { throw 'PACKAGE' }
-    if ([IO.Path]::GetFileName($Exe) -eq 'pet.exe') {
-        $uninstaller = Join-Path $dir 'uninstall.exe'
-        Assert-PlainPath $uninstaller
-        if (!$Registration -or $Registration.DisplayName -ne 'code-musume' -or
-            $Registration.InstallLocation.Trim('"') -ne $dir -or
-            $Registration.UninstallString.Trim('"') -ne $uninstaller -or
-            ![IO.File]::Exists($uninstaller)) { throw 'PACKAGE' }
-        $uninstaller
-        return
-    }
-    if ([IO.Path]::GetFileName($Exe) -ne 'code-musume.exe') { throw 'PACKAGE' }
-    $list = Join-Path $dir 'code-musume.portable.json'
-    Assert-PlainPath $list
-    $entries = [IO.File]::ReadAllText($list) | ConvertFrom-Json
-    $seen = @()
-    foreach ($entry in $entries) {
-        $name = $entry.file
-        if ($name -isnot [string] -or $name -notin @('code-musume.exe','code-musume-hook.exe','README.md','使用说明.md','LICENSE') -or $name -in $seen) { throw 'PACKAGE' }
-        $seen += $name
-        $file = Join-Path $dir $name
-        Assert-PlainPath $file
-        if ([IO.File]::Exists($file)) {
-            if ((Get-PackageDigest $file) -ne $entry.sha256) { throw 'PACKAGE' }
-            $file
-        }
-    }
-    if ('code-musume.exe' -notin $seen -or 'code-musume-hook.exe' -notin $seen) { throw 'PACKAGE' }
-    $list
-}
-
-function Remove-PortableFiles([string]$Exe) {
-    if ([IO.Path]::GetFileName($Exe) -ne 'code-musume.exe') { throw 'PACKAGE' }
-    $files = @(Get-PackageFiles $Exe $null)
-    foreach ($file in $files) {
-        Assert-PlainPath $file
-        [IO.File]::Delete($file)
-    }
-    $dir = [IO.Path]::GetDirectoryName($Exe)
-    if ([IO.Path]::GetFileName($dir) -match '^code-musume-[0-9.]+-windows-x64$') { Remove-EmptyFolder $dir }
-}
-
 function Start-CodeMusumeRemoval {
     $ErrorActionPreference = 'Stop'
     $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\code-musume'
@@ -181,14 +114,10 @@ function Start-CodeMusumeRemoval {
         $value = (Get-ItemProperty -LiteralPath $run -Name CodeMusume -ErrorAction SilentlyContinue).CodeMusume
         if ($value -and $value.Trim('"') -eq $exe) { Remove-ItemProperty -LiteralPath $run -Name CodeMusume }
         Remove-Profile $config $local
-        if ([IO.Path]::GetFileName($exe) -eq 'pet.exe') {
-            $uninstaller = Get-PackageFiles $exe (Get-ItemProperty -LiteralPath $reg)
-            if ($uninstaller -ne $package[0]) { throw 'PACKAGE' }
-            $process = Start-Process -FilePath $uninstaller -ArgumentList '/S','/MUSUME_PURGE' -WindowStyle Hidden -PassThru -Wait
-            if ($process.ExitCode -ne 0 -or (Test-Path -LiteralPath $reg) -or [IO.File]::Exists($exe) -or [IO.File]::Exists($uninstaller)) { throw 'PACKAGE' }
-        } else {
-            Remove-PortableFiles $exe
-        }
+        $uninstaller = Get-PackageFiles $exe (Get-ItemProperty -LiteralPath $reg)
+        if ($uninstaller -ne $package[0]) { throw 'PACKAGE' }
+        $process = Start-Process -FilePath $uninstaller -ArgumentList '/S','/MUSUME_PURGE' -WindowStyle Hidden -PassThru -Wait
+        if ($process.ExitCode -ne 0 -or (Test-Path -LiteralPath $reg) -or [IO.File]::Exists($exe) -or [IO.File]::Exists($uninstaller)) { throw 'PACKAGE' }
     } catch {
         Add-Type -AssemblyName System.Windows.Forms
         [void][Windows.Forms.MessageBox]::Show('卸载未完成，部分数据可能已清理。请退出其他实例，检查文件占用后重试。','代码娘')

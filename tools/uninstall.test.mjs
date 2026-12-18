@@ -30,7 +30,9 @@ function workspace(t, name = prefix) {
 }
 
 function runFixture(dir, env = {}) {
-  const source = readFileSync(join(repo, "apps/pet/src-tauri/windows/uninstall.ps1"), "utf8");
+  const script = (name) =>
+    readFileSync(join(repo, `apps/pet/src-tauri/windows/${name}.ps1`), "utf8");
+  const source = script("package") + script("uninstall") + script("update");
   const encode = (value) => Buffer.from(value, "utf16le").toString("base64");
   assert(encode(`${source}\nStart-CodeMusumeRemoval\n`).length < 32000);
   // Only load the functions. No production entry point, registry or live credentials.

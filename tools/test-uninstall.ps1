@@ -40,6 +40,8 @@ $meta = Join-Path $role 'musume.json'
 $custom = Join-Path $config 'characters\custom\musume.json'
 $settings = Join-Path $config 'config.json'
 $banter = Join-Path $config 'banter.json'
+$updates = Join-Path $config 'updates.json'
+Put-Fixture $updates
 foreach ($item in @($source,$settings,$banter,$dev,$private,$backup,$extra,$custom,"$cache\Default\Cache\data","$role\sheet.png","$role\page.webp","$role\LICENSE","$role\pet.original.json")) { Put-Fixture $item }
 Put-Fixture $meta (@{id=$id;forms=@(@{image='..\sheet.png'})} | ConvertTo-Json -Depth 8)
 Expect-Block { Remove-Profile $config $local }
@@ -55,7 +57,7 @@ try {
 }
 Remove-Profile $config $local
 Remove-Profile $config $local
-foreach ($item in @($role,$cache,$settings,$backup,$banter)) {
+foreach ($item in @($role,$cache,$settings,$backup,$banter,$updates)) {
     Check-Fixture (!(Test-Path -LiteralPath $item)) "leftover $item"
 }
 foreach ($item in @($source,$private,$dev,$extra,$custom)) {
@@ -64,23 +66,7 @@ foreach ($item in @($source,$private,$dev,$extra,$custom)) {
 $dir=Join-Path $root 'Shared [x64] & files'
 $exe=Join-Path $dir 'code-musume.exe'
 $cli=Join-Path $dir 'code-musume-hook.exe'
-$list=Join-Path $dir 'code-musume.portable.json'
-$note=Join-Path $dir 'user.txt'
-$readme=Join-Path $dir 'README.md'
-foreach ($item in @($exe,$cli,$readme,$note)) { Put-Fixture $item }
-$files = @($exe,$cli,$readme) | ForEach-Object {
-    @{file=[IO.Path]::GetFileName($_);sha256=(Get-PackageDigest $_)}
-}
-Put-Fixture $list (($files + @(@{file='..\personal\sheet.png';sha256=$files[0].sha256})) | ConvertTo-Json)
-Expect-Block { Remove-PortableFiles $exe }
-Put-Fixture $list ($files | ConvertTo-Json)
-Put-Fixture $readme 'edited'
-Expect-Block { Remove-PortableFiles $exe }
-Check-Fixture ([IO.File]::Exists($exe) -and [IO.File]::Exists($cli)) 'partial portable cleanup'
-Put-Fixture $readme
-Remove-PortableFiles $exe
-foreach ($item in @($exe,$cli,$list,$readme)) { Check-Fixture (![IO.File]::Exists($item)) 'portable residue' }
-Check-Fixture ([IO.File]::Exists($note) -and [IO.File]::Exists($source)) 'foreign files removed'
+Put-Fixture $exe
 $pet = Join-Path $dir 'pet.exe'
 $uninstaller = Join-Path $dir 'uninstall.exe'
 foreach ($item in @($pet,$cli,$uninstaller)) { Put-Fixture $item }
@@ -89,4 +75,20 @@ Check-Fixture ((Get-PackageFiles $pet $registration) -eq $uninstaller) 'register
 $registration.UninstallString = $source
 Expect-Block { Get-PackageFiles $pet $registration }
 Expect-Block { Get-PackageFiles $pet $null }
+Expect-Block { Get-PackageFiles $exe $null }
+Check-Fixture ([IO.File]::Exists($exe) -and [IO.File]::Exists($source)) 'foreign files removed'
+$setup=Join-Path $dir 'code-musume_1.2.3_x64-setup.exe'
+Put-Fixture $setup 'fixture only'
+$hash=Get-PackageDigest $setup
+Expect-Block { Open-VerifiedUpdate $setup '1.2.4' $hash }
+Expect-Block { Open-VerifiedUpdate $setup '1.2.3' ('0'*64) }
+Expect-Block { Open-VerifiedUpdate $exe '1.2.3' (Get-PackageDigest $exe) }
+$lock=Open-VerifiedUpdate $setup '1.2.3' $hash
+try {
+    Expect-Block { Put-Fixture $setup 'tampered' }
+    Check-Fixture ((Get-PackageDigest $setup) -eq $hash) 'verified setup was modified'
+} finally { $lock.Dispose() }
+Put-Fixture $setup 'tampered'
+Expect-Block { Open-VerifiedUpdate $setup '1.2.3' $hash }
+Write-Output 'PASS isolated update checks'
 Write-Output 'PASS isolated removal'

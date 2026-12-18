@@ -10,12 +10,15 @@ mod codex_approval;
 mod codex_transcript;
 #[cfg(feature = "e2e")]
 mod e2e_environment;
+#[cfg(all(windows, not(any(test, feature = "e2e"))))]
+mod maintenance;
 mod pipeline_diagnostics;
 mod platform;
 mod render_receipts;
 mod service;
 mod snapshot_subscriptions;
 mod uninstall;
+mod updates;
 use code_musume_contracts::*;
 use code_musume_hook::{installer, runtime};
 use service::Native;
@@ -585,6 +588,7 @@ pub fn run() {
                 restore_position(&w, &native.config.lock().unwrap());
             }
             app.manage(native);
+            updates::start(app.handle());
             tray(app.handle())?;
             Ok(())
         })
@@ -629,6 +633,10 @@ pub fn run() {
             uninstall::prepare_uninstall,
             uninstall::cancel_uninstall,
             uninstall::confirm_uninstall,
+            updates::update_status,
+            updates::check_update,
+            updates::set_auto_update,
+            updates::install_update,
             subscribe_projection,
             confirm_projection,
             subscribe_banter,
