@@ -134,6 +134,38 @@ try {
       }
       checks.push(name);
     }
+    const updates = testId("updates-dialog");
+    await testId("open-updates").click();
+    await updates.waitFor();
+    await testId("auto-update").uncheck();
+    await page.keyboard.press("Escape");
+    await updates.waitFor({ state: "hidden" });
+    await testId("open-updates").click();
+    assert(!(await testId("auto-update").isChecked()));
+    await page.evaluate(() => {
+      window.updateTest.offline = true;
+    });
+    await testId("check-update").click();
+    await updates.getByText("模拟网络不可用").waitFor();
+    await page.evaluate(() => {
+      window.updateTest.offline = false;
+    });
+    await testId("check-update").click();
+    await updates.getByText(/v1\.2\.3 预发布版/).waitFor();
+    await testId("install-update").click();
+    const box = await updates.boundingBox();
+    assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+    await page.screenshot({
+      path: join(out, `updates-${width}x${height}.png`),
+      animations: "disabled",
+    });
+    await updates.getByRole("button", { name: "取消" }).click();
+    assert.deepEqual(await page.evaluate(() => window.updateTest.installs), []);
+    await testId("install-update").click();
+    await testId("confirm-update").click();
+    await updates.getByText(/模拟文件校验失败/).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.updateTest.installs), ["1.2.3"]);
+    await updates.getByRole("button", { name: "关闭" }).click();
   }
   await tab("preferences");
   await testId("renderer-select").selectOption("dom");
@@ -185,7 +217,7 @@ try {
     JSON.stringify({ synthetic: true, checks, passed: true }, null, 2),
   );
   console.log(
-    "PASS: 15 settings layouts, navigation, preferences, mock save/error, diagnostics, uninstall confirmation/cancel/failure",
+    "PASS: 15 settings layouts, navigation, preferences, mock save/error, diagnostics, uninstall and update confirmation/cancel/failure",
   );
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, "failure.png") }).catch(() => {});

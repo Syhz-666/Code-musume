@@ -43,6 +43,13 @@ const rules = [
     "settings window restart motion",
     true,
   ],
+  [/^apps\/pet\/src\/update-center\.tsx$/, "版本更新", "frontend settings-web", "settings", true],
+  [
+    /^apps\/pet\/src-tauri\/(src\/(updates\/|maintenance\.rs$)|windows\/(package|update)\.ps1$)|^tools\/update\.test\.mjs$/,
+    "更新与维护",
+    "native tools installer",
+    "settings",
+  ],
   [/^apps\/pet\/src\/uninstall\.tsx$/, "卸载确认", "frontend settings-web tools", "settings", true],
   [
     /^apps\/pet\/src-tauri\/(src\/uninstall\.rs|windows\/(uninstall\.ps1|installer-hooks\.nsh))$|^tools\/(test-uninstall\.ps1|uninstall\.test\.mjs)$/,
@@ -129,7 +136,7 @@ const rules = [
   ],
   [/^hooks\/cli\/(src|tests)\//, "Hook CLI", "hook smoke"],
   [
-    /^tools\/(package-windows|test-installer|test-portable)\.ps1$|^apps\/pet\/src-tauri\/(windows\/|tauri\.release\.conf\.json$|icons\/)/,
+    /^tools\/(package-windows|test-installer|test-upgrade)\.ps1$|^apps\/pet\/src-tauri\/(windows\/|tauri\.release\.conf\.json$|icons\/)/,
     "打包与安装",
     "installer",
   ],

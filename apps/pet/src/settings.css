@@ -320,9 +320,66 @@
     gap: 7px;
     font-size: 12px;
   }
-  .sidebar-base small {
+  .sidebar-base .version-link {
+    flex-direction: column;
+    gap: 1px;
     font-size: 11px;
+    line-height: 1.35;
+    padding: 2px;
+    white-space: nowrap;
     color: #748da0;
+  }
+  .version-link strong {
+    color: var(--accent);
+    font-weight: 550;
+  }
+  .update-dialog {
+    width: min(420px, 92vw);
+    color: #284960;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px;
+    background: linear-gradient(155deg, #eef9ff, white 36%, #fff6f9);
+    box-shadow: 0 18px 70px #16385235;
+  }
+  .update-dialog::backdrop {
+    background: #17344d60;
+  }
+  .update-dialog header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--accent);
+  }
+  .update-dialog h3 {
+    font-size: 19px;
+    color: #284960;
+  }
+  .update-dialog .toggle-row {
+    padding-block: 16px;
+  }
+  .update-dialog .toggle-row small,
+  .update-dialog header p,
+  .update-dialog .update-info small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .update-info {
+    background: #ebf7ff;
+    border-radius: 12px;
+    padding: 12px 15px;
+  }
+  .update-dialog .update-info small {
+    margin-top: 5px;
+  }
+  .update-confirm {
+    margin-top: 14px;
+    color: #934563;
+    font-size: 13px;
+  }
+  .update-dialog .save-row {
+    margin-top: 20px;
   }
 }
 @layer pages {
@@ -908,6 +965,10 @@
   }
   .sidebar-base {
     padding-inline: 7px;
+  }
+  .sidebar-base .exit-app {
+    padding-inline: 2px;
+    gap: 4px;
   }
   .hero-text {
     gap: 11px;

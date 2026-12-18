@@ -11,6 +11,10 @@ import { listen } from "@tauri-apps/api/event";
 
 export { invoke, isTauri };
 
+export function watchUpdates(refresh: () => void) {
+  return listen("update-status-changed", refresh);
+}
+
 type SnapshotStream = "projection" | "banter";
 
 async function subscribeSnapshot<T>(

@@ -3,6 +3,18 @@ import { builtinManifest } from "../src/builtin-character";
 
 export { preview, watchAnimationPreview, watchProjection } from "../src/bridge.ts";
 export const isTauri = () => true;
+export const watchUpdates = async () => () => {};
+const updates = {
+  automatic: true,
+  checkedAt: 0,
+  available: null,
+  preview: false,
+  supported: true,
+  size: null,
+  busy: "",
+  error: null,
+};
+window.updateTest = { installs: [], offline: false };
 window.uninstallTest = { calls: [], reject: true };
 let offered;
 let config = {
@@ -30,6 +42,23 @@ let banter = {
 };
 export async function invoke(name, args = {}) {
   switch (name) {
+    case "update_status":
+      return { ...updates };
+    case "set_auto_update":
+      updates.automatic = args.automatic;
+      return;
+    case "check_update":
+      if (window.updateTest.offline) throw "模拟网络不可用";
+      Object.assign(updates, {
+        available: "1.2.3",
+        preview: true,
+        checkedAt: 1797523200,
+        size: 210 * 1024 * 1024,
+      });
+      return;
+    case "install_update":
+      window.updateTest.installs.push(args.version);
+      throw "模拟文件校验失败，更新已取消";
     case "prepare_uninstall":
       offered = crypto.randomUUID();
       window.uninstallTest.calls.push("prepare");

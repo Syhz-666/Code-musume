@@ -2,10 +2,10 @@ import { type Agent, type Projection, STATE_LABELS } from "@code-musume/protocol
 import type { ReactNode } from "react";
 import avatar from "../assets/branding/avatar.png";
 import banner from "../assets/branding/settings-desk.png";
-import { version } from "../src-tauri/tauri.conf.json";
 
 import { isTauri } from "./bridge";
 import { Icon, SidebarSky } from "./settings-art";
+import { UpdateCenter } from "./update-center";
 
 export const agentNames: Record<Agent, string> = {
   "claude-code": "Claude Code",
@@ -82,7 +82,7 @@ export function SettingsLayout({ projection: p, tab, onSelect, onQuit, children 
             <Icon name="power" size={17} />
             退出代码娘
           </button>
-          <small>v{version}</small>
+          <UpdateCenter />
         </div>
       </aside>
       <div className="workspace" key={tab}>

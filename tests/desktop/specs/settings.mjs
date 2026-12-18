@@ -61,6 +61,14 @@ export function register() {
       );
       await screenshot(image);
       if (image === "settings-preferences") {
+        await (await browser.$('[data-testid="open-updates"]')).click();
+        const updates = await browser.$('[data-testid="updates-dialog"]');
+        await updates.waitForDisplayed();
+        await browser.waitUntil(async () => (await updates.getText()).includes("测试环境不会联网"));
+        await assert.rejects(nativeInvoke("check_update"), /不请求 GitHub/);
+        await assert.rejects(nativeInvoke("install_update", { version: "9.0.0" }), /不能执行更新/);
+        await (await updates.$("button=关闭")).click();
+        await updates.waitForDisplayed({ reverse: true });
         await assert.rejects(nativeInvoke("confirm_uninstall", { ticket: "forged" }), /确认已失效/);
         const open = await browser.$('[data-testid="uninstall"]');
         await open.click();
@@ -80,7 +88,7 @@ export function register() {
         const blocked = await browser.$('dialog [role="alert"]');
         await blocked.waitForDisplayed();
         assert.match(await blocked.getText(), /已阻止实际卸载/);
-        await (await browser.$("button=关闭")).click();
+        await (await dialog.$("button=关闭")).click();
         await dialog.waitForDisplayed({ reverse: true });
       }
     }

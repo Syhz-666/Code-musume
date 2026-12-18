@@ -50,7 +50,9 @@ test("union without duplicate tasks, backend does not open local UI", () => {
   assert.deepEqual(removal.suites, ["settings"]);
   assert.deepEqual(removal.localSuites, []);
   assert(removal.checks.includes("installer") && removal.checks.includes("tools"));
-  assert(select(["tools/test-portable.ps1"]).checks.includes("installer"));
+  assert(select(["apps/pet/src-tauri/src/updates/feed.rs"]).checks.includes("native"));
+  assert(select(["apps/pet/src/update-center.tsx"]).checks.includes("settings-web"));
+  assert(select(["tools/test-upgrade.ps1"]).checks.includes("installer"));
   assert.deepEqual(select(["tests/desktop/specs/animation.mjs"]).suites, ["animation"]);
 });
 test("fallback and requested suites cannot silently produce a partial pass", () => {
