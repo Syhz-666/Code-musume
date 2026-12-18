@@ -4,6 +4,27 @@ export function register() {
   it("[settings/navigation] checks the settings navigation, artwork and visible content", async () => {
     assert(await (await browser.$('[data-testid="exit-app"]')).isDisplayed());
     assert(await (await browser.$('[data-testid="exit-app"]')).isEnabled());
+    // A taller footer shifts the sidebar artwork in all five WebView2 screenshots.
+    const footer = await browser.execute(() => {
+      const bounds = (id) => {
+        const { top, bottom, left, right } = document
+          .querySelector(`[data-testid="${id}"]`)
+          .getBoundingClientRect();
+        return { top, bottom, left, right };
+      };
+      return {
+        exit: bounds("exit-app"),
+        update: bounds("open-updates"),
+        width: document.querySelector(".sidebar").clientWidth,
+      };
+    });
+    assert(
+      footer.update.top === footer.exit.top &&
+        footer.update.bottom === footer.exit.bottom &&
+        footer.update.left >= footer.exit.right &&
+        footer.update.right <= footer.width,
+      `Misaligned or clipped sidebar buttons: ${JSON.stringify(footer)}`,
+    );
     for (const [name, heading, image] of [
       ["工作联动", "连接你的工作", "settings-connect"],
       ["角色与形态", "一个角色，不同面貌", "settings-character"],

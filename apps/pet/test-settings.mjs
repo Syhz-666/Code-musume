@@ -51,6 +51,16 @@ try {
   });
   page.on("pageerror", (err) => errors.push(err.message));
   const testId = (id) => page.getByTestId(id);
+  async function checkFooter() {
+    const exit = await testId("exit-app").boundingBox();
+    const update = await testId("open-updates").boundingBox();
+    assert.equal(update.height, exit.height, "更新按钮应与退出按钮等高，避免撑高侧栏底部");
+    assert.equal(update.y, exit.y, "侧栏底部按钮应对齐");
+    assert(
+      await testId("open-updates").evaluate((button) => button.scrollHeight <= button.clientHeight),
+      "更新按钮的版本号和文字应完整显示",
+    );
+  }
   async function tab(id) {
     await testId(`tab-${id}`).click();
     await page.getByRole("heading", { name: pages[id], exact: true }).waitFor();
@@ -63,6 +73,7 @@ try {
     await page.setViewportSize({ width, height });
     await page.goto(`${url}/settings.html`);
     await page.getByText("尚未接线", { exact: true }).first().waitFor();
+    await checkFooter();
     assert.equal(await testId("scope-user").getAttribute("aria-pressed"), "true");
     assert.equal(await page.getByLabel("项目目录").count(), 0);
     await testId("scope-project").click();
@@ -166,6 +177,8 @@ try {
     await updates.getByText(/模拟文件校验失败/).waitFor();
     assert.deepEqual(await page.evaluate(() => window.updateTest.installs), ["1.2.3"]);
     await updates.getByRole("button", { name: "关闭" }).click();
+    await testId("open-updates").getByText("有新版本").waitFor();
+    await checkFooter();
   }
   await tab("preferences");
   await testId("renderer-select").selectOption("dom");
