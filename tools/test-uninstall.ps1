@@ -1,10 +1,20 @@
-# Called by uninstall.test.mjs after loading only the removal functions.
+# Node and Windows PowerShell can resolve TEMP and TMP differently. Both
+# derive the allowed parent from this checkout, never from a caller-supplied base.
 $ErrorActionPreference = 'Stop'
 $root = $env:MUSUME_FIXTURE
-if (!$root -or [IO.Path]::GetDirectoryName($root) -ne [IO.Path]::GetTempPath().TrimEnd('\') -or
-    [IO.Path]::GetFileName($root) -notmatch '^code-musume-uninstall-[\w-]+$' -or
-    [IO.Directory]::GetFileSystemEntries($root).Length) { throw 'Not an empty fixture' }
-Assert-PlainPath $root
+$base = Join-Path (Split-Path -Parent $PSScriptRoot) '.test-artifacts'
+if (!$root) { throw 'fixture=missing-path' }
+if (![string]::Equals([IO.Path]::GetDirectoryName($root), $base, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'fixture=wrong-parent expected=repo/.test-artifacts'
+}
+if ([IO.Path]::GetFileName($root) -cnotmatch '^code-musume-uninstall-[A-Za-z0-9_-]{6}\z') {
+    throw 'fixture=invalid-name expected=code-musume-uninstall-XXXXXX'
+}
+try { Assert-PlainPath $root } catch { throw 'fixture=unsafe-path check=canonical-path-and-reparse-points' }
+if (![IO.Directory]::Exists($root)) { throw 'fixture=directory-missing' }
+$count = [IO.Directory]::GetFileSystemEntries($root).Length
+if ($count -ne 0) { throw "fixture=not-empty entries=$count" }
+Write-Output '[uninstall-test] fixture=ready parent=repo/.test-artifacts entries=0'
 function Put-Fixture([string]$Path,[string]$Value='sample') {
     if (![IO.Path]::GetFullPath($Path).StartsWith($root+'\')) { throw 'Out of fixture' }
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
