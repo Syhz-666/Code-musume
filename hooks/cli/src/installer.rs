@@ -54,6 +54,8 @@ struct Receipt {
     original: Vec<u8>,
     installed_digest: String,
     #[serde(default)]
+    backups: Vec<Backup>,
+    #[serde(default)]
     target: PathBuf,
     #[serde(default)]
     root: PathBuf,
@@ -61,6 +63,31 @@ struct Receipt {
     agent: Option<Agent>,
     #[serde(default)]
     runtime: String,
+}
+#[derive(Serialize, Deserialize)]
+struct Backup {
+    id: String,
+    digest: String,
+}
+impl Backup {
+    // Derive the filename ourselves. A receipt never supplies a path to delete.
+    fn path(&self, target: &Path) -> Result<PathBuf, String> {
+        let id = uuid::Uuid::parse_str(&self.id).map_err(|_| "接线备份编号无效")?;
+        Ok(target.with_extension(format!(
+            "{}-{id}.bak",
+            target.extension().unwrap_or_default().to_string_lossy()
+        )))
+    }
+    fn remove_unchanged(&self, target: &Path) -> Result<(), String> {
+        let path = self.path(target)?;
+        reject_link(&path)?;
+        if path.try_exists().map_err(|e| e.to_string())?
+            && digest(&fs::read(&path).map_err(|e| e.to_string())?) == self.digest
+        {
+            fs::remove_file(path).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
 }
 fn digest(b: &[u8]) -> String {
     format!("{:x}", Sha256::digest(b))
@@ -169,16 +196,20 @@ fn load(p: &Path) -> Result<(Vec<u8>, Value), String> {
     if b.is_empty() && !p.exists() {
         return Ok((b, json!({})));
     }
+    let v = parse_config(p, &b)?;
+    Ok((b, v))
+}
+fn parse_config(p: &Path, b: &[u8]) -> Result<Value, String> {
     let v: Value = if p.extension().is_some_and(|s| s == "toml") {
-        toml_edit::de::from_str(std::str::from_utf8(&b).map_err(|_| "配置编码无效")?)
+        toml_edit::de::from_str(std::str::from_utf8(b).map_err(|_| "配置编码无效")?)
             .map_err(|_| "配置 TOML 损坏")?
     } else {
-        serde_json::from_slice(&b).map_err(|_| "配置 JSON 损坏，拒绝写入（首版要求严格 JSON）")?
+        serde_json::from_slice(b).map_err(|_| "配置 JSON 损坏，拒绝写入（首版要求严格 JSON）")?
     };
     if !v.is_object() {
         return Err("配置必须为对象".into());
     }
-    Ok((b, v))
+    Ok(v)
 }
 fn transform(mut v: Value, o: &Options, install: bool) -> Result<Value, String> {
     if v.get("hooks").is_none() {
@@ -190,6 +221,9 @@ fn transform(mut v: Value, o: &Options, install: bool) -> Result<Value, String> 
     let hooks = v["hooks"].as_object_mut().ok_or("hooks 必须为对象")?;
     let mut removed_events = Vec::new();
     for (event, groups) in hooks.iter_mut() {
+        if o.agent == Agent::Codex && event == "state" && groups.is_object() {
+            continue; // Codex owns the trust records, including in inline TOML.
+        }
         let a = groups.as_array_mut().ok_or("hook 分组必须为数组")?;
         let mut removed_groups = Vec::new();
         for (i, g) in a.iter_mut().enumerate() {
@@ -271,18 +305,31 @@ fn build(o: &Options, op: &str) -> Result<(InstallPreview, Vec<u8>, Vec<u8>), St
     let path = target(o)?;
     let (before, v) = load(&path)?;
     let after_v = transform(v.clone(), o, op == "install")?;
-    let mut after = if v == after_v {
+    let removing_ours = op == "uninstall" && has_owned_handlers(&v, o);
+    let mut after = if v == after_v || (op == "uninstall" && !removing_ours) {
         before.clone()
     } else {
         encode(&path, &before, &after_v)?
     };
-    if op == "uninstall" {
+    if removing_ours {
         if let Some(r) = fs::read(receipt(o, &path))
             .ok()
             .and_then(|b| serde_json::from_slice::<Receipt>(&b).ok())
         {
             if r.installed_digest == digest(&before) {
-                after = r.original;
+                let original = if r.original.is_empty() {
+                    json!({})
+                } else {
+                    parse_config(&path, &r.original)?
+                };
+                if transform(original.clone(), o, false)? != after_v {
+                    return Err("备份内容与当前配置不一致，拒绝覆盖".into());
+                }
+                // An older installation may have lost its receipt. Do not
+                // restore its commands when uninstalling the replacement.
+                if !has_owned_handlers(&original, o) {
+                    after = r.original;
+                }
             }
         }
     }
@@ -331,18 +378,28 @@ pub fn apply(o: &Options, op: &str, expected: &str) -> Result<InstallPreview, St
     if p.digest != expected {
         return Err("配置已被其他程序修改，请重新预览".into());
     }
-    if !p.changed {
+    if !p.changed && op != "uninstall" {
         return Ok(p);
     }
     let path = PathBuf::from(&p.target);
     let rp = receipt(o, &path);
     let old_receipt = fs::read(&rp).ok();
+    let mut previous = old_receipt
+        .as_deref()
+        .and_then(|b| serde_json::from_slice::<Receipt>(b).ok());
+    let backup = (op == "install" && path.exists()).then(|| Backup {
+        id: uuid::Uuid::new_v4().to_string(),
+        digest: digest(&before),
+    });
+    let backup_path = backup.as_ref().map(|b| b.path(&path)).transpose()?;
     if op == "install" {
-        let previous = fs::read(&rp)
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Receipt>(&b).ok());
-        let original = match previous {
-            Some(r) if r.installed_digest == digest(&before) => r.original,
+        let mut backups = previous
+            .as_mut()
+            .map(|r| std::mem::take(&mut r.backups))
+            .unwrap_or_default();
+        backups.extend(backup);
+        let original = match previous.as_ref() {
+            Some(r) if r.installed_digest == digest(&before) => r.original.clone(),
             Some(_) if !path.exists() => Vec::new(),
             Some(_) => {
                 let (_, v) = load(&path)?;
@@ -354,6 +411,7 @@ pub fn apply(o: &Options, op: &str, expected: &str) -> Result<InstallPreview, St
             &rp,
             &serde_json::to_vec(&Receipt {
                 original,
+                backups,
                 installed_digest: digest(&after),
                 target: path.clone(),
                 root: o.root.clone(),
@@ -364,15 +422,11 @@ pub fn apply(o: &Options, op: &str, expected: &str) -> Result<InstallPreview, St
         )?;
     }
     let write_result = (|| -> Result<(), String> {
-        if path.exists() {
-            atomic_write(
-                &path.with_extension(format!(
-                    "{}-{}.bak",
-                    path.extension().unwrap_or_default().to_string_lossy(),
-                    uuid::Uuid::new_v4()
-                )),
-                &before,
-            )?;
+        if !p.changed {
+            return Ok(());
+        }
+        if let Some(file) = &backup_path {
+            atomic_write(file, &before)?;
         }
         if op == "uninstall" && after.is_empty() {
             if path.exists() {
@@ -397,14 +451,17 @@ pub fn apply(o: &Options, op: &str, expected: &str) -> Result<InstallPreview, St
         return Err(error);
     }
     if op == "uninstall" {
-        let _ = fs::remove_file(rp);
+        if let Some(r) = previous {
+            for backup in r.backups {
+                backup.remove_unchanged(&path)?;
+            }
+            fs::remove_file(rp).map_err(|e| e.to_string())?;
+        }
     }
     Ok(p)
 }
-pub fn status(o: &Options) -> Result<HookStatus, String> {
-    let path = target(o)?;
-    let (_, v) = load(&path)?;
-    let installed = v["hooks"].as_object().is_some_and(|m| {
+fn has_owned_handlers(v: &Value, o: &Options) -> bool {
+    v["hooks"].as_object().is_some_and(|m| {
         m.values().any(|g| {
             g.as_array().is_some_and(|a| {
                 a.iter().any(|g| {
@@ -414,7 +471,12 @@ pub fn status(o: &Options) -> Result<HookStatus, String> {
                 })
             })
         })
-    });
+    })
+}
+pub fn status(o: &Options) -> Result<HookStatus, String> {
+    let path = target(o)?;
+    let (_, v) = load(&path)?;
+    let installed = has_owned_handlers(&v, o);
     Ok(HookStatus {
         agent: o.agent,
         target: path.to_string_lossy().into(),
@@ -424,7 +486,7 @@ pub fn status(o: &Options) -> Result<HookStatus, String> {
     })
 }
 
-/// Called by the uninstaller. Only receipts for this runtime are eligible; trust files are never read or written.
+/// Only registered hooks for this runtime are eligible. Preserve Codex trust entries.
 pub fn cleanup(state_dir: &Path, runtime: &str, exe: &Path) -> Result<usize, String> {
     cleanup_filtered(state_dir, runtime, exe, None)
 }
@@ -439,23 +501,32 @@ pub fn cleanup_filtered(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
         Err(e) => return Err(e.to_string()),
     };
-    let mut count = 0;
-    let mut failures = Vec::new();
-    for entry in entries.flatten() {
-        let Ok(bytes) = fs::read(entry.path()) else {
+    // Validate every receipt before changing the first project. Never follow a
+    // redirected receipt or skip a corrupted receipt and claim cleanup succeeded.
+    let mut pending = Vec::new();
+    reject_link(&state_dir.join("installs"))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let file = entry.file_name();
+        let name = file.to_string_lossy();
+        let Some(agent) = [Agent::ClaudeCode, Agent::Codex].into_iter().find(|a| {
+            name.starts_with(&format!("{}-{runtime}-", a.as_str())) && name.ends_with(".json")
+        }) else {
             continue;
         };
-        let Ok(r) = serde_json::from_slice::<Receipt>(&bytes) else {
+        if only_agent.is_some_and(|wanted| wanted != agent) {
             continue;
-        };
-        let Some(agent) = r.agent else {
-            continue;
-        };
-        if r.runtime != runtime
+        }
+        reject_link(&entry.path())?;
+        let bytes = fs::read(entry.path()).map_err(|e| e.to_string())?;
+        let r: Receipt = serde_json::from_slice(&bytes).map_err(|_| "接线记录损坏，已停止卸载")?;
+        if r.agent != Some(agent)
+            || r.runtime != runtime
             || !r.root.is_absolute()
-            || only_agent.is_some_and(|wanted| wanted != agent)
+            || r.installed_digest.len() != 64
+            || !r.installed_digest.bytes().all(|b| b.is_ascii_hexdigit())
         {
-            continue;
+            return Err("接线记录与目标不一致，已停止卸载".into());
         }
         let o = Options {
             agent,
@@ -465,21 +536,44 @@ pub fn cleanup_filtered(
             state_dir: state_dir.into(),
         };
         // A moved config needs manual review; never redirect a receipt to a different file.
-        if target(&o).ok().as_ref() != Some(&r.target) || receipt(&o, &r.target) != entry.path() {
-            failures.push("配置入口已变化".to_string());
-            continue;
+        reject_link(&r.target)?;
+        if target(&o)? != r.target || receipt(&o, &r.target) != entry.path() {
+            return Err("配置入口已变化，请在工作联动中核对接线".into());
         }
-        match preview(&o, "uninstall").and_then(|p| apply(&o, "uninstall", &p.digest)) {
-            Ok(_) => {
-                let _ = fs::remove_file(entry.path());
-                count += 1;
-            }
-            Err(e) => failures.push(e),
+        for backup in &r.backups {
+            reject_link(&backup.path(&r.target)?)?;
+        }
+        let plan = preview(&o, "uninstall")?;
+        pending.push((o, plan, entry.path(), digest(&bytes)));
+    }
+    let count = pending.len();
+    for (o, plan, path, expected) in pending {
+        reject_link(&path)?;
+        reject_link(Path::new(&plan.target))?;
+        if digest(&fs::read(&path).map_err(|e| e.to_string())?) != expected
+            || target(&o)? != Path::new(&plan.target)
+        {
+            return Err("接线记录已变化，请重试".into());
+        }
+        apply(&o, "uninstall", &plan.digest)?;
+    }
+    Ok(count)
+}
+
+fn reject_link(path: &Path) -> Result<(), String> {
+    for p in path.ancestors() {
+        let meta = match p.symlink_metadata() {
+            Ok(m) => m,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.to_string()),
+        };
+        #[cfg(windows)]
+        let linked = std::os::windows::fs::MetadataExt::file_attributes(&meta) & 0x400 != 0;
+        #[cfg(not(windows))]
+        let linked = meta.is_symlink();
+        if linked {
+            return Err("接线路径含链接或联接点，请手动核对".into());
         }
     }
-    if failures.is_empty() {
-        Ok(count)
-    } else {
-        Err(failures.join("；"))
-    }
+    Ok(())
 }

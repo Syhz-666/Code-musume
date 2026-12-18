@@ -190,3 +190,120 @@ fn cleanup_filter_does_not_remove_other_agent() {
     assert!(installer::status(&a).unwrap().installed);
     assert!(!installer::status(&b).unwrap().installed);
 }
+
+#[test]
+fn purge_leaves_user_replacements_without_our_handlers_byte_identical() {
+    let t = Sandbox::new();
+    let o = t.options(Agent::ClaudeCode);
+    run(&o, "install");
+    let config = t.path.join(".claude/settings.json");
+    let replacement = br#"{ "hooks": {}, "userSetting": true }"#;
+    fs::write(&config, replacement).unwrap();
+    assert_eq!(installer::cleanup(&o.state_dir, "dev", &o.exe).unwrap(), 1);
+    assert_eq!(fs::read(config).unwrap(), replacement);
+}
+
+#[test]
+fn purge_does_not_resurrect_old_hooks_from_before_a_reinstall() {
+    for agent in [Agent::ClaudeCode, Agent::Codex] {
+        let t = Sandbox::new();
+        let mut o = t.options(agent);
+        o.runtime = "release".into();
+        run(&o, "install");
+        let old = fs::read_dir(o.state_dir.join("installs"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        fs::remove_file(old.path()).unwrap();
+        o.exe = t.path.join("code-musume-hook.exe");
+        fs::write(&o.exe, []).unwrap();
+        run(&o, "install");
+        assert_eq!(
+            installer::cleanup(&o.state_dir, "release", &o.exe).unwrap(),
+            1
+        );
+        assert!(!installer::status(&o).unwrap().installed);
+        assert_eq!(
+            installer::cleanup(&o.state_dir, "release", &o.exe).unwrap(),
+            0
+        );
+    }
+}
+
+#[test]
+fn purge_preflights_all_receipts_and_does_not_restore_tampered_bytes() {
+    let t = Sandbox::new();
+    let a = t.options(Agent::ClaudeCode);
+    let b = t.options(Agent::Codex);
+    run(&a, "install");
+    run(&b, "install");
+    let record = fs::read_dir(a.state_dir.join("installs"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("codex-")
+        })
+        .unwrap();
+    let original = fs::read(&record).unwrap();
+    let mut corrupt: serde_json::Value = serde_json::from_slice(&original).unwrap();
+    corrupt["original"] = serde_json::json!(br#"{"overwrite":true}"#.to_vec());
+    for bytes in [b"{".to_vec(), serde_json::to_vec(&corrupt).unwrap()] {
+        fs::write(&record, bytes).unwrap();
+        assert!(installer::cleanup(&a.state_dir, "dev", &a.exe).is_err());
+        assert!(installer::status(&a).unwrap().installed);
+        assert!(installer::status(&b).unwrap().installed);
+    }
+    fs::write(record, original).unwrap();
+    assert_eq!(installer::cleanup(&a.state_dir, "dev", &a.exe).unwrap(), 2);
+    assert_eq!(installer::cleanup(&a.state_dir, "dev", &a.exe).unwrap(), 0);
+    assert!(!t.path.join(".claude/settings.json").exists());
+    assert!(!t.path.join(".codex/hooks.json").exists());
+}
+
+#[test]
+fn purge_removes_only_tracked_untouched_backups_and_keeps_codex_trust() {
+    for changed in [false, true] {
+        let t = Sandbox::new();
+        let o = t.options(Agent::Codex);
+        let dir = t.path.join(".codex");
+        fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        let before="[hooks.state.custom]\ntrusted = true\n[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype='command'\ncommand='different-tool'\n";
+        fs::write(&config, before).unwrap();
+        run(&o, "install");
+        let backup = fs::read_dir(&dir)
+            .unwrap()
+            .map(|v| v.unwrap().path())
+            .find(|p| p.extension().is_some_and(|e| e == "bak"))
+            .unwrap();
+        let foreign = dir.join("config.toml-103b18a7-f7ec-4a86-bff3-62c998973742.bak");
+        fs::write(&foreign, before).unwrap();
+        if changed {
+            fs::write(&backup, "user changed this").unwrap();
+            let installed = fs::read_to_string(&config).unwrap();
+            fs::write(&config, format!("after = 42\n{installed}")).unwrap();
+        }
+        assert_eq!(installer::cleanup(&o.state_dir, "dev", &o.exe).unwrap(), 1);
+        let value = fs::read_to_string(&config).unwrap();
+        assert!(
+            value.contains("trusted")
+                && value.contains("different-tool")
+                && !value.contains("EncodedCommand")
+        );
+        assert_eq!(fs::read_to_string(&foreign).unwrap(), before);
+        assert_eq!(backup.exists(), changed);
+        if changed {
+            assert!(value.contains("after = 42"));
+        } else {
+            assert_eq!(value, before);
+        }
+        assert_eq!(
+            fs::read_dir(dir).unwrap().count(),
+            if changed { 3 } else { 2 }
+        );
+    }
+}
