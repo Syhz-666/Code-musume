@@ -1,6 +1,6 @@
 [package]
 name = "pet"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "代码娘 · 联动 Claude Code 与 Codex 的 Windows 桌面伴侣"
 
