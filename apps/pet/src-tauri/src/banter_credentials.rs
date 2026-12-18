@@ -47,6 +47,18 @@ impl Credentials {
     }
 }
 
+#[cfg(any(test, all(windows, not(feature = "e2e"))))]
+const RELEASE_KEYS: &str = "CodeMusume/Banter/release/";
+
+#[cfg(any(test, all(windows, not(feature = "e2e"))))]
+fn is_release_key(name: &str) -> bool {
+    name.strip_prefix(RELEASE_KEYS)
+        .is_some_and(|suffix| suffix.len() == 64 && suffix.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+#[cfg(all(windows, not(any(test, feature = "e2e"))))]
+pub(crate) use system::purge_release_keys;
+
 #[cfg(all(windows, not(any(test, feature = "e2e"))))]
 mod system {
     use std::{io, ptr, slice};
@@ -56,6 +68,42 @@ mod system {
     const ERROR: &str = "无法访问 Windows 凭据管理器";
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain([0]).collect()
+    }
+
+    // Endpoints may have changed. Enumerate only our release namespace, never read the blobs.
+    pub fn purge_release_keys() -> Result<(), String> {
+        let filter = wide(&format!("{}*", super::RELEASE_KEYS));
+        let mut entries = ptr::null_mut();
+        let mut count = 0;
+        let mut targets = Vec::new();
+        unsafe {
+            if CredEnumerateW(filter.as_ptr(), 0, &mut count, &mut entries) == 0 {
+                return if io::Error::last_os_error().raw_os_error() == MISSING {
+                    Ok(())
+                } else {
+                    Err(ERROR.into())
+                };
+            }
+            for i in 0..count as usize {
+                let entry = &**entries.add(i);
+                if entry.Type != CRED_TYPE_GENERIC || entry.TargetName.is_null() {
+                    continue;
+                }
+                let mut len = 0;
+                while *entry.TargetName.add(len) != 0 {
+                    len += 1;
+                }
+                let name = String::from_utf16_lossy(slice::from_raw_parts(entry.TargetName, len));
+                if super::is_release_key(&name) {
+                    targets.push(name);
+                }
+            }
+            CredFree(entries.cast());
+        }
+        for name in targets {
+            store(&name, None)?;
+        }
+        Ok(())
     }
 
     pub fn read(target: &str) -> Result<Option<String>, String> {
@@ -109,6 +157,22 @@ mod system {
             Err(ERROR.into())
         }
     }
+}
+
+#[test]
+fn purge_only_matches_our_exact_release_credential_names() {
+    for digest in ["a".repeat(64), "0123456789abcdef".repeat(4)] {
+        let name = format!("{RELEASE_KEYS}{digest}");
+        assert!(is_release_key(&name));
+        assert!(!is_release_key(&name.replace("/release/", "/dev/")));
+        assert!(!is_release_key(&format!("{name}/other")));
+        assert!(!is_release_key(&format!("other/{name}")));
+    }
+    assert!(!is_release_key(&format!(
+        "{RELEASE_KEYS}{}",
+        "g".repeat(64)
+    )));
+    assert!(!is_release_key(RELEASE_KEYS));
 }
 
 #[cfg(all(not(windows), not(any(test, feature = "e2e"))))]

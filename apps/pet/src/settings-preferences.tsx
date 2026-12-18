@@ -1,6 +1,7 @@
 import type { Config } from "@code-musume/protocol";
 import { isTauri } from "./bridge";
 import { Icon } from "./settings-art";
+import { Uninstall } from "./uninstall";
 
 type Props = {
   config: Config;
@@ -49,6 +50,7 @@ export function Preferences({ config, setConfig, busy, save }: Props) {
         </label>
       </section>
       <div className="save-row">
+        <Uninstall busy={busy} />
         <button type="button" disabled={busy || !isTauri()} onClick={() => void save()}>
           保存使用偏好
         </button>

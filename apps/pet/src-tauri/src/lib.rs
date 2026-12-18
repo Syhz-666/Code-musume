@@ -15,6 +15,7 @@ mod platform;
 mod render_receipts;
 mod service;
 mod snapshot_subscriptions;
+mod uninstall;
 use code_musume_contracts::*;
 use code_musume_hook::{installer, runtime};
 use service::Native;
@@ -565,6 +566,7 @@ pub fn run() {
         .plugin(tauri_plugin_wdio::init())
         .plugin(tauri_plugin_wdio_webdriver::init());
     let app = builder
+        .manage(uninstall::Confirmation::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(s) = app.try_state::<Arc<Native>>() {
                 let mut c = s.config.lock().unwrap().clone();
@@ -624,6 +626,9 @@ pub fn run() {
             show_settings,
             show_pet_menu,
             quit_app,
+            uninstall::prepare_uninstall,
+            uninstall::cancel_uninstall,
+            uninstall::confirm_uninstall,
             subscribe_projection,
             confirm_projection,
             subscribe_banter,

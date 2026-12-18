@@ -24,6 +24,14 @@ try {
     Copy-Item -LiteralPath 'docs/使用说明-2026-10-14.md' -Destination (Join-Path $stage 'README.md') -Force
     Copy-Item -LiteralPath 'docs/使用说明-2026-10-14.md' -Destination (Join-Path $stage '使用说明.md') -Force
     if (Test-Path -LiteralPath 'LICENSE') { Copy-Item -LiteralPath 'LICENSE' -Destination $stage -Force }
+    # Only these original files can be removed from a portable directory.
+    $portableFiles = Get-ChildItem -LiteralPath $stage -File | ForEach-Object {
+        $stream = [IO.File]::OpenRead($_.FullName)
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { [pscustomobject]@{ file=$_.Name; sha256=([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','') } }
+        finally { $stream.Dispose(); $sha.Dispose() }
+    }
+    $portableFiles | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'code-musume.portable.json') -Encoding UTF8
     Compress-Archive -LiteralPath $stage -DestinationPath ($stage + '.zip') -Force
     $setup = $null
     if (-not $PortableOnly) {

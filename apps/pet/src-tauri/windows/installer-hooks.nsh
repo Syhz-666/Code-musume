@@ -7,10 +7,30 @@
     nsExec::ExecToLog '"$INSTDIR\code-musume-hook.exe" cleanup-installs --runtime release'
     Pop $R0
     ${If} $R0 != 0
-      MessageBox MB_OK|MB_ICONEXCLAMATION "Hook cleanup failed. Please remove the connections in Code Musume settings before uninstalling."
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Hook cleanup failed. Please remove the connections in Code Musume settings before uninstalling." /SD IDOK
       Abort
     ${EndIf}
     cleanup_done:
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CodeMusume"
+    ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CodeMusume"
+    ${If} $R0 == '$\"$INSTDIR\${MAINBINARYNAME}.exe$\"'
+    ${OrIf} $R0 == "$INSTDIR\${MAINBINARYNAME}.exe"
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CodeMusume"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    ClearErrors
+    ${GetOptions} $CMDLINE "/MUSUME_PURGE" $R0
+    ${IfNot} ${Errors}
+      ReadRegStr $R0 HKCU "${MANUPRODUCTKEY}" ""
+      ${If} $R0 == "$INSTDIR"
+        DeleteRegValue HKCU "${MANUPRODUCTKEY}" ""
+        DeleteRegValue HKCU "${MANUPRODUCTKEY}" "Installer Language"
+        DeleteRegKey /ifempty HKCU "${MANUPRODUCTKEY}"
+        DeleteRegKey /ifempty HKCU "${MANUKEY}"
+      ${EndIf}
+    ${EndIf}
   ${EndIf}
 !macroend

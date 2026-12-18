@@ -623,6 +623,44 @@
   .save-row {
     justify-content: flex-end;
   }
+  .save-row .uninstall-link {
+    margin-right: auto;
+    color: #a4415c;
+    min-height: 36px;
+    padding-inline: 10px;
+  }
+  .uninstall-dialog {
+    color: #29485e;
+    width: min(434px, 90vw);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 18px 70px #16385235;
+    background: linear-gradient(150deg, #f0faff, white 42%, #fff6f9);
+  }
+  .uninstall-dialog::backdrop {
+    background: #17344d60;
+  }
+  .uninstall-dialog h2 {
+    font-size: 19px;
+  }
+  .uninstall-dialog p {
+    margin-top: 12px;
+  }
+  .uninstall-dialog strong {
+    color: #a43655;
+  }
+  .uninstall-dialog .save-row {
+    margin-top: 22px;
+  }
+  .uninstall-dialog .danger {
+    color: white;
+    background: #b33d5c;
+    box-shadow: none;
+  }
+  .uninstall-dialog .danger:enabled:hover {
+    background: #962f4c;
+  }
   .wide,
   .form-grid .save-row,
   .wardrobe .hint {
