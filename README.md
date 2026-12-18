@@ -2,11 +2,11 @@
 
 Windows 桌面伴侣，接收 Claude Code 与本机 Codex 桌面应用的工作事件。同一角色可以随主导 agent 切换形态；轻量陪伴、默认静音、无遥测。
 
-**[下载 v0.2.1 预发布版](https://github.com/Syhz-666/Code-musume/releases/tag/v0.2.1)** · [本次更新](docs/releases/v0.2.1.md) · [功能介绍](docs/releases/v0.2.0.md) · [使用说明](docs/使用说明-2026-10-14.md)
+**[下载 v0.2.2 预发布版](https://github.com/Syhz-666/Code-musume/releases/tag/v0.2.2)** · [本次更新](docs/releases/v0.2.2.md) · [功能介绍](docs/releases/v0.2.0.md) · [使用说明](docs/使用说明-2026-10-14.md)
 
-推荐下载 Windows x64 安装包。需要 WebView2。安装包未签名，可用 `checksums.json` 核对 SHA-256。从下一版开始只发布安装包和校验清单，旧版下载保留。
+需要 Windows x64 和 WebView2。从 v0.2.2 起只发布安装包和 `checksums.json` 校验清单，旧版下载保留。安装包未签名，可用校验清单核对 SHA-256。
 
-**升级提醒**　从 v0.2.0 安装版升级到已发布的 v0.2.1 时，请先退出桌宠，在安装向导中选择「请勿卸载」，避免先卸载导致断开接线。默认覆盖升级和设置内检查更新从下一版安装包开始生效。旧便携版用户请看[迁移说明](docs/使用说明-2026-10-14.md#升级与迁移)。
+**从 v0.2.0 或 v0.2.1 安装版升级**　先退出桌宠，再用同一个 Windows 用户运行 v0.2.2 安装包。默认沿用原目录，保留设置和接线，无需先卸载。今后可以在设置左下角点击「检查更新」。旧便携版用户请看[迁移说明](docs/使用说明-2026-10-14.md#升级与迁移)。
 
 ## 使用
 
@@ -81,7 +81,7 @@ tools/smoke.ps1 验证真实 CLI→HTTP→native 通路，输入为合成样本�
 
 1. 同步更新 Tauri 配置、`pet` 和 `code-musume-hook` 的版本与 Cargo.lock，更新随包指南。在 `docs/releases/vX.Y.Z.md` 写好带版本号的发布说明。
 2. 推送分支，给同一个提交打 `vX.Y.Z` 标签并推送。
-3. 在 GitHub Actions 手动运行 `release`，输入标签，默认勾选预发布。流程对标签指向的提交强制执行完整验收，直接使用通过安装测试的产物。发布前再次核对标签和两个文件的 SHA-256。
+3. 在 GitHub Actions 手动运行 `release`，输入标签，默认勾选预发布。流程对标签指向的提交强制执行完整验收，直接使用通过安装测试的产物。发布前再次核对标签和安装包的 SHA-256。
 
 ## 结构与资料
 
