@@ -4,7 +4,9 @@ Windows 桌面伴侣，接收 Claude Code 与本机 Codex 桌面应用的工作�
 
 **[下载 v0.2.1 预发布版](https://github.com/Syhz-666/Code-musume/releases/tag/v0.2.1)** · [本次更新](docs/releases/v0.2.1.md) · [功能介绍](docs/releases/v0.2.0.md) · [使用说明](docs/使用说明-2026-10-14.md)
 
-提供 Windows x64 安装包、便携 ZIP 和 SHA-256 校验文件。需要 WebView2。当前版本未签名。
+推荐下载 Windows x64 安装包。需要 WebView2。安装包未签名，可用 `checksums.json` 核对 SHA-256。从下一版开始只发布安装包和校验清单，旧版下载保留。
+
+**升级提醒**　从 v0.2.0 安装版升级到已发布的 v0.2.1 时，请先退出桌宠，在安装向导中选择「请勿卸载」，避免先卸载导致断开接线。默认覆盖升级和设置内检查更新从下一版安装包开始生效。旧便携版用户请看[迁移说明](docs/使用说明-2026-10-14.md#升级与迁移)。
 
 ## 使用
 
@@ -53,7 +55,7 @@ pnpm build
 pnpm package:windows
 ```
 
-package:windows 先构建 CLI，再构建 Tauri/NSIS；另输出双可执行文件便携 ZIP。安装器构建受 NSIS 工具与网络可用性影响，验证记录标注实际结果。
+`pnpm package:windows` 先构建 CLI，再构建 Tauri/NSIS。发布目录包含 Windows x64 安装包和单项数组格式的 `checksums.json`。
 
 ## 验证与接线 CLI
 
