@@ -3,6 +3,19 @@ import { builtinManifest } from "../src/builtin-character";
 
 export { preview, watchAnimationPreview, watchProjection } from "../src/bridge.ts";
 export const isTauri = () => true;
+let guide = { revision: 0, step: "skipped", agents: [] };
+const watchers = new Set();
+function step(next, agents = []) {
+  guide = { revision: guide.revision + 1, step: next, agents };
+  for (const fn of watchers) fn(guide);
+  return guide;
+}
+export const watchGuide = async (_type, receive) => {
+  watchers.add(receive);
+  receive(guide);
+  return () => watchers.delete(receive);
+};
+window.guideTest = { installed: [], writes: [], fail: false, step };
 export const watchUpdates = async () => () => {};
 const updates = {
   automatic: true,
@@ -42,6 +55,33 @@ let banter = {
 };
 export async function invoke(name, args = {}) {
   switch (name) {
+    case "onboarding": {
+      const { action } = args;
+      if (action.type === "restart") return step("nickname");
+      if (action.type === "skip" || action.type === "finish") return step("skipped");
+      if (action.type === "nickname") {
+        if (action.value) banter.nickname = action.value;
+        return step("connect");
+      }
+      if (action.type === "detected") return step("verify", action.agents);
+      if (action.type === "preview") return guide;
+      throw Error("Unexpected guide action");
+    }
+    case "preview_hooks":
+      return {
+        ...args,
+        changed: true,
+        digest: "test-only",
+        target: "模拟配置文件",
+        warnings: [],
+        changes: "模拟变更",
+      };
+    case "apply_hooks":
+      if (window.guideTest.fail) throw "模拟写入失败";
+      window.guideTest.writes.push(args);
+      window.guideTest.installed.push(args.agent);
+      step("verify", [args.agent]);
+      return;
     case "update_status":
       return { ...updates };
     case "set_auto_update":
@@ -76,7 +116,7 @@ export async function invoke(name, args = {}) {
     case "list_characters":
       return [builtinManifest];
     case "hook_status":
-      return { agent: args.agent, installed: false };
+      return { agent: args.agent, installed: window.guideTest.installed.includes(args.agent) };
     case "get_banter_status":
       return { config: banter, hasKey: false, skippedLong: 0, outcome: "尚未请求" };
     case "save_banter":

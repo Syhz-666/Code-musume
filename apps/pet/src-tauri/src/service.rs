@@ -1,4 +1,5 @@
 use super::{
+    onboarding::{Action, Guide},
     pipeline_diagnostics::{PipelineDiagnostics, PipelineTrace},
     snapshot_subscriptions::SnapshotSubscriptions,
 };
@@ -38,6 +39,7 @@ type Inspection = (
 );
 
 enum Message {
+    Guide(Action, oneshot::Sender<Result<GuideSnapshot, String>>),
     Event(EnvelopeV2, usize, Instant),
     Subscribe(
         Box<Webview>,
@@ -256,6 +258,7 @@ impl Native {
         mode: &str,
         approval_pipe: Option<&str>,
     ) -> Result<Arc<Self>, String> {
+        let mut guide = Guide::load(&config_dir(), app.is_some());
         let path = config_dir().join("config.json");
         let mut config = match fs::read(&path) {
             Ok(b) => match serde_json::from_slice::<Config>(&b)
@@ -372,6 +375,7 @@ impl Native {
             let mut probe_active = false;
             let (probe_done, mut probe_finished) = mpsc::channel(1);
             let mut last_broadcast = 0;
+            let mut last_guide = 0;
             let mut timer = tokio::time::interval(Duration::from_millis(250));
             timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             let mut position_dirty = false;
@@ -391,10 +395,13 @@ impl Native {
                             trace.before=Some((&engine.snapshot()).into());
                             let event_now = state.clock.now();
                             engine.ingest(e.clone(),event_now);
+                            let applied = engine.latest_diagnostic().is_some_and(|d| d.outcome == "applied");
+                            if applied { guide.work(&e, &engine, event_now); }
                             if let Some(turn) = engine.take_completed_turn() {
+                                guide.completed(&turn, event_now);
                                 banter.completed(turn, event_now);
                             }
-                            banter.hook(&e, &engine, engine.latest_diagnostic().is_some_and(|d| d.outcome == "applied"));
+                            banter.hook(&e, &engine, applied);
                             if codex_approval_sync {
                                 codex_sessions.send_if_modified(|wanted| {
                                     let next = engine.codex_sessions();
@@ -436,6 +443,21 @@ impl Native {
                         Some(Message::BanterUnsubscribe(label, token)) => { banter_subscribers.cancel(&label, &token); },
                         Some(Message::BanterGet(reply)) => { let _ = reply.send(banter.core.snapshot()); },
                         Some(Message::BanterRendered(instance, revision)) => { banter.rendered(&instance, revision, now); },
+                        Some(Message::Guide(action, reply)) => {
+                            let result = (|| {
+                                if let Action::Nickname { value: Some(name) } = &action {
+                                    if !guide.asks_name() { return Err("引导步骤已变化，请重新查看".to_owned()); }
+                                    if name.trim().is_empty() { return Err("请填写昵称或选择跳过".to_owned()); }
+                                    let mut config = banter.config.clone();
+                                    config.nickname = name.clone();
+                                    banter.save(config, None, false, state.clock.now())?;
+                                }
+                                guide.act(action, state.clock.now());
+                                guide.persist()?;
+                                Ok(guide.snapshot())
+                            })();
+                            let _ = reply.send(result);
+                        },
                         Some(Message::BanterStatus(reply)) => { let _ = reply.send(banter.status()); },
                         Some(Message::BanterSave(config, key, delete, reply)) => {
                             let _ = reply.send(banter.save(config, key, delete, now));
@@ -602,6 +624,22 @@ impl Native {
                     );
                 }
                 let p = engine.snapshot();
+                guide.tick(
+                    now,
+                    &p,
+                    &engine.config,
+                    hidden || preview || banter_view.text.is_some(),
+                    banter.config.active(),
+                );
+                if guide.revision != last_guide {
+                    last_guide = guide.revision;
+                    if guide.persist().is_err() {
+                        state.trace(PipelineTrace::new("onboarding", "save-failed"));
+                    }
+                    if let Some(app) = &app {
+                        let _ = app.emit("onboarding-changed", guide.snapshot());
+                    }
+                }
                 if p.revision != last_broadcast {
                     last_broadcast = p.revision;
                     state
@@ -700,6 +738,9 @@ impl Native {
         let _ = self
             .tx
             .try_send(Message::BanterRendered(instance_id, revision));
+    }
+    pub async fn guide(&self, action: Action) -> Result<GuideSnapshot, String> {
+        self.banter_call(|tx| Message::Guide(action, tx)).await?
     }
     pub async fn banter_status(&self) -> Result<BanterStatus, String> {
         self.banter_call(Message::BanterStatus).await

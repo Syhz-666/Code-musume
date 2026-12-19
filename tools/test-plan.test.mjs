@@ -52,6 +52,14 @@ test("union without duplicate tasks, backend does not open local UI", () => {
   assert(removal.checks.includes("installer") && removal.checks.includes("tools"));
   assert(select(["apps/pet/src-tauri/src/updates/feed.rs"]).checks.includes("native"));
   assert(select(["apps/pet/src/update-center.tsx"]).checks.includes("settings-web"));
+  assert.deepEqual(select(["apps/pet/src/settings-guide.css"]).suites, []);
+  assert.deepEqual(select(["apps/pet/src/settings-guide.tsx"]).localSuites, ["settings"]);
+  for (const file of ["onboarding.rs", "onboarding/tests.rs"]) {
+    const guide = select([`apps/pet/src-tauri/src/${file}`]);
+    assert.deepEqual(guide.checks, ["native"]);
+    assert.deepEqual(guide.suites, ["settings"]);
+    assert.deepEqual(guide.localSuites, []);
+  }
   assert(select(["tools/test-upgrade.ps1"]).checks.includes("installer"));
   assert.deepEqual(select(["tests/desktop/specs/animation.mjs"]).suites, ["animation"]);
 });
@@ -133,7 +141,7 @@ test("Git includes both names, staged and unstaged edits, deletions and untracke
   }
 });
 test("desktop manifest requires all cases and the exact selected screenshot names", () => {
-  assert.equal(expected(standard).cases.length, 22);
+  assert.equal(expected(standard).cases.length, 23);
   assert.equal(expected(standard).screenshots.length, 23);
   for (const suite of suites) {
     const groups = [suite],

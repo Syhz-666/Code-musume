@@ -6,6 +6,7 @@ import {
   type Clip,
   type Config,
   DEFAULT_ANIMATION_PREVIEW,
+  type GuideSnapshot,
   type Projection,
   ProjectionStore,
   STATE_LABELS,
@@ -19,6 +20,7 @@ import {
   preview,
   watchAnimationPreview,
   watchBanter,
+  watchGuide,
   watchProjection,
 } from "./bridge";
 import { builtinAssetUrl, builtinManifest } from "./builtin-character";
@@ -47,6 +49,25 @@ let config = { ...defaults },
   current = preview;
 const projectionStore = new ProjectionStore();
 let animationPreview: AnimationPreview = { ...DEFAULT_ANIMATION_PREVIEW };
+let guide: GuideSnapshot | undefined;
+function guideLine() {
+  if (
+    !guide?.text ||
+    !visible ||
+    manualPreviewActive() ||
+    current.bubbleKey ||
+    current.pendingCount ||
+    (banter?.instanceId === current.instanceId && banter.text)
+  )
+    return null;
+  if (guide.duringWork) {
+    return current.dominantAgent === guide.agents[0] &&
+      (current.state === "thinking" || current.state === "working")
+      ? guide
+      : null;
+  }
+  return current.state === "idle" ? guide : null;
+}
 const waitingPresentation = new WaitingPresentation();
 let visualTarget = {
   characterId: current.characterId,
@@ -57,7 +78,9 @@ function manualPreviewActive() {
   return animationPreview.enabled && animationPreview.state !== null;
 }
 function displayedState() {
-  return (animationPreview.enabled ? animationPreview.state : null) ?? current.state;
+  return (
+    (animationPreview.enabled ? animationPreview.state : null) ?? guideLine()?.pose ?? current.state
+  );
 }
 function displayFPS() {
   if (!visible || reduced()) return 1;
@@ -148,13 +171,28 @@ function companion() {
     touchUntil = elapsed + 850;
   }
 }
+let dragNotified = false;
+function dragPet() {
+  const win = getCurrentWindow();
+  const track = guide && guide.step !== "skipped" && !dragNotified && !guide.text;
+  const before = track ? win.outerPosition().catch(() => null) : null;
+  void win.startDragging().catch(() => {});
+  if (!before) return;
+  // A touch or an OS-initiated reposition is not a user drag.
+  window.setTimeout(() => {
+    void Promise.all([before, win.outerPosition()])
+      .then(([start, end]) => {
+        if (!start || (start.x === end.x && start.y === end.y)) return;
+        dragNotified = true;
+        return invoke("onboarding", { action: { type: "drag" } });
+      })
+      .catch(() => {});
+  }, 750);
+}
 stageNode.addEventListener("pointerdown", (e) => {
   if (e.button === 0) {
     companion();
-    if (isTauri())
-      void getCurrentWindow()
-        .startDragging()
-        .catch(() => {});
+    if (isTauri()) dragPet();
   }
 });
 let contextMenuOpen = false;
@@ -508,9 +546,10 @@ function updateBubble() {
       : null;
   const status =
     p.bubbleKey === "uncertain" ? "暂时没有新消息" : p.bubbleKey ? STATE_LABELS[p.state] : "";
-  const text = status || summary || "";
+  const hint = guideLine()?.text;
+  const text = status || summary || hint || "";
   bubbleNode.textContent = text;
-  bubbleNode.dataset.kind = status ? "status" : summary ? "banter" : "";
+  bubbleNode.dataset.kind = status ? "status" : summary ? "banter" : hint ? "guide" : "";
   bubbleNode.classList.toggle("shown", Boolean(text));
   const shown = banter;
   if (!shown || status || !summary || !visible || !isTauri() || shown === submittedBanter) return;
@@ -785,6 +824,7 @@ function draw() {
   submitReceipt();
 }
 async function main() {
+  let stopGuide: (() => void) | undefined;
   if (isTauri()) config = await invoke<Config>("get_config");
   await initRenderer();
   let stopped = false,
@@ -831,6 +871,10 @@ async function main() {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
     await invoke("pet_ready");
+    stopGuide = await watchGuide("ready", (next) => {
+      guide = next;
+      apply(current);
+    }).catch(() => undefined);
   }
   window.addEventListener(
     "pagehide",
@@ -841,6 +885,7 @@ async function main() {
       stop();
       stopAnimationPreview();
       stopBanter();
+      stopGuide?.();
       app?.destroy(true);
       for (const atlas of atlases.values()) atlas.texture?.destroy(true);
     },

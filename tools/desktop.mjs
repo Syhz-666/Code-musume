@@ -168,15 +168,18 @@ try {
     function batch(selected, dir) {
       const started = Date.now();
       mkdirSync(join(dir, "config"), { recursive: true });
-      writeFileSync(
-        join(dir, "config/config.json"),
-        JSON.stringify({
-          schemaVersion: 1,
-          reducedMotion: true,
-          fullscreenHide: false,
-          autostart: false,
-        }),
-      );
+      // The settings suite starts with a genuinely empty profile. Apply its
+      // normal screenshot preferences after checking the first-run welcome.
+      if (!selected.includes("settings"))
+        writeFileSync(
+          join(dir, "config/config.json"),
+          JSON.stringify({
+            schemaVersion: 1,
+            reducedMotion: true,
+            fullscreenHide: false,
+            autostart: false,
+          }),
+        );
       const batchEnv = {
         ...env,
         CODE_MUSUME_UI_SUITES: selected.join(","),

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 // The list is independent of test registration. A missing spec, screenshot or skipped case must fail.
 export const cases = {
-  settings: ["navigation"],
+  settings: ["navigation", "onboarding"],
   work: ["pixi", "dom", "questions", "concurrent"],
   banter: ["summaries", "transcript", "idle"],
   animation: ["idle", "thinking", "working", "waiting", "codex", "claude", "interrupt"],

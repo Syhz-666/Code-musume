@@ -3,6 +3,7 @@ import {
   AnimationPreviewStore,
   type BanterProjection,
   DEFAULT_ANIMATION_PREVIEW,
+  type GuideSnapshot,
   type Projection,
   ProjectionStore,
 } from "@code-musume/protocol";
@@ -10,6 +11,27 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 export { invoke, isTauri };
+
+export async function watchGuide(
+  type: "ready" | "open",
+  receive: (snapshot: GuideSnapshot) => void,
+) {
+  if (!isTauri()) return () => {};
+  let revision = -1;
+  const accept = (next: GuideSnapshot) => {
+    if (next.revision <= revision) return;
+    revision = next.revision;
+    receive(next);
+  };
+  const stop = await listen<GuideSnapshot>("onboarding-changed", (e) => accept(e.payload));
+  try {
+    accept(await invoke<GuideSnapshot>("onboarding", { action: { type } }));
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return stop;
+}
 
 export function watchUpdates(refresh: () => void) {
   return listen("update-status-changed", refresh);

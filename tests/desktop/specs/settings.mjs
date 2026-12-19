@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { nativeInvoke, screenshot, tab } from "../helpers.mjs";
+import {
+  hook,
+  nativeInvoke,
+  pet,
+  refreshWindow,
+  screenshot,
+  selectWindow,
+  tab,
+} from "../helpers.mjs";
 export function register() {
   it("[settings/navigation] checks the settings navigation, artwork and visible content", async () => {
     assert(await (await browser.$('[data-testid="exit-app"]')).isDisplayed());
@@ -112,6 +120,71 @@ export function register() {
         await (await dialog.$("button=关闭")).click();
         await dialog.waitForDisplayed({ reverse: true });
       }
+    }
+  });
+
+  it("[settings/onboarding] follows an isolated hook from preview to verified work", async () => {
+    const options = { agent: "codex", scope: "user", cwd: null };
+    const previous = (await nativeInvoke("get_banter_status")).config;
+    async function stage(name) {
+      await browser.$(`[data-testid="guide"][data-step="${name}"]`).waitForDisplayed();
+    }
+    try {
+      await nativeInvoke("e2e_set_clock_paused", { paused: true });
+      await tab("工作联动");
+      const restart = await browser.$("button=重新开始新手引导");
+      await restart.waitForExist();
+      await restart.scrollIntoView({ block: "center" });
+      await restart.click();
+      await stage("nickname");
+      await (await browser.$('[aria-label="你的昵称"]')).setValue("小白");
+      await (await browser.$("button=记住啦")).click();
+      await stage("connect");
+      const { config } = await nativeInvoke("get_banter_status");
+      assert.equal(config.nickname, "小白");
+      assert(!config.enabled && !config.idleEnabled);
+      await refreshWindow("settings");
+      await stage("connect");
+      const preview = await browser.$('[data-testid="preview-codex"]');
+      await preview.scrollIntoView({ block: "center" });
+      await preview.waitForClickable();
+      await preview.click();
+      const confirm = await browser.$("button=确认写入");
+      await confirm.waitForClickable();
+      assert.equal((await nativeInvoke("hook_status", options)).installed, false);
+      await confirm.click();
+      await stage("verify");
+      assert.equal((await nativeInvoke("hook_status", options)).installed, true);
+      await hook("codex", "SessionStart");
+      await stage("verify");
+      await hook("codex", "UserPromptSubmit");
+      await stage("verified");
+      await pet({ state: "thinking", agent: "codex" });
+      await browser.waitUntil(() =>
+        browser.execute(() => document.querySelector(".bubble")?.textContent.includes("收到了")),
+      );
+      await hook("codex", "Stop");
+      await pet({ state: "done" });
+      assert.equal(await (await browser.$(".bubble")).getText(), "这轮好了");
+      await nativeInvoke("e2e_advance_clock", { ms: 3001 });
+      await browser.waitUntil(() =>
+        browser.execute(() =>
+          document.querySelector(".bubble")?.textContent.includes("第一次一起工作"),
+        ),
+      );
+      await selectWindow("settings");
+      await (await browser.$("button=知道啦")).click();
+      await browser.$('[data-testid="guide"]').waitForExist({ reverse: true });
+    } finally {
+      await nativeInvoke("onboarding", { action: { type: "skip" } });
+      await nativeInvoke("e2e_set_clock_paused", { paused: false });
+      if ((await nativeInvoke("hook_status", options)).installed) {
+        const uninstall = { ...options, operation: "uninstall" };
+        const { digest } = await nativeInvoke("preview_hooks", uninstall);
+        await nativeInvoke("apply_hooks", { ...uninstall, digest });
+      }
+      await nativeInvoke("save_banter", { config: previous, key: null, deleteKey: false });
+      await nativeInvoke("reset_sessions");
     }
   });
 }

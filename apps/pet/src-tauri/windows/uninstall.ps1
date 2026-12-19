@@ -10,7 +10,7 @@ function Get-OwnedFiles([string]$Config) {
     if ([IO.Path]::GetFileName($Config) -ne 'code-musume') { throw 'UNSAFE' }
     if (![IO.Directory]::Exists($Config)) { return }
     foreach ($file in [IO.Directory]::GetFiles($Config)) {
-        if ([IO.Path]::GetFileName($file) -match '^(config|banter|updates)\.json$|^config\.invalid-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$|^(config|banter|updates)\.[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$') {
+        if ([IO.Path]::GetFileName($file) -match '^(config|banter|updates|onboarding)\.json$|^config\.invalid-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$|^(config|banter|updates|onboarding)\.[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$') {
             Assert-PlainPath $file
             $file
         }

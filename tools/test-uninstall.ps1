@@ -41,6 +41,10 @@ $custom = Join-Path $config 'characters\custom\musume.json'
 $settings = Join-Path $config 'config.json'
 $banter = Join-Path $config 'banter.json'
 $updates = Join-Path $config 'updates.json'
+$guide = Join-Path $config 'onboarding.json'
+$otherGuide = Join-Path $config 'onboarding.notes.json'
+Put-Fixture $guide
+Put-Fixture $otherGuide
 Put-Fixture $updates
 foreach ($item in @($source,$settings,$banter,$dev,$private,$backup,$extra,$custom,"$cache\Default\Cache\data","$role\sheet.png","$role\page.webp","$role\LICENSE","$role\pet.original.json")) { Put-Fixture $item }
 Put-Fixture $meta (@{id=$id;forms=@(@{image='..\sheet.png'})} | ConvertTo-Json -Depth 8)
@@ -57,10 +61,10 @@ try {
 }
 Remove-Profile $config $local
 Remove-Profile $config $local
-foreach ($item in @($role,$cache,$settings,$backup,$banter,$updates)) {
+foreach ($item in @($role,$cache,$settings,$backup,$banter,$updates,$guide)) {
     Check-Fixture (!(Test-Path -LiteralPath $item)) "leftover $item"
 }
-foreach ($item in @($source,$private,$dev,$extra,$custom)) {
+foreach ($item in @($source,$private,$dev,$extra,$custom,$otherGuide)) {
     Check-Fixture ([IO.File]::ReadAllText($item) -eq 'sample') "foreign data lost $item"
 }
 $dir=Join-Path $root 'Shared [x64] & files'

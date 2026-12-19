@@ -211,6 +211,33 @@ pub struct Config {
     pub renderer: String,
     pub position: Option<Position>,
 }
+/// First-run help is separate from both work state and generated banter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+pub enum GuideStep {
+    Welcome,
+    Nickname,
+    Connect,
+    Verify,
+    Verified,
+    Finished,
+    Skipped,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+pub struct GuideSnapshot {
+    #[cfg_attr(feature = "bindings", ts(type = "number"))]
+    pub revision: u64,
+    pub step: GuideStep,
+    pub agents: Vec<Agent>,
+    pub text: Option<String>,
+    pub pose: Option<DisplayState>,
+    pub during_work: bool,
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {

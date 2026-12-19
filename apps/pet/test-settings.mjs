@@ -179,6 +179,60 @@ try {
     await updates.getByRole("button", { name: "关闭" }).click();
     await testId("open-updates").getByText("有新版本").waitFor();
     await checkFooter();
+    await tab("connect");
+    const guide = testId("guide");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const restart = () => button("重新开始新手引导").click();
+    await restart();
+    await guide.getByText(/怎么称呼你/).waitFor();
+    await page.getByLabel("你的昵称").fill("小白");
+    await page.screenshot({
+      path: join(out, `welcome-${width}x${height}.png`),
+      animations: "disabled",
+    });
+    if (width === 640) await button("跳过昵称").click();
+    else await button("记住啦").click();
+    await guide.getByText(/工作伙伴/).waitFor();
+    await tab("banter");
+    assert.equal(await testId("banter-nickname").inputValue(), width === 640 ? "" : "小白");
+    assert(!(await testId("banter-enabled").isChecked()));
+    await tab("connect");
+    const codex = width !== 640;
+    const row = page.locator(".agent-row").filter({ hasText: codex ? "Codex" : "Claude Code" });
+    await row.getByText("预览接线").click();
+    await guide.getByText(/修改的地方/).waitFor();
+    await button("取消").click();
+    await guide.getByText(/工作伙伴/).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.guideTest.writes), []);
+    await row.getByText("预览接线").click();
+    await page.evaluate(() => {
+      window.guideTest.fail = true;
+    });
+    await button("确认写入").click();
+    await page.getByText("模拟写入失败").waitFor();
+    assert.equal(await guide.getAttribute("data-step"), "connect");
+    await page.evaluate(() => {
+      window.guideTest.fail = false;
+    });
+    await button("确认写入").click();
+    await guide.getByText(codex ? /审阅并信任/ : /受信任的项目/).waitFor();
+    assert.equal(await guide.getAttribute("data-step"), "verify");
+    assert.equal(await page.evaluate(() => window.guideTest.writes.length), 1);
+    await button("跳过引导").click();
+    await guide.waitFor({ state: "hidden" });
+    await restart();
+    await guide.getByText(/接线已写好/).waitFor();
+    await page.evaluate(() => window.guideTest.step("verified", window.guideTest.installed));
+    await guide.getByText(/联动成功/).waitFor();
+    await button("知道啦").click();
+    await guide.waitFor({ state: "hidden" });
+    assert(
+      await page.evaluate(
+        () =>
+          document.querySelector(".workspace").scrollWidth ===
+          document.querySelector(".workspace").clientWidth,
+      ),
+    );
   }
   await tab("preferences");
   await testId("renderer-select").selectOption("dom");
@@ -230,7 +284,7 @@ try {
     JSON.stringify({ synthetic: true, checks, passed: true }, null, 2),
   );
   console.log(
-    "PASS: 15 settings layouts, navigation, preferences, mock save/error, diagnostics, uninstall and update confirmation/cancel/failure",
+    "PASS: 15 settings layouts, navigation, onboarding (3 sizes, both agents), preferences, mock save/error, diagnostics, uninstall and update confirmation/cancel/failure",
   );
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, "failure.png") }).catch(() => {});

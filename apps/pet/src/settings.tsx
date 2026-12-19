@@ -19,6 +19,7 @@ import { invoke, isTauri, preview, watchAnimationPreview, watchProjection } from
 import { builtinManifest } from "./builtin-character";
 import { CharacterPortrait, formName } from "./character-portrait";
 import { AgentMark, Icon } from "./settings-art";
+import { ReplayGuide, SettingsGuide, useGuide } from "./settings-guide";
 import { agentNames, type Page, SettingsLayout } from "./settings-layout";
 import { Preferences } from "./settings-preferences";
 import "./settings.css";
@@ -97,6 +98,8 @@ function Settings() {
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<InstallPreview | null>(null);
   const [source, setSource] = useState("");
+  const { active: guide, send: guideAction } = useGuide(busy ? [] : statuses, setError);
+  const guideRef = useRef<HTMLDivElement>(null);
   const [animationPreview, setAnimationPreview] = useState<AnimationPreview | null>(null);
   const previewStore = useRef(new AnimationPreviewStore());
   const acceptAnimationPreview = useCallback((next: AnimationPreview) => {
@@ -145,6 +148,9 @@ function Settings() {
     };
   }, [acceptAnimationPreview]);
   const planRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (guide?.step && !pending) guideRef.current?.scrollIntoView({ block: "nearest" });
+  }, [guide?.step, pending]);
   useEffect(() => {
     if (pending) planRef.current?.scrollIntoView({ block: "nearest" });
   }, [pending]);
@@ -222,6 +228,9 @@ function Settings() {
           cwd: target,
         }),
       );
+      if (guide && operation === "install" && guide.step !== "verified") {
+        await guideAction({ type: "preview" });
+      }
     });
   }
   async function confirm() {
@@ -307,6 +316,16 @@ function Settings() {
       )}
       {tab === "connect" && (
         <>
+          {guide && (
+            <div ref={guideRef}>
+              <SettingsGuide
+                guide={guide}
+                pending={pending}
+                busy={busy}
+                act={(action) => void task(() => guideAction(action))}
+              />
+            </div>
+          )}
           <section className="panel scope">
             <div className="row">
               <h3>
@@ -406,7 +425,11 @@ function Settings() {
                     <button
                       type="button"
                       disabled={busy || !isTauri()}
+                      data-guide-target={
+                        guide?.step === "connect" && !pending && !config.reducedMotion
+                      }
                       onClick={() => void prepare(agent, "install")}
+                      data-testid={`preview-${agent}`}
                     >
                       {installed ? "更新接线" : "预览接线"}
                       <Icon name="right" size={14} />
@@ -446,6 +469,12 @@ function Settings() {
                 <button
                   type="button"
                   disabled={busy || !pending.changed}
+                  data-guide-target={Boolean(
+                    guide &&
+                      guide.step !== "verified" &&
+                      pending.operation === "install" &&
+                      !config.reducedMotion,
+                  )}
                   onClick={() => void confirm()}
                 >
                   {pending.changed ? "确认写入" : "配置已是最新"}
@@ -461,9 +490,20 @@ function Settings() {
               </div>
             </section>
           )}
-          <p className="footnote">
+          <p className="footnote guide-footer">
             <Icon name="shield" size={16} />
             接线前可预览改动，确认后才会写入配置。
+            {!guide && (
+              <ReplayGuide
+                busy={busy}
+                restart={() =>
+                  void task(async () => {
+                    setPending(null);
+                    await guideAction({ type: "restart" });
+                  })
+                }
+              />
+            )}
           </p>
         </>
       )}

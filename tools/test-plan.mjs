@@ -44,6 +44,9 @@ const rules = [
     true,
   ],
   [/^apps\/pet\/src\/update-center\.tsx$/, "版本更新", "frontend settings-web", "settings", true],
+  [/^apps\/pet\/src\/settings-guide\.css$/, "引导外观", "frontend settings-web", "", true],
+  [/^apps\/pet\/src\/settings-guide\.tsx$/, "接线引导", "frontend settings-web", "settings", true],
+  [/^apps\/pet\/src-tauri\/src\/onboarding(\.rs$|\/)/, "首次启动", "native", "settings"],
   [
     /^apps\/pet\/src-tauri\/(src\/(updates\/|maintenance\.rs$)|windows\/(package|update)\.ps1$)|^tools\/update\.test\.mjs$/,
     "更新与维护",

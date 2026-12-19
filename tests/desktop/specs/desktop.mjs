@@ -41,11 +41,37 @@ describe("Actual desktop event chain and settings", () => {
     await pet({ state: "idle" });
     assert.equal((await browser.$$("#app button")).length, 0);
     assert.equal(await (await browser.$(".character")).getAttribute("title"), "右键打开菜单");
+    if (groups.includes("settings")) {
+      assert(!(await browser.getWindowHandles()).includes("settings"));
+      const config = await nativeInvoke("get_config");
+      assert.equal(config.ghost, false);
+      assert.equal(config.userHidden, false);
+      await nativeInvoke("set_config", { config: { ...config, fullscreenHide: false } });
+      await browser.waitUntil(
+        () =>
+          browser.execute(() => {
+            const bubble = document.querySelector('.bubble.shown[data-kind="guide"]');
+            return (
+              bubble &&
+              bubble.textContent.length > 0 &&
+              document.querySelector("#app").dataset.state === "idle"
+            );
+          }),
+        { timeoutMsg: "Fresh install did not greet the user while idle" },
+      );
+      assert(!(await browser.getWindowHandles()).includes("settings"));
+      await nativeInvoke("set_config", {
+        config: { ...config, reducedMotion: true, fullscreenHide: false },
+      });
+    }
     // Native menus are exercised separately through Windows computer use.
     await nativeInvoke("show_settings");
     if (groups.includes("settings")) {
       // Check the actual native default before normalizing the screenshot viewport.
       await selectWindow("settings", { prepare: false });
+      await browser.$('[data-testid="guide"][data-step="nickname"]').waitForDisplayed();
+      await (await browser.$("button=跳过引导")).click();
+      await browser.$('[data-testid="guide"]').waitForExist({ reverse: true });
       const nativeSize = await nativeInvoke("plugin:window|inner_size");
       const scale = await nativeInvoke("plugin:window|scale_factor");
       for (const dimension of ["width", "height"]) {

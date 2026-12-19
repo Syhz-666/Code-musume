@@ -1,0 +1,83 @@
+.page:has(.settings-guide) .hero {
+  max-height: 160px;
+}
+.page:has(.settings-guide) .hero-text {
+  gap: 8px;
+}
+.settings-guide {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 16px 18px;
+  background: linear-gradient(112deg, #fff2f7 0%, #fff 28%, #eef9ff 100%);
+  border: 1px solid #cce7f7;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px #2875a408;
+}
+.settings-guide img {
+  border-radius: 50%;
+  background: white;
+  border: 2px solid white;
+  box-shadow: 0 2px 10px #da91ab38;
+}
+.settings-guide h3 {
+  color: #295879;
+  margin-bottom: 5px;
+}
+.settings-guide form {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.settings-guide form input:not([type="checkbox"]) {
+  flex: 1 1 136px;
+  min-width: 100px;
+  max-width: 235px;
+}
+.guide-footer {
+  position: relative;
+  flex-wrap: wrap;
+}
+button.replay-guide {
+  font-size: 12px;
+  color: var(--accent);
+}
+@media (min-width: 830px) {
+  button.replay-guide {
+    position: absolute;
+    right: 0;
+  }
+}
+@media (max-width: 760px) {
+  .settings-guide {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .settings-guide img {
+    width: 36px;
+    height: 36px;
+  }
+  .settings-guide > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button[data-guide-target="true"]:enabled {
+    animation: guide-glow 2.4s ease-in-out infinite;
+  }
+}
+@keyframes guide-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px #7acdf544;
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px #89dbff77,
+      0 2px 14px #429fd34d;
+  }
+}

@@ -24,6 +24,8 @@ fn main() {
         Projection,
         Position,
         Config,
+        GuideStep,
+        GuideSnapshot,
         AnimationPreview,
         Diagnostic,
         RenderReceipt,

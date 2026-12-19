@@ -12,6 +12,7 @@ mod codex_transcript;
 mod e2e_environment;
 #[cfg(all(windows, not(any(test, feature = "e2e"))))]
 mod maintenance;
+mod onboarding;
 mod pipeline_diagnostics;
 mod platform;
 mod render_receipts;
@@ -317,6 +318,13 @@ fn pet_ready(app: AppHandle, s: State<'_, Arc<Native>>) {
     apply_visibility(&app, &s, platform::fullscreen(&app) && hide);
 }
 #[tauri::command]
+async fn onboarding(
+    s: State<'_, Arc<Native>>,
+    action: onboarding::Action,
+) -> Result<GuideSnapshot, String> {
+    s.guide(action).await
+}
+#[tauri::command]
 async fn show_settings(app: AppHandle) -> Result<(), String> {
     open_settings(&app)
 }
@@ -481,14 +489,24 @@ fn preview_hooks(
     installer::preview(&hook_options(agent, &scope, cwd)?, &operation)
 }
 #[tauri::command]
-fn apply_hooks(
+async fn apply_hooks(
+    s: State<'_, Arc<Native>>,
     agent: Agent,
     operation: String,
     scope: String,
     cwd: Option<String>,
     digest: String,
 ) -> Result<InstallPreview, String> {
-    installer::apply(&hook_options(agent, &scope, cwd)?, &operation, &digest)
+    let result = installer::apply(&hook_options(agent, &scope, cwd)?, &operation, &digest)?;
+    // Only a successful write changes the guide. A guide error must never
+    // report an already applied hook operation as failed.
+    let _ = s
+        .guide(onboarding::Action::Wired {
+            agent,
+            installed: operation == "install",
+        })
+        .await;
+    Ok(result)
 }
 #[tauri::command]
 fn hook_status(agent: Agent, scope: String, cwd: Option<String>) -> Result<HookStatus, String> {
@@ -628,6 +646,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pet_ready,
             show_settings,
+            onboarding,
             show_pet_menu,
             quit_app,
             uninstall::prepare_uninstall,
