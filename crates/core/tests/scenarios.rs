@@ -36,6 +36,124 @@ fn event(
 fn engine() -> Engine {
     Engine::new("test".into(), Config::default())
 }
+
+fn tool_event(agent: Agent, name: &str, call: u64, seq: u64) -> EnvelopeV2 {
+    let data = json!({
+        "tool_use_id": format!("call-{call}"),
+        "tool_name": "Bash",
+        "tool_input": {"command": format!("fixture-{call}")},
+    });
+    event(agent, name, "s", "t", data, &format!("{name}-{seq}"))
+}
+
+#[test]
+fn tool_history_long_turn_keeps_work_and_completion_available() {
+    use code_musume_core::banter::{CompletionGate, QuietActivity};
+    for agent in [Agent::Codex, Agent::ClaudeCode] {
+        let mut e = engine();
+        e.ingest(
+            event(agent, "UserPromptSubmit", "s", "t", json!({}), "prompt"),
+            0,
+        );
+        for call in 1..=1_200 {
+            for (name, expected, time) in [
+                ("PreToolUse", DisplayState::Working, call * 2),
+                ("PostToolUse", DisplayState::Thinking, call * 2 + 1),
+            ] {
+                e.ingest(tool_event(agent, name, call, time), time);
+                let p = e.snapshot();
+                assert_eq!(p.state, expected, "{agent:?} call {call} {name}");
+                assert_eq!(p.certainty, Certainty::Observed, "{agent:?} call {call}");
+                assert_eq!(e.latest_diagnostic().unwrap().outcome, "applied");
+            }
+        }
+        assert_eq!(e.snapshot().missed_events, 0);
+        assert_eq!(
+            e.banter_work(None, 2_402).unwrap().1,
+            QuietActivity::Thinking
+        );
+        e.ingest(event(agent, "Stop", "s", "t", json!({}), "stop"), 2_403);
+        let target = e
+            .take_completed_turn()
+            .expect("long turn should finish normally");
+        assert_eq!(e.snapshot().state, DisplayState::Done);
+        e.tick(5_403);
+        assert!(e.completion_gate(&target, 5_403) == CompletionGate::Available);
+    }
+}
+
+#[test]
+fn tool_history_reclaims_finished_calls_without_dropping_live_work_or_approval() {
+    let mut e = engine();
+    let agent = Agent::ClaudeCode;
+    e.ingest(tool_event(agent, "PreToolUse", 0, 0), 0);
+    e.ingest(tool_event(agent, "PreToolUse", 1, 1), 1);
+    e.ingest(tool_event(agent, "PermissionRequest", 1, 2), 2);
+    // Results can arrive before their starts.
+    for call in 2..=600 {
+        e.ingest(tool_event(agent, "PostToolUse", call, call), call);
+    }
+    assert_eq!(e.snapshot().pending_count, 1);
+    assert_eq!(e.snapshot().state, DisplayState::WaitingPermission);
+    e.ingest(tool_event(agent, "PostToolUse", 1, 601), 601);
+    assert_eq!(e.snapshot().pending_count, 0);
+    assert_eq!(e.snapshot().state, DisplayState::Working);
+    e.ingest(tool_event(agent, "PostToolUse", 0, 602), 602);
+    assert_eq!(e.snapshot().state, DisplayState::Thinking);
+    // Old and recent results both suppress delayed starts and approval requests.
+    for call in [2, 600] {
+        for name in ["PreToolUse", "PermissionRequest", "PostToolUse"] {
+            e.ingest(tool_event(agent, name, call, 603 + call), 603 + call);
+            assert_eq!(e.latest_diagnostic().unwrap().outcome, "terminal-tool");
+        }
+    }
+    assert_eq!(e.snapshot().state, DisplayState::Thinking);
+}
+
+#[test]
+fn tool_history_full_of_live_calls_allows_updates_but_protects_live_entries() {
+    let mut e = engine();
+    let agent = Agent::Codex;
+    for call in 1..=256 {
+        e.ingest(tool_event(agent, "PreToolUse", call, call), call);
+    }
+    e.ingest(tool_event(agent, "PreToolUse", 1, 257), 257);
+    assert_eq!(e.snapshot().certainty, Certainty::Observed);
+    e.ingest(tool_event(agent, "PostToolUse", 1, 258), 258);
+    e.ingest(tool_event(agent, "PreToolUse", 257, 259), 259);
+    assert_eq!(e.latest_diagnostic().unwrap().outcome, "applied");
+    assert_eq!(e.snapshot().state, DisplayState::Working);
+    e.ingest(tool_event(agent, "PreToolUse", 258, 260), 260);
+    assert_eq!(e.latest_diagnostic().unwrap().outcome, "tool-capacity");
+    assert_eq!(e.snapshot().certainty, Certainty::Unknown);
+}
+
+#[test]
+fn tool_history_distinguishes_late_approval_from_a_new_call_with_the_same_input() {
+    let agent = Agent::ClaudeCode;
+    let mut e = engine();
+    for call in 1..=300 {
+        e.ingest(tool_event(agent, "PostToolUse", call, call), call);
+    }
+    let input = json!({"tool_name":"Bash", "tool_input":{"command":"fixture-1"}});
+    let approval = |id| event(agent, "PermissionRequest", "s", "t", input.clone(), id);
+    e.ingest(approval("late"), 301);
+    assert_eq!(e.latest_diagnostic().unwrap().outcome, "completed-tool");
+    let mut again = input.clone();
+    again["tool_use_id"] = json!("new-call");
+    e.ingest(
+        event(agent, "PreToolUse", "s", "t", again.clone(), "start"),
+        302,
+    );
+    e.ingest(approval("current"), 303);
+    assert_eq!(e.snapshot().pending_count, 1);
+    e.ingest(tool_event(agent, "PostToolUse", 1, 304), 304);
+    assert_eq!(e.snapshot().pending_count, 1);
+    e.ingest(event(agent, "PostToolUse", "s", "t", again, "end"), 305);
+    assert_eq!(e.snapshot().pending_count, 0);
+    assert_eq!(e.snapshot().state, DisplayState::Thinking);
+}
+
 #[test]
 fn local_questions_preempt_work_without_treating_automatic_review_as_a_question() {
     let mut e = engine().require_confirmed_codex_review();

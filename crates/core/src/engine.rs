@@ -4,6 +4,7 @@ use crate::{
 };
 use code_musume_contracts::*;
 use std::collections::{BTreeMap, VecDeque};
+use std::hash::{BuildHasher, RandomState};
 
 pub const DONE_MS: u64 = 3_000;
 pub const NOTIFICATION_MS: u64 = 4_000;
@@ -12,6 +13,8 @@ pub const FADE_MS: u64 = 60_000;
 pub const UNCERTAIN_MS: u64 = 300_000;
 pub const SLEEP_MS: u64 = 600_000;
 pub const MAX_SESSIONS: usize = 8;
+const MAX_TOOLS: usize = 256;
+const MAX_RETIRED_TOOLS: usize = 1024;
 type SessionKey = (Agent, String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -35,14 +38,78 @@ pub struct CodexQuestions {
     pub asynchronous: usize,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct Tool {
     turn: Option<String>,
-    terminal: bool,
     name: Option<String>,
     fingerprint: Option<String>,
 }
-/// Whether a live or finished tool could be the subject of an anonymous request. A request
+
+// Keep only turn-scoped hashes after eviction, never the tool's input or result.
+#[derive(Debug, Clone)]
+struct RetiredTool {
+    key: u64,
+    input: u64,
+}
+
+#[derive(Debug, Clone, Default)]
+struct ToolHistory {
+    finished: VecDeque<(String, Tool)>,
+    retired: VecDeque<RetiredTool>,
+    hashes: RandomState,
+}
+
+impl ToolHistory {
+    fn retire(&mut self, key: &str, tool: &Tool) {
+        if self.retired.len() >= MAX_RETIRED_TOOLS {
+            self.retired.pop_front();
+        }
+        self.retired.push_back(RetiredTool {
+            key: self.hashes.hash_one((&tool.turn, key)),
+            input: self.hashes.hash_one(tool),
+        });
+    }
+
+    fn reserve_for(&mut self, count: usize) {
+        // Completion order is receipt order, even for events in the same millisecond.
+        while self.finished.len() > MAX_TOOLS.saturating_sub(count) {
+            let (key, tool) = self.finished.pop_front().expect("nonempty history");
+            self.retire(&key, &tool);
+        }
+    }
+
+    fn finish(&mut self, key: String, tool: Tool, live: usize) {
+        if live >= MAX_TOOLS {
+            // An out-of-order result may arrive with all slots still in use.
+            self.retire(&key, &tool);
+        } else {
+            self.reserve_for(live + 1);
+            self.finished.push_back((key, tool));
+        }
+    }
+
+    fn contains_key(&self, turn: &Option<String>, key: &str) -> bool {
+        if self
+            .finished
+            .iter()
+            .rev()
+            .any(|(id, t)| id == key && t.turn == *turn)
+        {
+            return true;
+        }
+        let hash = self.hashes.hash_one((turn, key));
+        self.retired.iter().any(|t| t.key == hash)
+    }
+
+    fn contains_input(&self, tool: &Tool) -> bool {
+        if self.finished.iter().rev().any(|(_, t)| t == tool) {
+            return true;
+        }
+        let hash = self.hashes.hash_one(tool);
+        self.retired.iter().any(|t| t.input == hash)
+    }
+}
+/// Whether a live tool could be the subject of an anonymous request. A request
 /// that names its tool but has no input hash matches any input of that tool.
 fn covers(
     t: &Tool,
@@ -67,7 +134,8 @@ struct Pending {
 struct Actor {
     turn: Option<String>,
     active: bool,
-    tools: BTreeMap<String, Tool>,
+    live_tools: BTreeMap<String, Tool>,
+    history: ToolHistory,
     pending: Vec<Pending>,
     questions: Option<(CodexQuestions, u64)>,
     closed_turns: VecDeque<String>,
@@ -124,9 +192,10 @@ impl Session {
     fn has_active_work(&self) -> bool {
         self.background > 0
             || self.codex_approvals.is_some_and(|a| a.0.automatic > 0)
-            || self.actors.values().any(|actor| {
-                actor.active || actor.compacting || actor.tools.values().any(|tool| !tool.terminal)
-            })
+            || self
+                .actors
+                .values()
+                .any(|actor| actor.active || actor.compacting || !actor.live_tools.is_empty())
     }
     fn questions(&self) -> Option<(CodexQuestions, u64)> {
         self.actors.get("@main")?.questions
@@ -194,7 +263,7 @@ impl Session {
         let work_times: Vec<_> = self
             .actors
             .values()
-            .filter(|a| a.tools.values().any(|t| !t.terminal))
+            .filter(|a| !a.live_tools.is_empty())
             .map(|a| a.last)
             .chain((self.background > 0).then_some(self.background_last))
             .collect();
@@ -662,8 +731,7 @@ impl Engine {
                         if *agent == envelope.agent
                             && session.hook_loss.is_none()
                             && session.actors.values().any(|actor| {
-                                !actor.pending.is_empty()
-                                    || actor.tools.values().any(|tool| !tool.terminal)
+                                !actor.pending.is_empty() || !actor.live_tools.is_empty()
                             })
                         {
                             session.hook_loss = Some(HookLoss::ToolResult);
@@ -721,6 +789,11 @@ impl Engine {
                 e.fingerprint.as_deref().unwrap_or("?")
             )
         });
+        let tool = || Tool {
+            turn: turn.clone(),
+            name: e.tool_name.clone(),
+            fingerprint: e.fingerprint.clone(),
+        };
         match e.kind {
             Kind::Prompt => {
                 if a.turn == turn && a.active {
@@ -732,7 +805,8 @@ impl Engine {
                     }
                     a.closed_turns.push_back(old);
                 }
-                a.tools.clear();
+                a.live_tools.clear();
+                a.history = ToolHistory::default();
                 a.pending.clear();
                 a.questions = None;
                 a.turn = e.turn.clone();
@@ -743,10 +817,10 @@ impl Engine {
                 s.hook_loss = None;
             }
             Kind::ToolStart => {
-                if a.tools.get(&tool_key).is_some_and(|t| t.terminal) {
+                if a.history.contains_key(&turn, &tool_key) {
                     return "terminal-tool";
                 }
-                if a.tools.len() >= 256 {
+                if a.live_tools.len() >= MAX_TOOLS && !a.live_tools.contains_key(&tool_key) {
                     s.ambiguous = true;
                     return "tool-capacity";
                 }
@@ -754,22 +828,15 @@ impl Engine {
                     a.turn = turn.clone();
                 }
                 a.active = true;
-                a.tools.insert(
-                    tool_key,
-                    Tool {
-                        turn: turn.clone(),
-                        terminal: false,
-                        name: e.tool_name.clone(),
-                        fingerprint: e.fingerprint.clone(),
-                    },
-                );
+                a.live_tools.insert(tool_key, tool());
+                a.history.reserve_for(a.live_tools.len());
                 for p in &mut a.pending {
                     if p.tool_id.is_none()
                         && p.turn == turn
                         && (p.fingerprint.is_some() || p.name.is_some())
-                        && a.tools
+                        && a.live_tools
                             .values()
-                            .filter(|t| !t.terminal && covers(t, &turn, &p.name, &p.fingerprint))
+                            .filter(|t| covers(t, &turn, &p.name, &p.fingerprint))
                             .count()
                             > 1
                     {
@@ -779,23 +846,20 @@ impl Engine {
                 }
             }
             Kind::ToolEnd | Kind::ToolFailed | Kind::Denied => {
-                if a.tools.get(&tool_key).is_some_and(|t| t.terminal) {
+                if a.history.contains_key(&turn, &tool_key) {
                     return "terminal-tool";
                 }
                 let candidates = a
-                    .tools
+                    .live_tools
                     .values()
                     .filter(|t| {
-                        !t.terminal
-                            && t.turn == turn
-                            && t.name == e.tool_name
-                            && t.fingerprint == e.fingerprint
+                        t.turn == turn && t.name == e.tool_name && t.fingerprint == e.fingerprint
                     })
                     .count();
                 let named_candidates = a
-                    .tools
+                    .live_tools
                     .values()
-                    .filter(|t| !t.terminal && covers(t, &turn, &e.tool_name, &None))
+                    .filter(|t| covers(t, &turn, &e.tool_name, &None))
                     .count();
                 let named_requests = a
                     .pending
@@ -808,17 +872,11 @@ impl Engine {
                             && p.name == e.tool_name
                     })
                     .count();
-                if a.tools.len() < 256 {
-                    a.tools.insert(
-                        tool_key.clone(),
-                        Tool {
-                            turn: turn.clone(),
-                            terminal: true,
-                            name: e.tool_name.clone(),
-                            fingerprint: e.fingerprint.clone(),
-                        },
-                    );
-                }
+                // Count permission candidates before removing a live call. A result
+                // without a matching start must also suppress a late start.
+                a.live_tools.remove(&tool_key);
+                a.history
+                    .finish(tool_key.clone(), tool(), a.live_tools.len());
                 // Anonymous events only clear anonymous requests, never another actor's.
                 let matches: Vec<usize> = a
                     .pending
@@ -881,30 +939,15 @@ impl Engine {
                 // Requests never carry a tool ID; a late one for a tool that already
                 // finished is matched by name and input hash. Either missing is not
                 // comparable, so it is kept rather than risk dropping a real request.
-                if e.tool_id.is_none() {
-                    if let (Some(_), Some(_)) = (&e.tool_name, &e.fingerprint) {
-                        let same = |t: &&Tool| {
-                            t.turn == turn
-                                && t.name == e.tool_name
-                                && t.fingerprint == e.fingerprint
-                        };
-                        let live = a
-                            .tools
-                            .values()
-                            .filter(same)
-                            .filter(|t| !t.terminal)
-                            .count();
-                        let done = a.tools.values().filter(same).filter(|t| t.terminal).count();
-                        if live == 0 && done > 0 {
-                            return "completed-tool";
-                        }
+                if e.tool_id.is_none() && e.tool_name.is_some() && e.fingerprint.is_some() {
+                    let request = tool();
+                    if !a.live_tools.values().any(|t| t == &request)
+                        && a.history.contains_input(&request)
+                    {
+                        return "completed-tool";
                     }
                 }
-                if e.tool_id.is_some()
-                    && a.tools
-                        .get(&tool_key)
-                        .is_some_and(|t| t.terminal && t.turn == turn)
-                {
+                if e.tool_id.is_some() && a.history.contains_key(&turn, &tool_key) {
                     return "terminal-tool";
                 }
                 if a.pending.iter().any(|p| {
@@ -920,9 +963,9 @@ impl Engine {
                     return "permission-capacity";
                 }
                 let ambiguous = e.tool_id.is_none()
-                    && a.tools
+                    && a.live_tools
                         .values()
-                        .filter(|t| !t.terminal && covers(t, &turn, &e.tool_name, &e.fingerprint))
+                        .filter(|t| covers(t, &turn, &e.tool_name, &e.fingerprint))
                         .count()
                         > 1;
                 if ambiguous {
@@ -947,7 +990,9 @@ impl Engine {
                     }
                     a.closed_turns.push_back(t);
                 }
-                a.tools.retain(|_, t| t.turn != turn);
+                a.live_tools.retain(|_, t| t.turn != turn);
+                a.history.finished.retain(|(_, t)| t.turn != turn);
+                a.history.retired.clear();
                 a.pending.retain(|p| p.turn != turn);
                 a.questions = None;
                 a.active = false;
@@ -1141,5 +1186,37 @@ impl Engine {
         p.revision += 1;
         self.projection = p;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_history_bounds_both_queues_in_completion_order() {
+        let mut history = ToolHistory::default();
+        let tool = Tool {
+            turn: Some("turn".into()),
+            name: None,
+            fingerprint: None,
+        };
+        let live = 3;
+        let slots = MAX_TOOLS - live;
+        for id in (0..=slots + MAX_RETIRED_TOOLS).rev() {
+            history.finish(id.to_string(), tool.clone(), live);
+        }
+        assert_eq!(history.finished.len(), slots);
+        assert_eq!(history.finished.front().unwrap().0, (slots - 1).to_string());
+        assert_eq!(history.retired.len(), MAX_RETIRED_TOOLS);
+        let oldest = slots + MAX_RETIRED_TOOLS;
+        assert!(!history.contains_key(&tool.turn, &oldest.to_string()));
+        assert!(history.contains_key(&tool.turn, &(oldest - 1).to_string()));
+        assert!(!history.contains_key(&Some("next".into()), &(oldest - 1).to_string()));
+        history.reserve_for(MAX_TOOLS);
+        history.finish("late".into(), tool.clone(), MAX_TOOLS);
+        assert!(history.finished.is_empty());
+        assert_eq!(history.retired.len(), MAX_RETIRED_TOOLS);
+        assert!(history.contains_key(&tool.turn, "late"));
     }
 }
