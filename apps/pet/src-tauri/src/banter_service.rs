@@ -1,3 +1,4 @@
+pub(crate) mod lines;
 use crate::{
     banter_api::{self, Failure, SummaryResponse},
     banter_credentials::Credentials,
@@ -12,7 +13,7 @@ use code_musume_contracts::{
 use code_musume_core::{
     adapter::{normalize, Kind},
     banter::{
-        Banter, CompletionGate, Dispatch, Entry, IdleGate, QuietActivity, Target, MAX_PROGRESS,
+        prepare_text, Banter, CompletionGate, Dispatch, Entry, IdleGate, QuietActivity, Target,
     },
     Engine,
 };
@@ -454,6 +455,8 @@ impl Service {
             "inFlight": self.request_trace.as_ref().map(|(trace, started)| trace.clone().elapsed(now.saturating_sub(*started))),
             "completionWaitingForRequest": self.core.completion_waiting_for_request(),
             "codexTranscript": self.codex_transcript_diagnostics,
+            "excerptedMessages": self.core.excerpted,
+            "oversizedTranscriptRows": self.core.skipped_long,
         })
     }
 
@@ -485,7 +488,7 @@ impl Service {
         generation: u64,
         version: u32,
         engine: &Engine,
-        p: VisibleProgress,
+        mut p: VisibleProgress,
         now: u64,
     ) {
         let source = match version {
@@ -493,10 +496,8 @@ impl Service {
             13 => CodexSource::Sync13,
             _ => return,
         };
-        if generation == self.generation
-            && p.text.chars().take(MAX_PROGRESS + 1).count() <= MAX_PROGRESS
-            && self.accepts(engine, &p, now)
-        {
+        if generation == self.generation && self.accepts(engine, &p, now) {
+            p.text = prepare_text(p.text);
             if let Some(capture) = self
                 .codex_capture
                 .get_mut(&p.session)
@@ -565,6 +566,9 @@ impl Service {
     ) -> &'static str {
         // The JSONL does not always carry the IPC item ID. A turn-scoped text
         // digest deduplicates matching visible messages across the two transports.
+        if source == CodexSource::Transcript {
+            p.text = prepare_text(p.text);
+        }
         let digest = format!("{:x}", Sha256::digest(p.text.trim().as_bytes()));
         let (session, turn) = (p.session.clone(), p.turn.clone());
         let capture = self.codex_turn(&session, &turn);
@@ -616,6 +620,9 @@ impl Service {
                         }
                         if let Some(issue) = issue {
                             self.codex_transcript_diagnostics.last_issue = Some(issue);
+                            if issue == "transcript-line-too-large" && self.config.enabled {
+                                self.core.skipped_long = self.core.skipped_long.saturating_add(1);
+                            }
                         }
                         for p in messages {
                             if p.kind == BanterKind::Completion {
@@ -698,6 +705,10 @@ impl Service {
                 if let Ok(messages) = t.read(id) {
                     batch.extend(messages);
                 }
+                self.core.skipped_long = self
+                    .core
+                    .skipped_long
+                    .saturating_add(std::mem::take(&mut t.skipped_long));
             }
             for message in batch {
                 self.progress_from(self.generation, engine, message, now, None);

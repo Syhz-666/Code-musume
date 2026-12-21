@@ -1,3 +1,4 @@
+use crate::banter_service::lines;
 use code_musume_contracts::{Agent, BanterKind, VisibleProgress};
 use code_musume_core::engine::CodexQuestions;
 use serde::Deserialize;
@@ -12,7 +13,6 @@ use std::{
 mod questions;
 
 const MAX_LINE: usize = 128 * 1024;
-const BATCH: usize = 512 * 1024;
 const MAX_BACKLOG: u64 = 8 * 1024 * 1024;
 const ANCHOR: usize = 64;
 
@@ -42,13 +42,6 @@ struct Message<'a> {
 }
 
 #[derive(Deserialize)]
-struct Block<'a> {
-    #[serde(rename = "type")]
-    kind: &'a str,
-    text: Option<String>,
-}
-
-#[derive(Deserialize)]
 struct Session<'a> {
     id: &'a str,
 }
@@ -72,8 +65,7 @@ pub struct Transcript {
     last_modified: Option<SystemTime>,
     offset: u64,
     anchor: Vec<u8>,
-    partial: Vec<u8>,
-    skip_line: bool,
+    line: lines::Line,
 }
 
 impl Transcript {
@@ -139,8 +131,7 @@ impl Transcript {
             last_modified: None,
             offset: 0,
             anchor: Vec::new(),
-            partial: Vec::new(),
-            skip_line: false,
+            line: Default::default(),
         };
         transcript.baseline(&mut file)?;
         Ok(transcript)
@@ -167,7 +158,7 @@ impl Transcript {
             file.read_exact(&mut bytes).map_err(|_| "transcript-read")?;
             if end == len {
                 self.anchor = bytes[bytes.len().saturating_sub(ANCHOR)..].to_vec();
-                self.skip_line = bytes.last().is_some_and(|b| *b != b'\n');
+                self.line = lines::Line::baseline(bytes.last().is_some_and(|b| *b != b'\n'));
             }
             bytes.append(&mut suffix);
             let first = bytes.iter().position(|b| *b == b'\n');
@@ -200,7 +191,6 @@ impl Transcript {
             end = start;
         }
         self.offset = len;
-        self.partial.clear();
         Ok(())
     }
 
@@ -247,21 +237,11 @@ impl Transcript {
         self.verify_header(&mut file)?;
         self.last_modified = metadata.modified().ok();
         let len = metadata.len();
-        let issue = if len < self.offset || !self.anchor_matches(&mut file).unwrap_or(false) {
-            Some("transcript-rewritten")
-        } else if len - self.offset > MAX_BACKLOG {
-            Some("transcript-backlog")
-        } else {
-            None
-        };
-        if issue.is_some() {
+        if len < self.offset || !self.anchor_matches(&mut file).unwrap_or(false) {
             self.baseline(&mut file)?;
-            return Ok((Vec::new(), issue));
+            return Ok((Vec::new(), Some("transcript-rewritten")));
         }
-        let mut bytes = Vec::new();
-        file.take(BATCH as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|_| "transcript-read")?;
+        let bytes = lines::batch(&mut file, len - self.offset).map_err(|_| "transcript-read")?;
         self.anchor
             .extend_from_slice(&bytes[bytes.len().saturating_sub(ANCHOR)..]);
         if self.anchor.len() > ANCHOR {
@@ -271,35 +251,32 @@ impl Transcript {
         let mut output = Vec::new();
         let mut issue = None;
         for fragment in bytes.split_inclusive(|b| *b == b'\n') {
-            let line_start = self.offset - self.partial.len() as u64;
             self.offset += fragment.len() as u64;
-            let complete = fragment.ends_with(b"\n");
-            if !self.skip_line && self.partial.len() + fragment.len() <= MAX_LINE {
-                self.partial.extend_from_slice(fragment);
-                if complete {
-                    if let Ok(row) = serde_json::from_slice(&self.partial) {
-                        if let Some(matches) = turn_boundary(&row, &self.turn) {
-                            self.turn_matched = matches;
-                            if !matches {
-                                self.questions = Default::default();
-                            }
-                        } else if self.turn_matched && row.kind == "response_item" {
-                            self.questions.observe(row.payload);
-                            if self.text_from.is_some_and(|from| line_start >= from) {
-                                if let Some(message) = self.visible(row.payload) {
-                                    output.push(message);
-                                }
-                            }
-                        }
+            let line = match self.line.push(fragment, self.offset, &mut file) {
+                Ok(Some(line)) => line,
+                Ok(None) => continue,
+                Err(err) if err.kind() == io::ErrorKind::FileTooLarge => {
+                    issue = Some("transcript-line-too-large");
+                    continue;
+                }
+                Err(_) => return Err("transcript-read"),
+            };
+            let Ok(row) = serde_json::from_slice::<Row<'_>>(&line) else {
+                continue;
+            };
+            if let Some(matches) = turn_boundary(&row, &self.turn) {
+                self.turn_matched = matches;
+                if !matches {
+                    self.questions = Default::default();
+                }
+            } else if self.turn_matched && row.kind == "response_item" {
+                self.questions.observe(row.payload);
+                let line_start = self.offset - line.len() as u64;
+                if self.text_from.is_some_and(|from| line_start >= from) {
+                    if let Some(message) = self.visible(row.payload) {
+                        output.push(message);
                     }
                 }
-            } else if !self.skip_line {
-                self.skip_line = true;
-                issue = Some("transcript-line-too-large");
-            }
-            if complete {
-                self.partial.clear();
-                self.skip_line = false;
             }
         }
         Ok((output, issue))
@@ -322,14 +299,8 @@ impl Transcript {
             "final_answer" => BanterKind::Completion,
             _ => return None,
         };
-        let blocks: Vec<Block<'_>> = serde_json::from_str(message.content?.get()).ok()?;
-        let text = blocks
-            .into_iter()
-            .filter(|block| block.kind == "output_text")
-            .filter_map(|block| block.text)
-            .collect::<Vec<_>>()
-            .join("\n");
-        (!text.trim().is_empty()).then(|| VisibleProgress {
+        let text = lines::visible_text(message.content?, "output_text")?;
+        Some(VisibleProgress {
             agent: Agent::Codex,
             session: self.session.clone(),
             turn: self.turn.clone(),
@@ -624,19 +595,46 @@ mod tests {
             && p.text == "正在检查登录测试。" && p.turn == TURN)
         );
         fixture.append(&format!("{}\n", json!({
-            "type":"response_item","payload":{"type":"function_call_output","output":"A".repeat(BATCH)}
+            "type":"response_item","payload":{"type":"function_call_output","output":"A".repeat(512 * 1024)}
         })));
         fixture.append(&format!("{}\n", rows[6..].join("\n")));
         let (messages, issue) = tail.read().unwrap();
-        assert!(messages.is_empty());
-        assert_eq!(issue, Some("transcript-line-too-large"));
-        let (messages, _) = tail.read().unwrap();
+        assert_eq!(issue, None);
         assert!(
             matches!(&messages[..], [p] if p.kind == BanterKind::Completion
             && p.text == "登录测试通过，保存设置还没验证。")
         );
         fixture.append(&format!("{}\n", rows[3]));
         assert!(tail.read().unwrap().0.is_empty());
+    }
+
+    #[test]
+    fn large_images_never_hide_text_or_following_turn_boundaries() {
+        let rows: Vec<_> = ROWS.lines().collect();
+        let fixture = Fixture::new(&format!("{}\n", rows[..3].join("\n")));
+        let mut reader = fixture.open(TURN).unwrap();
+        let mixed = item(json!({
+            "type":"message","role":"assistant","phase":"commentary","content":[
+                {"type":"output_text","text":"检查开始。"},
+                {"type":"output_image","image_url":format!("data:image/png;base64,{}", "A".repeat(9 * 1024 * 1024)), "text":"private"},
+                {"type":"reasoning","text":"private"},
+                {"type":"output_text","text":"只剩一步。"}
+            ]
+        }));
+        fixture.append(&mixed);
+        fixture.append(&item(
+            json!({"type":"message","role":"assistant","phase":"final_answer",
+            "content":[{"type":"image","data":"private"}]}),
+        ));
+        fixture.append(&format!("{}\n{}\n{}\n", rows[6], rows[7], rows[3]));
+        let (first, issue) = reader.read().unwrap();
+        assert!(first.is_empty() && issue.is_none());
+        let (messages, issue) = reader.read().unwrap();
+        assert_eq!(issue, None);
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0].text, "检查开始。\n只剩一步。");
+        assert_eq!(messages[1].text, "登录测试通过，保存设置还没验证。");
+        assert!(reader.read().unwrap().0.is_empty());
     }
 
     #[test]

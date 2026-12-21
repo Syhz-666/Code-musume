@@ -3,12 +3,15 @@ use code_musume_contracts::{Agent, BanterKind, BanterProjection, VisibleProgress
 use std::collections::{BTreeMap, VecDeque};
 use unicode_segmentation::UnicodeSegmentation;
 mod idle;
+mod text;
 use idle::IdleBanter;
 pub use idle::{IdleDiagnostics, IdleGate};
+pub use text::prepare_text;
 
 const SEGMENT_CHARS: usize = 12_000;
 const SEGMENT_MESSAGES: usize = 32;
-pub const MAX_PROGRESS: usize = 4_000;
+const ANSWER_RESERVE: usize = 256;
+pub const MAX_PROGRESS: usize = SEGMENT_CHARS - ANSWER_RESERVE;
 const INTERVAL: u64 = 30_000;
 const QUIET: u64 = 120_000;
 const QUIET_FALLBACK: &str = "还没新进展，我陪你等会儿。";
@@ -128,6 +131,7 @@ pub struct Banter {
     pub completion_shown: u64,
     view: BanterProjection,
     pub skipped_long: u32,
+    pub excerpted: u32,
 }
 
 impl Banter {
@@ -157,6 +161,7 @@ impl Banter {
                 expires_at_ms: None,
             },
             skipped_long: 0,
+            excerpted: 0,
         }
     }
     pub fn reset(&mut self, enabled: bool) {
@@ -262,16 +267,16 @@ impl Banter {
         self.segments.retain(|key, _| keep(key));
         self.finals.retain(|key, _| keep(key));
     }
-    pub fn ingest(&mut self, p: VisibleProgress, now: u64) -> &'static str {
+    pub fn ingest(&mut self, mut p: VisibleProgress, now: u64) -> &'static str {
         if !self.enabled || p.kind == BanterKind::Idle {
             return "disabled-or-invalid-kind";
         }
+        p.text = prepare_text(p.text);
         if p.text.trim().is_empty() {
             return "empty";
         }
-        if p.text.chars().count() > MAX_PROGRESS {
-            self.skipped_long = self.skipped_long.saturating_add(1);
-            return "too-long";
+        if p.text.contains(text::OMITTED) {
+            self.excerpted = self.excerpted.saturating_add(1);
         }
         let key = (p.agent, p.session);
         if p.kind == BanterKind::Completion {
@@ -291,9 +296,9 @@ impl Banter {
         segment.seen.push_back(p.id);
         let entry = Entry::Progress(p.text);
         // Reserve space for the answer before creating the request prefix.
+        let available = MAX_PROGRESS - entry.chars();
         if segment.entries.len() + 2 > SEGMENT_MESSAGES
-            || segment.entries.iter().map(Entry::chars).sum::<usize>() + entry.chars() + 256
-                > SEGMENT_CHARS
+            || segment.entries.iter().map(Entry::chars).sum::<usize>() > available
         {
             let carry: Vec<_> = segment
                 .entries
@@ -305,9 +310,7 @@ impl Banter {
                 .collect();
             segment.entries.clear();
             segment.entries.extend(carry.into_iter().rev());
-            if segment.entries.iter().map(Entry::chars).sum::<usize>() + entry.chars() + 256
-                > SEGMENT_CHARS
-            {
+            while segment.entries.iter().map(Entry::chars).sum::<usize>() > available {
                 segment.entries.remove(0);
             }
         }
@@ -1147,6 +1150,69 @@ mod tests {
         b.tick(None, 360_001, Dispatch::Observe);
         b.finish(interrupted.id, None, 360_002);
         assert!(b.snapshot().text.is_none());
+    }
+
+    #[test]
+    fn mixed_and_long_replies_drive_progress_and_completion_within_one_budget() {
+        let mut b = Banter::new("test".into(), true);
+        let agent = Agent::Codex;
+        let work = working(agent, "one");
+        progress(
+            &mut b,
+            agent,
+            "one",
+            "image",
+            "![secret](file:///secret.png)",
+            0,
+        );
+        assert!(b.tick(work.clone(), 0, Dispatch::Ready).is_none());
+        let full = "正在检查。".repeat(1100);
+        progress(&mut b, agent, "one", "long", &full, 1);
+        let first = b.tick(work.clone(), 1, Dispatch::Ready).unwrap();
+        assert!(matches!(&first.entries[..], [Entry::Progress(s)] if s == &full));
+        b.finish(first.id, Some("正在检查呢。".into()), 2);
+        let mixed = format!(
+            "开始构建。{}\n保存测试失败。\n{}![截图](private.png)打包待验证。",
+            "甲".repeat(9_000),
+            "乙".repeat(9_000)
+        );
+        progress(&mut b, agent, "one", "mixed", &mixed, 3);
+        assert!(b.tick(work.clone(), INTERVAL, Dispatch::Ready).is_none());
+        let next = b.tick(work, INTERVAL + 1, Dispatch::Ready).unwrap();
+        assert!(next.entries.iter().map(Entry::chars).sum::<usize>() <= MAX_PROGRESS);
+        let [Entry::Progress(s)] = next.entries.as_slice() else {
+            panic!("unexpected history")
+        };
+        assert!(s.starts_with("开始构建。") && s.ends_with("打包待验证。"));
+        assert!(s.contains("保存测试失败。") && s.contains(text::OMITTED));
+        assert!(!s.contains("private"));
+        let t = target(agent, "one").unwrap();
+        b.ingest(
+            VisibleProgress {
+                agent,
+                session: t.1.clone(),
+                turn: t.2.clone(),
+                id: "final".into(),
+                text: mixed,
+                kind: BanterKind::Completion,
+            },
+            INTERVAL + 2,
+        );
+        assert!(b.completed(t, INTERVAL + 3));
+        let final_request = b
+            .tick_completion(CompletionGate::Waiting, INTERVAL + 4, true)
+            .0
+            .unwrap();
+        assert!(matches!(&final_request.entries[..], [Entry::Final(f)] if f == s));
+        b.finish(
+            final_request.id,
+            Some("保存没过，打包还待查。".into()),
+            INTERVAL + 5,
+        );
+        b.tick_completion(CompletionGate::Available, INTERVAL + 3_003, true);
+        assert_eq!(b.snapshot().text.as_deref(), Some("保存没过，打包还待查。"));
+        assert_eq!(b.excerpted, 2);
+        assert_eq!(b.skipped_long, 0);
     }
 
     #[test]

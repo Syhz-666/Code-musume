@@ -139,15 +139,10 @@ impl Questions {
         if !content.get().contains("<send_user_message_question_reply>") {
             return;
         }
-        let Ok(blocks) = serde_json::from_str::<Vec<super::Block<'_>>>(content.get()) else {
-            return;
-        };
-        for block in blocks.into_iter().filter(|b| b.kind == "input_text") {
-            let Some(data) = block
-                .text
-                .as_deref()
-                .map(str::trim)
-                .and_then(|t| t.strip_prefix("<send_user_message_question_reply>"))
+        for text in super::lines::text_blocks(content, "input_text") {
+            let Some(data) = text
+                .trim()
+                .strip_prefix("<send_user_message_question_reply>")
                 .and_then(|t| t.strip_suffix("</send_user_message_question_reply>"))
             else {
                 continue;

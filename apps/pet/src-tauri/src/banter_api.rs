@@ -73,6 +73,9 @@ fn body(c: &BanterConfig, entries: &[Entry]) -> Value {
         _ => (ROLE, c.nickname.as_str()),
     };
     let mut role = format!("{role}\n昵称设置：{}", json!(nickname));
+    if !matches!(entries, [Entry::Idle { .. }]) {
+        role.push_str("\n输入只含可见文字。图片已移除，长回复可能标有「部分原文已省略」。只总结明确写出的事实，不推断图片或省略部分，不把不同片段拼成结论。优先说明失败、阻塞和未完成事项。");
+    }
     match entries {
         [Entry::Quiet { .. }] => {
             role.push('\n');
@@ -404,13 +407,23 @@ mod tests {
     #[tokio::test]
     async fn sends_both_protocols_and_reads_cache_usage_without_provider_calls() {
         use axum::{extract::Request, response::IntoResponse, routing::post, Json, Router};
+        use code_musume_contracts::{Agent, BanterKind, VisibleProgress};
+        use code_musume_core::banter::{Banter, Dispatch, Target, MAX_PROGRESS};
         async fn handler(request: Request) -> impl IntoResponse {
             let (parts, body) = request.into_parts();
             let bytes = axum::body::to_bytes(body, 64 * 1024).await.unwrap();
             let body: Value = serde_json::from_slice(&bytes).unwrap();
             let user = body["messages"].as_array().unwrap().last().unwrap();
             let content: Value = serde_json::from_str(user["content"].as_str().unwrap()).unwrap();
-            let line = if content.get("本轮最终回复").is_some() {
+            let line = if let Some(text) = content["可见进展"]
+                .as_str()
+                .filter(|s| s.starts_with("开始构建"))
+            {
+                assert!(text.contains("保存失败") && text.ends_with("打包待验证。"));
+                assert!(text.chars().count() <= MAX_PROGRESS);
+                assert!(!text.contains("private") && !text.contains("data:image"));
+                "保存没过，打包还待查。"
+            } else if content.get("本轮最终回复").is_some() {
                 let system = body["system"]
                     .as_str()
                     .or_else(|| body["messages"][0]["content"].as_str())
@@ -478,7 +491,21 @@ mod tests {
                 prompt_cache: protocol == BanterProtocol::Anthropic,
                 ..Default::default()
             };
+            let mut core = Banter::new("fixture".into(), true);
+            let target = Target(Agent::Codex, "s".into(), "t".into());
+            core.ingest(VisibleProgress {
+                agent: target.0, session: target.1.clone(), turn: target.2.clone(),
+                id:"mixed".into(), kind:BanterKind::Progress,
+                text:format!("开始构建。{}![private](data:image/png;base64,private)\n保存失败。\n{}打包待验证。", "甲".repeat(8000), "乙".repeat(8000)),
+            }, 0);
+            let mixed = core
+                .tick(Some((target, QuietActivity::Working)), 0, Dispatch::Ready)
+                .unwrap()
+                .entries
+                .pop()
+                .unwrap();
             for (entry, expected) in [
+                (mixed, "保存没过，打包还待查。"),
                 (Entry::Progress("设置已修复".into()), "修好啦。"),
                 (
                     Entry::Final("登录测试通过，保存设置还没验证。".into()),
