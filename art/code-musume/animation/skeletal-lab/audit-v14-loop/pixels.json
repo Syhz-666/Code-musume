@@ -1,0 +1,748 @@
+[
+  {
+    "id": "idle",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 1134,
+        "over2": 6,
+        "over10": 6,
+        "max": 60,
+        "alpha": 123,
+        "acc": 1398
+      },
+      "mini": {
+        "changed": 13,
+        "over2": 0,
+        "over10": 0,
+        "max": 1,
+        "alpha": 1,
+        "acc": 13
+      },
+      "area": 569585
+    },
+    "loop": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    }
+  },
+  {
+    "id": "thinking",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 297126,
+        "over2": 106218,
+        "over10": 35210,
+        "max": 128,
+        "alpha": 22418,
+        "acc": 1367087
+      },
+      "mini": {
+        "changed": 3317,
+        "over2": 727,
+        "over10": 87,
+        "max": 255,
+        "alpha": 787,
+        "acc": 11365
+      },
+      "area": 569585
+    },
+    "loop": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 565109
+    }
+  },
+  {
+    "id": "working",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 307506,
+        "over2": 94900,
+        "over10": 30237,
+        "max": 127,
+        "alpha": 21779,
+        "acc": 1367590
+      },
+      "mini": {
+        "changed": 3277,
+        "over2": 711,
+        "over10": 113,
+        "max": 255,
+        "alpha": 673,
+        "acc": 10524
+      },
+      "area": 569585
+    },
+    "loop": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 558877
+    }
+  },
+  {
+    "id": "waiting-permission",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 370534,
+        "over2": 135561,
+        "over10": 54701,
+        "max": 191,
+        "alpha": 23591,
+        "acc": 2220112
+      },
+      "mini": {
+        "changed": 3856,
+        "over2": 1135,
+        "over10": 200,
+        "max": 255,
+        "alpha": 802,
+        "acc": 14711
+      },
+      "area": 569585
+    },
+    "loop": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 564936
+    }
+  },
+  {
+    "id": "notification",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 292143,
+        "over2": 103123,
+        "over10": 32663,
+        "max": 128,
+        "alpha": 22623,
+        "acc": 1292938
+      },
+      "mini": {
+        "changed": 3262,
+        "over2": 699,
+        "over10": 89,
+        "max": 255,
+        "alpha": 774,
+        "acc": 10905
+      },
+      "area": 569585
+    }
+  },
+  {
+    "id": "done",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 242878,
+        "over2": 74079,
+        "over10": 13004,
+        "max": 127,
+        "alpha": 20631,
+        "acc": 746385
+      },
+      "mini": {
+        "changed": 2798,
+        "over2": 444,
+        "over10": 77,
+        "max": 255,
+        "alpha": 698,
+        "acc": 7513
+      },
+      "area": 569585
+    }
+  },
+  {
+    "id": "error",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 339509,
+        "over2": 128000,
+        "over10": 51319,
+        "max": 160,
+        "alpha": 23435,
+        "acc": 1900784
+      },
+      "mini": {
+        "changed": 3642,
+        "over2": 996,
+        "over10": 132,
+        "max": 255,
+        "alpha": 825,
+        "acc": 12990
+      },
+      "area": 569585
+    },
+    "loop": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 565785
+    }
+  },
+  {
+    "id": "sleeping",
+    "first": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "last": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "full": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 569585
+    },
+    "exportEnd": {
+      "hi": {
+        "changed": 220591,
+        "over2": 57417,
+        "over10": 9479,
+        "max": 127,
+        "alpha": 20255,
+        "acc": 594966
+      },
+      "mini": {
+        "changed": 2485,
+        "over2": 329,
+        "over10": 66,
+        "max": 255,
+        "alpha": 626,
+        "acc": 6607
+      },
+      "area": 569585
+    },
+    "loop": {
+      "hi": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "mini": {
+        "changed": 0,
+        "over2": 0,
+        "over10": 0,
+        "max": 0,
+        "alpha": 0,
+        "acc": 0
+      },
+      "area": 568642
+    }
+  }
+]

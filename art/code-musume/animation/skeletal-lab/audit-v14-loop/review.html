@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>代码娘 · V14 八态衔接复查</title>
+<style>
+:root{font-family:"Microsoft YaHei UI","PingFang SC",sans-serif;color:#173248;background:#eff3f6;font-size:16px;line-height:1.65;--ink:#173248;--muted:#536879;--teal:#126b64;--line:#d7e0e8;--paper:#fff}
+*{box-sizing:border-box}body{margin:0}main{width:min(1360px,95%);margin:28px auto 60px}header{display:flex;align-items:baseline;gap:10px 24px;flex-wrap:wrap;margin-bottom:18px}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,2vw,31px);letter-spacing:-.4px}h2{font-size:20px;margin-bottom:12px}h3{font-size:17px}header p{color:var(--muted)}a{color:var(--teal);text-underline-offset:4px}a:hover{color:#0c433e}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,330px);gap:18px;align-items:start}section,aside{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}aside,article{padding:20px}video{display:block;width:100%;background:#dee7f0;aspect-ratio:4/3}button{cursor:pointer;font:inherit;color:inherit;background:white;border:1px solid #c4d2dc;border-radius:7px;padding:7px 12px;line-height:1.5}button:hover{background:#eef5f6}button[aria-pressed=true],.primary{background:var(--teal);color:white;border-color:var(--teal)}button:focus-visible,a:focus-visible{outline:3px solid #d99629;outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px}.controls button{font-size:14px}output{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}input{width:100%;accent-color:var(--teal);margin:0}
+.jump{display:block;width:100%;padding:11px 13px;text-align:left;margin:10px 0;border-color:var(--line)}.jump span{display:block;font-size:14px;color:var(--muted);margin-top:4px}.jump strong{font-size:16px}.jump[aria-pressed=true]{color:#10534f;background:#eaf6f3;border-color:#539e94}.note{font-size:14px;color:var(--muted);margin:13px 0 3px}.links{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:14px;font-size:14px}
+section.report{margin-top:18px}article+article{border-top:1px solid var(--line)}article p+p{margin-top:8px}.table{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:15px}th,td{text-align:left;padding:9px 13px;border-bottom:1px solid #e7edf2}th{color:var(--muted);background:#f6f8fa}td:nth-child(3){color:var(--teal)}tr:last-child td{border-bottom:none}.em{color:#934f26}summary{cursor:pointer;font-weight:600}details p{margin-top:10px}hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+@media(max-width:920px){.stage{grid-template-columns:1fr}main{margin:14px auto}.jump{margin:8px 0}article,aside{padding:15px}output{margin-left:0}th,td{padding:7px}}
+</style>
+<main>
+<header><h1>代码娘 · V14 八态衔接复查</h1><p>8 个完整动作和 6 个循环的首尾画面一致。抬手途中切换仍有急折。</p></header>
+<div class="stage">
+<section>
+<video id="film" aria-label="循环接点、完整动作切换和中途切换的对照" preload="auto" muted playsinline poster="interrupt.png" src="seams-quarter.mp4"></video>
+<div class="controls">
+<input type="range" id="seek" min="0" max="233" value="177" aria-label="查看指定帧">
+<button id="play" class="primary">播放</button><button id="back">上一帧</button><button id="forward">下一帧</button><button id="start">从头看</button>
+<button data-rate="1" aria-pressed="true">¼ 速</button><button data-rate="4" aria-pressed="false">原速</button>
+<output id="pos">第 178 / 234 帧</output>
+</div>
+</section>
+<aside>
+<h2>定位到接点</h2>
+<button class="jump" data-f="36"><strong>02.40　持续循环</strong><span>托腮和举手保持原姿势。右边是敲击手指和睡眠垂手的放大画面。</span></button>
+<button class="jump" data-f="114"><strong>07.60　完整动作切换</strong><span>八组在同一时刻回到公共站姿，再进入各自的下一段。</span></button>
+<button class="jump" data-f="177" aria-pressed="true"><strong>11.80　抬手途中切换</strong><span>上排正常放手，下排抬手途中收到请求。前后各看三帧，重点看第一、三列。</span></button>
+<button class="jump" data-f="103"><strong>06.87　出错时的半眨眼</strong><span>看下排第三格。眼皮快速下压后立刻抬起，此时距接点还有 11 帧。</span></button>
+<p class="note">点击上方任意一项停在指定帧。用方向键逐帧看，按空格播放或暂停。画面中的计时是动作原时间。</p>
+<div class="links"><a href="seams.mp4">原速视频</a><a href="seams-quarter.mp4">慢放视频</a><a href="../base-v14/preview.html">原动作室</a></div>
+</aside>
+</div>
+<section class="report">
+<article><h2>首尾一致性</h2>
+<p>在 1280 × 1600 和 144 × 156 两种尺寸逐像素比较，8 个动作的起点、终点都与「陪着你」的起点一致。6 个持续段各自的第一与最后姿势也一致。思考保留托腮，等待保留举手，睡眠保留闭眼。</p>
+<div class="table"><table>
+<thead><tr><th>状态</th><th>持续区间（秒）</th><th>整段 / 循环差异像素</th><th>循环接点附近最大单帧位移</th><th>观察</th></tr></thead>
+<tbody>
+<tr><td>陪着你</td><td>0 – 10.125</td><td>0 / 0</td><td>0.0013 px</td><td>整段循环</td></tr>
+<tr><td>思考中</td><td>1.250 – 6.250</td><td>0 / 0</td><td>0.0174 px</td><td>托腮保持</td></tr>
+<tr><td>干活中</td><td>0.750 – 4.417</td><td>0 / 0</td><td>0.1917 px</td><td>敲击速度略变</td></tr>
+<tr><td>等你处理</td><td>0.841 – 4.383</td><td>0 / 0</td><td>0.0188 px</td><td>掌心朝前</td></tr>
+<tr><td>有个提醒</td><td>一次性</td><td>0 / —</td><td>—</td><td>挥手结束后切换</td></tr>
+<tr><td>这轮好了</td><td>一次性</td><td>0 / —</td><td>—</td><td>点头和微笑结束后切换</td></tr>
+<tr><td>这轮遇到问题</td><td>1.375 – 4.875</td><td>0 / 0</td><td>0.0012 px</td><td>收势有很快的半眨眼</td></tr>
+<tr><td>休息一会儿</td><td>0.708 – 4.500</td><td>0 / 0</td><td>0.0406 px</td><td>垂手轻微折返</td></tr>
+</tbody></table></div>
+<p class="note">区间保留三位小数，比较使用原始精度。位移按 60 Hz、144 × 156 预览折算，在接点前后试了 17 种采样位置，取头、躯干、四肢、指尖、发梢和五官等测量点的最大移动距离。相邻帧的运动量与同一接点的两幅画面差异分别统计。</p></article>
+<article><h2>中途切换的急折</h2>
+<p>切换请求到达时，正在抬起的手会在下一帧沿原路加速退回。观察到以下较明显的例子，按角色自身左右描述。位移为同一根手指在切换前后各一帧走过的距离。</p>
+<div class="table"><table>
+<thead><tr><th>状态</th><th>动作时间</th><th>观察点</th><th>切换前 → 切换后</th><th>方向变化</th></tr></thead>
+<tbody>
+<tr><td><a href="thinking-turn.png">思考中</a></td><td>1.017 秒</td><td>右拇指</td><td>4.41 → 7.28 px</td><td>176°</td></tr>
+<tr><td>干活中</td><td>0.417 秒</td><td>右食指</td><td>3.35 → 4.99 px</td><td>177°</td></tr>
+<tr><td><a href="waiting-turn.png">等你处理</a></td><td>0.467 秒</td><td>左无名指</td><td>5.18 → 8.30 px</td><td>176°</td></tr>
+<tr><td>这轮遇到问题</td><td>0.558 秒</td><td>右中指</td><td>4.32 → 6.98 px</td><td>177°</td></tr>
+</tbody></table></div>
+<p class="note">以上是按每秒 120 个时点扫描入场动作后，各自速度变化最明显的样本。表内方向为位移向量的夹角。播放器把未完成的入场按最高 1.65 倍速反向播放。优先考虑让手沿原方向减速，再自然放下，保留共同站姿和现有动作内容。</p>
+<p><a href="release-eyes.png">出错收势时的眼皮变化</a>集中在 5.221 到 5.263 秒，半眨眼只持续 42 毫秒。另有两处很小的速度变化。干活循环时左中指每帧移动约 0.055 → 0.151 像素，休息循环时右中指朝反方向移动约 0.041 像素。</p>
+</article>
+<article><details open><summary>检查范围与数据</summary>
+<p>在 V14 基础骨架的原预览渲染器和播放器中实测。30、60、120 Hz 及不等帧间隔下，每个完整动作和持续循环各跑三圈，共 168 次回接。56 种完整动作有向组合在同一站姿交接。另测 126 次状态切换、351 个保持段切换时点和 84 组一次性动作连续改目标。画面按关键时刻与接点前后抽检，未启动正式桌宠。</p>
+<p>8 个原审片 MP4 均以 60 帧每秒采样，导出时间包含起点，略去下一轮重复的终点。单独截取第一个与最后一个视频帧，8 段都不逐像素相同。差异在编码前已经存在，压缩还会改变像素。若循环播放时额外复制一张相同的终点帧，可能多停一帧。</p>
+<p>检查使用独立目录，未改动原动画或播放器。项目选测没有匹配到版本库改动，未登记新视觉基准。</p>
+<div class="links"><a href="pixels.json">像素比较</a><a href="dynamics.json">接点位移</a><a href="runtime.json">播放器实测</a><a href="arbitrary.json">保持段与连续切换</a><a href="video.json">原片检查</a><a href="review.png">慢放抽帧</a></div>
+</details></article></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),movie=$('#film'),bar=$('#seek'),play=$('#play');
+const jumps=Array.from(document.querySelectorAll('.jump'));
+const show=f=>{
+ bar.value=f;$('#pos').textContent='第 '+(f+1)+' / 234 帧';
+ for(const b of jumps)b.setAttribute('aria-pressed',Number(b.dataset.f)===f?'true':'false');
+};
+const locate=f=>{
+ const v=Math.max(0,Math.min(233,Math.round(f)));
+ movie.pause();
+ const t=(v+.30)/15;
+ if(Math.abs(movie.currentTime-t)>.0001)movie.currentTime=t;
+ show(v);
+};
+const frameOf=()=>Math.max(0,Math.min(233,Math.floor(movie.currentTime*15+.00001)));
+const start=()=>{if(frameOf()===233)movie.currentTime=0;movie.play()};
+const toggle=()=>movie.paused?start():movie.pause();
+const advance=n=>{
+ if(movie.paused&&((n>0&&+bar.value===233)||(n<0&&+bar.value===0)))return;
+ locate(+bar.value+n);
+};
+function update(){show(frameOf());if(!movie.paused)requestAnimationFrame(update)}
+movie.onplay=()=>{play.textContent='暂停';update()};
+movie.onpause=()=>{play.textContent='播放';show(frameOf())};
+play.onclick=toggle;movie.onclick=toggle;
+$('#start').onclick=()=>{locate(0);start()};
+$('#back').onclick=()=>advance(-1);$('#forward').onclick=()=>advance(1);
+bar.oninput=()=>locate(+bar.value);
+for(const b of jumps)b.onclick=()=>locate(+b.dataset.f);
+for(const b of document.querySelectorAll('[data-rate]'))b.onclick=()=>{
+ movie.playbackRate=+b.dataset.rate;
+ for(const t of document.querySelectorAll('[data-rate]'))t.setAttribute('aria-pressed',t===b?'true':'false');
+};
+document.onkeydown=e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target===bar)return;
+ if(e.code==='Space'){e.preventDefault();toggle()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();advance(e.key==='ArrowRight'?1:-1)}
+};
+if(movie.readyState>=1)locate(177);
+else movie.addEventListener('loadedmetadata',()=>locate(177),{once:true});
+</script>
+</html>

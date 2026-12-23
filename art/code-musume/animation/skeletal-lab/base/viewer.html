@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>代码娘 · 八态动作室 14</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#20344c;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}
+main{width:min(1120px,96vw);margin:auto;padding:24px 0}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:0 3px 15px}h1{font:650 24px/1.4 "Microsoft YaHei UI",sans-serif;margin:3px 0 0}
+.brand{letter-spacing:.22em;font-weight:700;font-size:11px;color:#476caa}
+.tag{background:#e4ebf6;color:#486182;border-radius:20px;padding:6px 15px;font-size:13px}
+.work{border-radius:22px;overflow:hidden;display:grid;grid-template-columns:1.42fr 1fr;border:1px solid #d3dfed;background:white;box-shadow:0px 13px 40px #35456309}
+#stage{min-height:680px;position:relative;background:#dfe9f5;--tip:#53749a}
+#stage.paper{background:#fff}#stage.dark{background:#24334a;--tip:#c4d4e8}
+#stage>canvas{position:absolute;inset:0;width:100%;height:100%}
+#bonesLayer{pointer-events:none}
+#active{position:absolute;left:23px;top:21px;font-size:19px;font-weight:600;color:var(--tip)}
+#camera{position:absolute;right:18px;top:17px;display:flex;gap:3px;padding:3px;border-radius:11px;background:#f5f9ffeb;box-shadow:0 1px 4px #162d5117}
+#camera button{border:none;background:none;padding:5px 10px;color:#415a75;border-radius:8px}
+#camera button[aria-pressed=true]{background:#274567;color:#fff}
+#camera button:hover:not([aria-pressed=true]){background:#e2ecf8}
+#stage[data-zoom=true] #active{padding:6px 10px;background:#f6f9ffd9;color:#344f6c;border-radius:10px}
+#stage[data-zoom=true] #guide{display:none}
+#phase{display:block;margin-top:4px;font-size:13px;font-weight:400}
+#guide{position:absolute;left:12%;width:76%;border-top:1px dashed #8c9fb880}
+aside{padding:22px 25px 17px;display:flex;flex-direction:column;gap:15px}
+strong{font-weight:600}h2{font-size:16px;margin:0}
+button{cursor:pointer;background:#fff;color:inherit;border:1px solid #d7e1ef;border-radius:9px;font:inherit;font-size:13px;padding:6px 11px}
+button:hover{border-color:#8aa6ce}button:focus-visible,input:focus-visible{outline:2px solid #4071ce;outline-offset:2px}
+button[aria-pressed=true]{border-color:#8bafdf;background:#eaf2ff;color:#2158a3}
+.blue{color:#275aab;font-weight:600;background:none;border:none;padding:2px 0}
+#states{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+#states button{display:flex;gap:10px;text-align:left;align-items:center;font-size:14px;padding:9px 13px}
+#states span{font:12px Consolas,monospace;color:#8b9db6}
+#states [aria-pressed=true]{font-weight:600}#states [aria-pressed=true] span{color:#3667ad}
+#states .queue{border-style:dashed;border-color:#79a2d6}
+#note{margin:8px 0 0;color:#5a7091;font-size:13px;min-height:20px}
+.sep{padding-top:14px;border-top:1px solid #e3e9f3}
+#pause{background:#1e3554;color:white;font-weight:600;min-width:75px;border-color:transparent}
+#time{font:13px Consolas,monospace;margin-left:auto;white-space:nowrap}
+input{width:100%;margin:13px 0 0;accent-color:#3570b9}
+#segments{display:flex;gap:3px;margin:0 2px 12px;color:#647c9c}
+#segments button{font-size:11px;border-radius:4px;border:0;border-top:3px solid #96b5de;padding:3px 0;min-width:35px;white-space:nowrap}
+#segments button:hover{background:#eaf1fa}#segments .hold{border-top-color:#53a79d}
+.wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.small,footer,summary{font-size:13px;color:#667d98}
+footer{margin:14px 3px}
+#paint button{border-radius:50%;height:23px;width:23px;padding:0;border:1px solid #c5d3e8}#paint button[aria-pressed=true]{outline:2px solid #5486cf;outline-offset:2px}
+#paint{gap:10px}
+.visor{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.visor>div{overflow:hidden;min-width:0;display:grid;place-items:center;background:#eff4fb;border-radius:12px;color:#617895;font-size:12px;padding-bottom:8px}
+#detail{width:164px;max-width:100%;height:148px}
+#small{width:144px;height:156px;max-width:100%}
+details{font-size:12px}summary{cursor:pointer}#zones{margin-top:9px}#zones button{font-size:12px;padding:3px 8px}
+#status{position:absolute;bottom:30px;left:26px;color:#88494d;max-width:75%}
+@media(max-width:940px){#camera{top:12px;right:11px}#camera button{padding:4px 7px;font-size:12px}#active{left:13px;top:11px;font-size:15px}}
+@media(max-width:460px){#camera{top:auto;bottom:8px}#camera button{font-size:11px;padding:3px 5px}}
+@media(max-width:910px){.work{grid-template-columns:1fr 390px}aside{padding:17px 14px}#stage{min-height:545px}}
+@media(max-width:735px){.work{grid-template-columns:1fr}#stage{height:clamp(355px,56vh,540px);min-height:0}main{max-width:530px;padding:12px 0}h1{font-size:20px}.tag{font-size:11px;padding:4px 9px}#active{left:14px;top:13px;font-size:15px}footer{font-size:11px}#states button{padding:8px;gap:5px;font-size:13px}aside{gap:13px}.line{flex-wrap:wrap;gap:6px}.line button{font-size:12px}#pause{min-width:58px}#time{font-size:11px}}
+</style>
+<main>
+<header><div><div class="brand">CODE-MUSUME &nbsp; / &nbsp; 14</div><h1>代码娘 · 八态动作室</h1></div><div class="tag">基础形象 · 正在载入</div></header>
+<div class="work">
+<section id="stage">
+ <canvas id="pet" aria-label="代码娘实时动作"></canvas><canvas id="bonesLayer"></canvas>
+ <div id="active"><span id="label">加载中</span><span id="phase"></span></div>
+ <div id="camera" role="group" aria-label="放大检查，左右以角色为准">
+  <button data-lens="full" aria-pressed="true">全身</button><button data-lens="torso" aria-pressed="false" title="固定镜头观察头颈与肩线，开启骨架可查看脊柱">头肩</button><button data-lens="face" aria-pressed="false">表情</button>
+  <button data-lens="r" aria-pressed="false" title="角色右手（画面左侧）">右手</button><button data-lens="l" aria-pressed="false" title="角色左手（画面右侧）">左手</button>
+ </div>
+ <div id="guide"></div><div id="status"></div>
+</section>
+<aside>
+ <section><div class="line"><h2>动作状态</h2><button class="blue" id="reel">连续演示八态 ▷</button></div><div id="states"></div><p id="note"></p></section>
+ <section class="sep">
+  <div class="line"><button id="pause">暂停</button><button id="restart">重播</button><button id="poster">定格姿势</button><output id="time"></output></div>
+  <input id="scrub" min="0" max="10.125" step=".001" type="range" value="0" aria-label="动作进度">
+  <div id="segments"></div>
+  <div class="line"><div class="wrap"><button data-speed=".25">¼×</button><button data-speed=".5">½×</button><button data-speed="1" aria-pressed="true">1×</button></div><button id="repeat" aria-pressed="false">循环整段</button><button id="leave">收势回待机</button></div>
+ </section>
+ <div class="line sep">
+  <div class="wrap" id="paint"><button aria-label="浅蓝底" data-bg="" aria-pressed="true" style="background:#dfe9f5"></button><button aria-label="白底" data-bg="paper"></button><button aria-label="深色底" data-bg="dark" style="background:#24334a"></button></div>
+  <button id="hair" aria-pressed="false">隐藏发束</button><button id="bones" aria-pressed="false">显示骨架</button>
+ </div>
+ <div class="visor"><div><canvas id="detail"></canvas><span id="focus">动作特写</span></div><div><canvas id="small" width="288" height="312"></canvas><span>桌宠尺寸 · 144 × 156</span></div></div>
+ <details><summary>分层检查</summary><div class="wrap" id="zones"></div></details>
+</aside>
+</div>
+<footer><span>Bone 2D &nbsp; / &nbsp; 本地骨骼渲染</span><span>空格播放或暂停 · 方向键逐帧 · 数字键 1 至 8 切换状态</span></footer>
+</main>
+<script>/*ENGINE*/
+/*SAMPLER*/
+/*CONTROLLER*/</script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+const data=/*MODEL*/;
+const actor=await RigPlayer.loadCharacter(data),player=makePlayer(actor);
+if(location.hash==='#review'){window.lab={actor,data};window.ready=true;return}
+document.querySelector('.tag').textContent='基础形象 · '+data.skeleton.bones.length+' 根骨骼';
+const main=poseView($('pet')),detail=poseView($('detail')),mini=$('small').getContext('2d');
+const stage=$('stage'),scrub=$('scrub'),bones=$('bonesLayer'),g=bones.getContext('2d');
+let playing=true,speed=1,clock=performance.now(),repeat=false,xray=false,hide=false,last='',lens='full';
+const disabled=new Set(),locks=['inner-hair','temple.l','temple.r'];
+function button(container,caption,fn){
+ const b=document.createElement('button');b.textContent=caption;b.onclick=fn;$(container).append(b);return b;
+}
+function active(b,v){b.setAttribute('aria-pressed',String(v))}
+function play(v=true){playing=v;clock=performance.now();$('pause').textContent=v?'暂停':'播放'}
+function jump(s,t){play(false);player.seek(s.id,t);draw()}
+function request(s){player.change(s.id);play();draw()}
+const picks=data.catalog.map((s,i)=>{
+ const b=button('states','',()=>request(s));b.dataset.clip=s.id;
+ const index=document.createElement('span');index.textContent='0'+(i+1);b.append(index,s.label);return b;
+});
+function sync(){
+ const s=player.state;
+ if(last!==s.id){
+   last=s.id;scrub.max=s.total;$('label').textContent=s.label;
+   $('segments').replaceChildren();
+   const seg=(label,p,d,kind='')=>{const b=button('segments',label,()=>jump(s,p));b.className=kind;b.style.flexGrow=d;b.style.flexBasis='0';};
+   if(s.enter)seg('进入',0,s.enter);
+   seg(s.once?'完整动作':s.enter?'保持':'待机循环',s.enter,s.hold,'hold');
+   if(s.exit)seg('收势',s.enter+s.hold,s.exit);
+ }
+ for(const [i,b] of picks.entries()){
+   active(b,data.catalog[i]===s);b.classList.toggle('queue',s!==player.target&&player.target===data.catalog[i]);
+ }
+ $('note').textContent=player.target!==s?'收势后切换到「'+player.target.label+'」':s.description;
+ $('phase').textContent=player.phase()+(player.laps?' · 第 '+(player.laps+1)+' 圈':'');
+ $('time').textContent=player.clock.toFixed(2)+' / '+s.total.toFixed(2)+' s';
+ scrub.value=player.clock;
+ $('reel').textContent=player.reelMode?'停止演示':'连续演示八态 ▷';
+}
+const draw=()=>{
+ sync();
+ const w=stage.clientWidth,h=stage.clientHeight;
+ const pt=name=>actor.bone(name);
+ const isFull=lens==='full',isFace=lens==='face',isTorso=lens==='torso';
+ const target=pt('expression');
+ let cx=0,cy=351,z=Math.min(w/620,h/800);
+ if(isTorso){
+   // Locked to the bind pose. Never track face or chest in this view.
+   cx=0;cy=469;z=Math.min(w/392,h/497);
+ }else if(isFace){
+   cx=target.x;cy=target.y+10;z=Math.min(w/314,h/308);
+ }else if(!isFull){
+   const p=pt('palm.'+lens),r=p.rotation*Math.PI/180;
+   cx=p.x+Math.cos(r)*13;cy=p.y+Math.sin(r)*13;z=Math.min(w/142,h/158);
+ }
+ const saved=[];
+ for(const s of actor.skeleton.slots){
+  if(disabled.has(s.data.name)||(hide&&locks.includes(s.data.name))){saved.push([s,s.attachmentName]);s.attachmentName=null}
+ }
+ const id=player.state.id;
+ const face=target,hand=pt(id==='notification'||id==='waiting-permission'?'palm.l':'palm.r');
+ const contact=lens==='r'||lens==='l';
+ const center=isTorso?[0,421,1.08,'颈肩 · 固定镜头']:!contact&&id==='working'?[0,(pt('palm.r').y+pt('palm.l').y)/2,1.03,'双手敲击']:
+   !contact&&(isFace||id==='thinking'||id==='error'||id==='notification'||id==='waiting-permission')?[hand.x+12*Math.cos(hand.rotation*Math.PI/180),hand.y+12*Math.sin(hand.rotation*Math.PI/180),1.32,'手势特写']:[face.x,face.y-5,.695,'表情特写'];
+ // The desktop-size monitor always shows the full, live character.
+ main.draw(actor,{x:0,y:351,zoom:Math.min(w/620,h/800)});
+ const k=Math.min(w/620,h/800),sw=w*.39/k,sh=h*.39/k;
+ mini.clearRect(0,0,288,312);mini.imageSmoothingQuality='high';
+ mini.drawImage($('pet'),144-sw/2,156-sh/2,sw,sh);
+ if(!isFull)main.draw(actor,{x:cx,y:cy,zoom:z});
+ detail.draw(actor,{x:center[0],y:center[1],zoom:center[2]});$('focus').textContent=center[3];
+ for(const [slot,att] of saved)slot.attachmentName=att;
+ const canvas=$('pet');
+ if(bones.width!==canvas.width||bones.height!==canvas.height){bones.width=canvas.width;bones.height=canvas.height}
+ g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);g.clearRect(0,0,w,h);
+ if(xray)for(const {name} of data.skeleton.bones){
+   if(/^(root|inside|bend|elbowRim|deltoid|fold|depth|upperDepth|lid|lower|arc-|socket|glint|corners)/.test(name))continue;
+   if(isTorso&&!/^(hips|waist|chest|neck|head|clavicle|arm\.|forearm\.)/.test(name))continue;
+   const p=pt(name);if(!p.length)continue;
+   const a=p.rotation*Math.PI/180,x=w/2+(p.x-cx)*z,y=h/2+(cy-p.y)*z;
+   const digit=/^(thumb|index|middle|ring|little)/.test(name);
+   g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*p.length*z,y-Math.sin(a)*p.length*z);
+   g.strokeStyle='#173a5e';g.lineWidth=digit?(isFull?2.2:4.2):4.2;g.stroke();
+   g.strokeStyle=isTorso&&/^(neck|head)$/.test(name)?'#fdd578':/hair|bang/.test(name)?'#ffbd64':digit?'#91c5ff':'#3ae1cc';g.lineWidth=digit?(isFull?1:2.2):2.2;g.stroke();
+   g.beginPath();g.arc(x,y,isTorso?4:digit?(isFull?1.2:2.8):2.6,0,Math.PI*2);g.fillStyle='#175379';g.fill();
+   if(isTorso){g.beginPath();g.arc(x,y,2,0,Math.PI*2);g.fillStyle='white';g.fill()}
+
+ }
+ $('guide').style.top=(h/2+351*z)+'px';
+
+};
+const lenses=Array.from(document.querySelectorAll('[data-lens]'));
+for(const b of lenses)b.onclick=()=>{
+ lens=b.dataset.lens;
+ for(const q of lenses)active(q,q===b);
+ stage.dataset.zoom=String(lens!=='full');draw();
+};
+$('pause').onclick=()=>play(!playing);
+$('poster').onclick=()=>jump(player.state,player.state.poster);
+$('restart').onclick=()=>{player.seek(player.state.id,0);play();draw()};
+$('leave').onclick=()=>request(data.catalog[0]);
+$('reel').onclick=()=>{if(player.reelMode)request(data.catalog[0]);else{repeat=false;active($('repeat'),false);player.repeat(false);player.reel();play();draw()}};
+$('repeat').onclick=()=>{repeat=!repeat;player.repeat(repeat);active($('repeat'),repeat);draw()};
+$('bones').onclick=()=>{xray=!xray;active($('bones'),xray);$('bones').textContent=xray?'隐藏骨架':'显示骨架';draw()};
+$('hair').onclick=()=>{hide=!hide;active($('hair'),hide);$('hair').textContent=hide?'显示发束':'隐藏发束';draw()};
+scrub.oninput=()=>jump(player.state,+scrub.value);
+for(const key of ['speed','bg']){
+ const list=[...document.querySelectorAll('[data-'+key+']')];
+ for(const b of list)b.onclick=()=>{
+  for(const el of list)active(el,b===el);
+  if(key==='speed')speed=+b.dataset.speed;else stage.className=b.dataset.bg;
+  draw();
+ }
+}
+const names={neck:'颈部',torso:'上衣',pelvis:'短裤',upper:'上臂',fore:'前臂',hands:'手部',thighs:'大腿',calves:'小腿',feet:'脚部'};
+for(const [name,ids] of Object.entries(data.zones)){
+ const b=button('zones',names[name],()=>{const visible=disabled.has(ids[0]);for(const id of ids)visible?disabled.delete(id):disabled.add(id);active(b,visible);draw()});
+ active(b,true);
+}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+  e.preventDefault();jump(player.state,player.clock+(e.code==='ArrowRight'?1:-1)/60);return;
+ }
+ if(e.repeat)return;
+ if(e.code==='Space'){e.preventDefault();play(!playing)}
+ if(/^[1-8]$/.test(e.key))request(data.catalog[+e.key-1]);
+});
+new ResizeObserver(()=>draw()).observe(stage);
+const frame=t=>{if(playing){player.advance(Math.max(0,Math.min(.1,(t-clock)/1000))*speed);draw()}clock=t;requestAnimationFrame(frame)};
+draw();clock=performance.now();requestAnimationFrame(frame);window.ready=true;
+})().catch(e=>{document.getElementById('status').textContent='渲染失败，请用支持 WebGL 2 的浏览器打开，或查看 motions.mp4。';console.error(e)});
+</script></html>
