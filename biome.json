@@ -12,10 +12,21 @@
       "!**/coverage",
       "!**/.test-artifacts",
       "!**/artifacts",
+      "!art/code-musume/animation/skeletal-lab/build/helpers.mjs",
+      "!art/code-musume/animation/skeletal-lab/build/player.js",
       "!pnpm-lock.yaml",
       "!**/generated.ts"
     ]
   },
+  "overrides": [
+    {
+      "includes": [
+        "art/code-musume/animation/skeletal-lab/base/source/*.json",
+        "art/code-musume/animation/skeletal-lab/audit-v14-loop/*.json"
+      ],
+      "formatter": { "enabled": false }
+    }
+  ],
   "formatter": {
     "indentStyle": "space",
     "lineWidth": 100

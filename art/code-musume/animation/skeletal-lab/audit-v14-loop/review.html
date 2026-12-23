@@ -19,17 +19,17 @@ section.report{margin-top:18px}article+article{border-top:1px solid var(--line)}
 <video id="film" aria-label="循环接点、完整动作切换和中途切换的对照" preload="auto" muted playsinline poster="interrupt.png" src="seams-quarter.mp4"></video>
 <div class="controls">
 <input type="range" id="seek" min="0" max="233" value="177" aria-label="查看指定帧">
-<button id="play" class="primary">播放</button><button id="back">上一帧</button><button id="forward">下一帧</button><button id="start">从头看</button>
-<button data-rate="1" aria-pressed="true">¼ 速</button><button data-rate="4" aria-pressed="false">原速</button>
+<button type="button" id="play" class="primary">播放</button><button type="button" id="back">上一帧</button><button type="button" id="forward">下一帧</button><button type="button" id="start">从头看</button>
+<button type="button" data-rate="1" aria-pressed="true">¼ 速</button><button type="button" data-rate="4" aria-pressed="false">原速</button>
 <output id="pos">第 178 / 234 帧</output>
 </div>
 </section>
 <aside>
 <h2>定位到接点</h2>
-<button class="jump" data-f="36"><strong>02.40　持续循环</strong><span>托腮和举手保持原姿势。右边是敲击手指和睡眠垂手的放大画面。</span></button>
-<button class="jump" data-f="114"><strong>07.60　完整动作切换</strong><span>八组在同一时刻回到公共站姿，再进入各自的下一段。</span></button>
-<button class="jump" data-f="177" aria-pressed="true"><strong>11.80　抬手途中切换</strong><span>上排正常放手，下排抬手途中收到请求。前后各看三帧，重点看第一、三列。</span></button>
-<button class="jump" data-f="103"><strong>06.87　出错时的半眨眼</strong><span>看下排第三格。眼皮快速下压后立刻抬起，此时距接点还有 11 帧。</span></button>
+<button type="button" class="jump" data-f="36"><strong>02.40　持续循环</strong><span>托腮和举手保持原姿势。右边是敲击手指和睡眠垂手的放大画面。</span></button>
+<button type="button" class="jump" data-f="114"><strong>07.60　完整动作切换</strong><span>八组在同一时刻回到公共站姿，再进入各自的下一段。</span></button>
+<button type="button" class="jump" data-f="177" aria-pressed="true"><strong>11.80　抬手途中切换</strong><span>上排正常放手，下排抬手途中收到请求。前后各看三帧，重点看第一、三列。</span></button>
+<button type="button" class="jump" data-f="103"><strong>06.87　出错时的半眨眼</strong><span>看下排第三格。眼皮快速下压后立刻抬起，此时距接点还有 11 帧。</span></button>
 <p class="note">点击上方任意一项停在指定帧。用方向键逐帧看，按空格播放或暂停。画面中的计时是动作原时间。</p>
 <div class="links"><a href="seams.mp4">原速视频</a><a href="seams-quarter.mp4">慢放视频</a><a href="../base-v14/preview.html">原动作室</a></div>
 </aside>
