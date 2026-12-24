@@ -28,6 +28,36 @@ try {
   if (fail) throw Error(fail);
   const save = (file, url) =>
     writeFileSync(join(out, file), Buffer.from(url.split(",")[1], "base64"));
+  const seams = await page.evaluate(() => {
+    const canvas = (width, height) =>
+      Object.assign(document.createElement("canvas"), { width, height });
+    const board = canvas(1400, 1240);
+    const ctx = board.getContext("2d");
+    const focus = canvas(700, 414);
+    const view = poseView(focus);
+    const { actor } = studio;
+    const poses = [
+      ["idle", 0],
+      ["idle", 2.5],
+      ["working", 1.4],
+      ["thinking", 1.06],
+      ["thinking", 2.3],
+      ["thinking", 6.4],
+    ];
+    for (const [n, [id, t]] of poses.entries()) {
+      actor.play(id, { loop: false, mix: 0 });
+      actor.update(t);
+      const x = (n % 2) * 700,
+        y = Math.floor(n / 2) * 414;
+      ctx.fillStyle = n % 2 ? "#22283b" : "#e4ebf4";
+      ctx.fillRect(x, y, 700, 414);
+      view.draw(actor, { x: n >= 3 ? -40 : 0, y: 729 - (n >= 3 ? 341 : 325), zoom: 3.45 });
+      ctx.drawImage(focus, x, y);
+    }
+    view.dispose();
+    return board.toDataURL();
+  });
+  save("seams.png", seams);
   const sheets = await page.evaluate(() => {
     const { pair } = studio;
     const sheet = (w, h, states, cols, focus) => {

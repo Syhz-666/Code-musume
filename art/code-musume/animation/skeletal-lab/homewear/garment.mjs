@@ -57,13 +57,42 @@ const shirtRows = [
   104, 115, 120, 127, 135, 145, 158, 170, 183, 197, 210, 225, 240, 252, 258, 266, 280, 310, 350,
   390, 430, 480, 520, 550, 575, 600,
 ];
-// The two halves meet only below the actual lapel opening.
-const gap = [51, 51, 52, 54, 55, 55, 54, 51, 47, 40, 32, 21, 11, 2, 0];
+// Follow the ink on each lapel individually. The V is asymmetric in the
+// drawing. Treating it as a mirrored cut used to clip the viewer-left line.
+const neckline = [
+  [326, 408],
+  [326, 408],
+  [323, 411],
+  [318, 417],
+  [314, 421],
+  [313, 422],
+  [314, 421],
+  [316, 418],
+  [322, 412],
+  [329, 405],
+  [337, 397],
+  [347, 387],
+  [359, 375],
+  [367, 367],
+];
+function shirtX(s, u, j) {
+  const start = neckline[j]?.[s < 0 ? 0 : 1] ?? 367;
+  const y = shirtRows[j];
+  // Leave the armhole seam to the lower gusset, not the vest-like outline
+  // of the detached shirt. Retain the original lapel and pocket piping.
+  const end =
+    117 +
+    6 * smooth(158, 174, y) -
+    5 * smooth(190, 217, y) +
+    17 * smooth(217, 286, y) +
+    89 * smooth(312, 435, y);
+  return mix(start, 366 + s * end, u);
+}
 function panels(add) {
   add("pj.trousers", 32, 36, (u, t) => [698 + 370 * u, 32 + 600 * t]);
   for (const [side, sign] of sides) {
     add("pj.blouse" + side, 18, shirtRows.length - 1, (u, _t, j) => [
-      366 + sign * mix(gap[j] || 0, 224, u),
+      shirtX(sign, u, j),
       shirtRows[j],
     ]);
     for (const [i, view] of views.entries()) {
@@ -92,22 +121,34 @@ export function installGarment(rig, png) {
   const { skeleton: s } = rig,
     skin = s.skins[0].attachments;
   rig.images[pink] = png;
-  // Retain only the original skin under the collar. The old shoulder straps,
-  // shorts, shins and bare arm views must never peek through loose fabric.
-  const top = skin.top.top,
-    triangles = [];
-  for (let i = 0; i < top.triangles.length; i += 3) {
-    const tri = top.triangles.slice(i, i + 3);
-    if (
-      tri.every(
-        (j) =>
-          Math.abs(top.uvs[j * 2] * top.width - 441) < 103 &&
-          top.uvs[j * 2 + 1] * top.height <= 528,
+  // Clip both sides of the original neck join at the *same* UV boundary.
+  // Below it, map the visible inset only to the bare collarbone swatch.
+  // No fabric from the base outfit is sampled, even at the bottom of the V.
+  for (const mesh of [skin.neck.neck, skin.top.top]) {
+    const triangles = [];
+    for (let i = 0; i < mesh.triangles.length; i += 3) {
+      const tri = mesh.triangles.slice(i, i + 3);
+      if (
+        tri.every((j) => {
+          const x = mesh.uvs[2 * j] * mesh.width,
+            y = mesh.uvs[2 * j + 1] * mesh.height;
+          return Math.abs(x - 448.5) < 68 + Math.min(37, Math.max(0, y - 314) * 1.25) && y <= 500;
+        })
       )
-    )
-      triangles.push(...tri);
+        triangles.push(...tri);
+    }
+    mesh.triangles = triangles;
   }
-  top.triangles = triangles;
+  const top = skin.top.top;
+  for (let i = 1; i < top.uvs.length; i += 2) {
+    const y = top.uvs[i] * top.height;
+    const x = top.uvs[i - 1] * top.width;
+    const center = 448.5;
+    const local = x - center;
+    const inset = Math.max(-68, Math.min(68, local));
+    top.uvs[i - 1] = (center + inset) / top.width;
+    top.uvs[i] = (314 + Math.min(78, Math.max(0, y - 314) * 0.93)) / top.height;
+  }
   for (const slot of s.slots) {
     if (/^(shorts$|thigh\.|shin\.|upper\.|fore\.)/.test(slot.id)) slot.attachment = null;
   }
@@ -175,6 +216,10 @@ export function installGarment(rig, png) {
     ...arms,
   );
   s.slots.push(...cuffs);
+  // The two face-framing locks hang in front of the shoulders. Keep the
+  // entire lock together across elbow, forearm and cuff.
+  const locks = s.slots.filter((v) => v.id.startsWith("temple."));
+  s.slots = s.slots.filter((v) => !locks.includes(v)).concat(locks);
 }
 
 // All length units below are the reference skeleton's model pixels, Y down.
@@ -207,6 +252,7 @@ export function dress(actor) {
       waist = bone("waist"),
       neck = bone("neck");
     const spine = [hips, waist, bone("chest"), neck];
+    const tuck = 0.26 * (bone("head")[0] - neck[0]);
     const legs = sides.map(([k]) => [bone("thigh" + k), bone("shin" + k), bone("ankle" + k)]);
     grid("pj.trousers", (u, t) => {
       const d = (698 + 370 * u - 888) * 0.469;
@@ -223,17 +269,19 @@ export function dress(actor) {
     for (const [k, s] of sides) {
       const arm = bone("arm" + k);
       grid("pj.blouse" + k, (u, _t, j) => {
-        const dx = mix(gap[j] || 0, 224, u) * 0.413;
-        const y = 294 + (shirtRows[j] - 104) * 0.431;
+        const dx = s * (shirtX(s, u, j) - 367) * 0.413;
+        const row = shirtRows[j];
+        const y =
+          294 + (row - 104) * 0.431 - 8 * smooth(128, 245, row) * (1 - smooth(245, 345, row));
         const level = Math.min(3, Math.max(0, y < 380 ? 2 + (380 - y) / 68 : (474 - y) / 47));
         const [x0, y0] = interpolate(spine, level);
         const lift = y0 - interpolate([[474], [427], [380], [312]], level)[0];
         const shoulder = smooth(14, 58, dx) * (1 - smooth(320, 393, y));
-        const flare =
-          1 + 0.15 * smooth(120, 173, shirtRows[j]) * (1 - smooth(350, 525, shirtRows[j]));
+        const flare = 1 + 0.15 * smooth(120, 173, row) * (1 - smooth(350, 525, row));
+        const collar = (1 - smooth(137, 206, row)) * (1 - smooth(20, 45, dx));
         return [
-          s * dx * flare + mix(x0, arm[0] - 59 * s, shoulder * 0.78),
-          y + mix(lift, arm[1] - 325, shoulder),
+          s * dx * flare + mix(x0, arm[0] - 59 * s, shoulder * 0.78) + collar * (tuck - 2.25 * s),
+          y + mix(lift, arm[1] - 325, shoulder) + 1.7 * collar,
         ];
       });
       const wrist = bone("wrist" + k),
@@ -307,7 +355,13 @@ function sleevePose(S, E, W, P, s) {
       // Put the shoulder seam at the clavicle end, taper the cap into the
       // underarm, and keep the upper arm's centre on the original axis.
       const cap = 1 - smooth(0.5, 1.93, v);
-      return along(S, a, l - adjust * 0.26 + cap * (5 - 3 * (2 * u - 1)), d - 4 * cap);
+      const seamAngle = mix(a, -0.38, cap);
+      return along(
+        S,
+        seamAngle,
+        l - adjust * 0.26 * (1 - cap) - cap * 8 * (2 * u - 1),
+        d + 6 * cap,
+      );
     }
     if (v >= 4) {
       const edge = depth + mix(8, -1, reach) + reach * 7 * (2 * u - 1) ** 2;

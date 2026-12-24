@@ -25,6 +25,15 @@ const model = dress(createCharacter(rig)),
 const costume = model.skeleton.slots.filter((v) => v.data.id.startsWith("pj."));
 assert.ok(costume.length > 0);
 const slots = new Map(model.skeleton.slots.map((v) => [v.data.id, v]));
+// Only the central skin swatch is safe to show inside the open lapels.
+// The straps sit to either side and the base fabric starts below it.
+const inset = model.skeleton.slotAttachment(slots.get("top"));
+assert.ok(inset.triangles.length);
+for (const vertex of new Set(inset.triangles)) {
+  const x = inset.uvs[vertex * 2] * inset.width;
+  const y = inset.uvs[vertex * 2 + 1] * inset.height;
+  assert.ok(x >= 380 && x <= 517 && y >= 313.99 && y <= 392.01, "Exposed base garment");
+}
 const stable = control.skeleton.slots.filter(
   (v) => !/^(shorts|thigh|shin|upper|fore)\b/.test(v.data.id),
 );
@@ -54,9 +63,15 @@ function checkPose() {
   }
   for (const side of [".r", ".l"]) {
     let transmission = 1;
+    const order = model.skeleton.drawOrder;
+    const lock = order.indexOf(slots.get("temple" + side));
     for (let i = 0; i < 4; i++) {
       const id = "pj.sleeve" + side + i;
       const sleeve = slots.get(id);
+      for (const part of [sleeve, slots.get(id + ".cap"), slots.get(id + ".rim")]) {
+        const layer = order.indexOf(part);
+        assert.ok(layer >= 0 && layer < lock, "Face-framing hair split by " + part.data.id);
+      }
       assert.equal(slots.get(id + ".rim").deform, sleeve.deform);
       assert.equal(slots.get(id + ".cap").deform, sleeve.deform);
       transmission *= 1 - sleeve.color[3];

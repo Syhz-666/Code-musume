@@ -20,26 +20,43 @@ export async function film(page, out) {
     function inspect(i, t) {
       const sk = actor.skeleton,
         order = sk.drawOrder;
-      sk.drawOrder = order.filter((slot) => slot.data.id.startsWith("pj."));
-      try {
-        view.draw(actor, { x: 0, y: 351, zoom: 1 });
-      } finally {
-        sk.drawOrder = order;
+      function render(include) {
+        sk.drawOrder = order.filter((slot) => include(slot.data.id));
+        try {
+          view.draw(actor, { x: 0, y: 351, zoom: 1 });
+        } finally {
+          sk.drawOrder = order;
+        }
+        mask.clearRect(0, 0, 384, 800);
+        mask.drawImage(check, 0, 0);
+        return mask.getImageData(0, 0, 384, 800).data;
       }
-      mask.clearRect(0, 0, 384, 800);
-      mask.drawImage(check, 0, 0);
-      const rgba = mask.getImageData(0, 0, 384, 800).data;
+      function sample(pixels, key, bone, x0 = 0, x1 = 0, y0 = 0, y1 = 0) {
+        const b = actor.bone(bone);
+        const x = Math.round(192 + b.x),
+          y = Math.round(751 - b.y);
+        let alpha = 255;
+        for (let dy = y0; dy <= y1; dy++)
+          for (let dx = x0; dx <= x1; dx++)
+            alpha = Math.min(alpha, pixels[(x + dx + 384 * (y + dy)) * 4 + 3]);
+        if (!coverage.has(key) || coverage.get(key).alpha > alpha)
+          coverage.set(key, { alpha, i, t });
+      }
+      const rgba = render((id) => id.startsWith("pj."));
       for (const side of [".r", ".l"]) {
         for (const name of ["arm", "forearm", "wrist", "thigh", "shin"]) {
-          const b = actor.bone(name + side);
-          const x = Math.round(192 + b.x),
-            y = Math.round(751 - b.y);
           const key = name + side;
-          const alpha = rgba[(x + 384 * y) * 4 + 3];
-          if (!coverage.has(key) || coverage.get(key).alpha > alpha)
-            coverage.set(key, { alpha, i, t });
+          sample(rgba, key, key);
         }
       }
+      // Exclude locks, hands and forearms so a lifted sleeve cannot mask a
+      // gap at the neckline or between the shoulder and the shirt.
+      const joins = render(
+        (id) => id === "neck" || id === "top" || id.startsWith("pj.blouse.") || id.endsWith(".cap"),
+      );
+      sample(joins, "throat", "neck", -14, 14, -9, 6);
+      sample(joins, "collar", "neck", -28, 28, 0, 40);
+      for (const side of [".r", ".l"]) sample(joins, "shoulder" + side, "arm" + side, -8, 8, 1, 24);
     }
     function draw(i, t, verify) {
       const s = pair.catalog[i];
