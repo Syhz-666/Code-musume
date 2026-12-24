@@ -1,5 +1,6 @@
 // Read the live posed WebGL color buffer for every reference exposure.
-// The same head-space sampling grid is used for V13 and V14.
+// Map an upright bind back to the drawing axes for the reference measurements.
+// This is a measurement camera only. It does not affect the displayed pose.
 const fs = require("node:fs");
 module.exports = async (p, version) => {
   const {
@@ -12,7 +13,7 @@ module.exports = async (p, version) => {
       fs.writeSync(fd, Buffer.from(buf, "base64"));
     });
     await p.evaluate(
-      async ({ pts, w, h, x0, y0 }) => {
+      async ({ pts, w, h, x0, y0, upright }) => {
         const { a, data } = rig;
         const tex = document.createElement("canvas");
         tex.width = 536;
@@ -32,8 +33,8 @@ module.exports = async (p, version) => {
           view.draw(a, { x: b.x, y: b.y, zoom: 2 });
           g.resetTransform();
           g.clearRect(0, 0, w, h);
-          g.translate(166 - x0, 213 - y0);
-          g.rotate(th);
+          g.translate((upright ? 162.875 : 166) - x0, (upright ? 213.345 : 213) - y0);
+          g.rotate(th - (upright ? Math.atan2(15.17, 106.57) : 0));
           g.drawImage(tex, -134, -100, 268, 200);
           const pixels = g.getImageData(0, 0, w, h).data;
           const rgb = new Uint8Array(w * h * 3);
@@ -51,7 +52,7 @@ module.exports = async (p, version) => {
         }
         view.dispose();
       },
-      { pts, w, h, x0, y0 },
+      { pts, w, h, x0, y0, upright: Number(version) >= 16 },
     );
   } finally {
     fs.closeSync(fd);

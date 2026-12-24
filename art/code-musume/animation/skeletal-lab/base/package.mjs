@@ -1,4 +1,6 @@
 import { readFileSync as read, writeFileSync as write } from "node:fs";
+import pngAssets from "./lab/png-assets.cjs";
+import pngPair from "./lab/png-pair.cjs";
 
 const insert =
   (file, module = false) =>
@@ -13,4 +15,14 @@ write(
     .replace("/*SAMPLER*/", insert("material.js"))
     .replace("/*CONTROLLER*/", insert("motion-player.mjs", true))
     .replace('"__RIG_JSON__"', insert("checks/character.json")),
+);
+// Keep the atlas out of the rig. Only the offline comparison embeds PNGs.
+write(
+  "review.html",
+  read("comparison.html", "utf8")
+    .replace("/*ENGINE*/", insert("../build/player.js"))
+    .replace("/*SAMPLER*/", insert("material.js"))
+    .replace("/*PAIR*/", () => pngPair.toString())
+    .replace('"__RIG_JSON__"', insert("checks/character.json"))
+    .replace('"__ATLAS_JSON__"', () => JSON.stringify(pngAssets())),
 );

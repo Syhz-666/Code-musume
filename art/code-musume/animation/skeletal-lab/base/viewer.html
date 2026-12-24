@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>代码娘 · 八态动作室 15</title>
+<title>代码娘 · 八态动作室 19</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#20344c;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}
 main{width:min(1120px,96vw);margin:auto;padding:24px 0}
@@ -22,6 +22,8 @@ header{margin:0 3px 15px}h1{font:650 24px/1.4 "Microsoft YaHei UI",sans-serif;ma
 #stage[data-zoom=true] #active{padding:6px 10px;background:#f6f9ffd9;color:#344f6c;border-radius:10px}
 #stage[data-zoom=true] #guide{display:none}
 #phase{display:block;margin-top:4px;font-size:13px;font-weight:400}
+#headCheck{margin-top:8px;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+#neutral{display:block;margin-top:5px;font-size:12px;padding:4px 8px;color:#224970;background:#f7fbffef}
 #guide{position:absolute;left:12%;width:76%;border-top:1px dashed #8c9fb880}
 aside{padding:22px 25px 17px;display:flex;flex-direction:column;gap:15px}
 strong{font-weight:600}h2{font-size:16px;margin:0}
@@ -59,11 +61,13 @@ details{font-size:12px}summary{cursor:pointer}#zones{margin-top:9px}#zones butto
 @media(max-width:735px){.work{grid-template-columns:1fr}#stage{height:clamp(355px,56vh,540px);min-height:0}main{max-width:530px;padding:12px 0}h1{font-size:20px}.tag{font-size:11px;padding:4px 9px}#active{left:14px;top:13px;font-size:15px}footer{font-size:11px}#states button{padding:8px;gap:5px;font-size:13px}aside{gap:13px}.line{flex-wrap:wrap;gap:6px}.line button{font-size:12px}#pause{min-width:58px}#time{font-size:11px}}
 </style>
 <main>
-<header><div><div class="brand">CODE-MUSUME &nbsp; / &nbsp; 15</div><h1>代码娘 · 八态动作室</h1></div><div class="tag">基础形象 · 正在载入</div></header>
+<header><div><div class="brand">CODE-MUSUME &nbsp; / &nbsp; 19</div><h1>代码娘 · 八态动作室</h1></div><div class="tag">基础形象 · 正在载入</div></header>
 <div class="work">
 <section id="stage">
  <canvas id="pet" aria-label="代码娘实时动作"></canvas><canvas id="bonesLayer"></canvas>
- <div id="active"><span id="label">加载中</span><span id="phase"></span></div>
+ <div id="active"><span id="label">加载中</span><span id="phase"></span>
+  <div id="headCheck" hidden><span id="headRoll" title="双眼眶中心连线相对水平线的角度，顺时针为正"></span><button type="button" id="neutral" title="暂停并显示未套用动作的垂直绑定姿势">正头基准</button></div>
+ </div>
  <fieldset id="camera" aria-label="放大检查，左右以角色为准">
   <button type="button" data-lens="full" aria-pressed="true">全身</button><button type="button" data-lens="torso" aria-pressed="false" title="固定镜头观察头颈与肩线，开启骨架可查看脊柱">头肩</button><button type="button" data-lens="face" aria-pressed="false">表情</button>
   <button type="button" data-lens="r" aria-pressed="false" title="角色右手（画面左侧）">右手</button><button type="button" data-lens="l" aria-pressed="false" title="角色左手（画面右侧）">左手</button>
@@ -86,7 +90,7 @@ details{font-size:12px}summary{cursor:pointer}#zones{margin-top:9px}#zones butto
  <details><summary>分层检查</summary><div class="wrap" id="zones"></div></details>
 </aside>
 </div>
-<footer><span>Bone 2D &nbsp; / &nbsp; 本地骨骼渲染</span><span>空格播放或暂停 · 方向键逐帧 · 数字键 1 至 8 切换状态</span></footer>
+<footer><a href="review.html" style="color:#246178">与睡衣 PNG 同帧对照 ↗</a><span>空格播放或暂停 · 方向键逐帧 · 数字键 1 至 8 切换状态</span></footer>
 </main>
 <script>/*ENGINE*/
 /*SAMPLER*/
@@ -106,9 +110,10 @@ function button(container,caption,fn){
  const b=document.createElement('button');b.textContent=caption;b.onclick=fn;$(container).append(b);return b;
 }
 function active(b,v){b.setAttribute('aria-pressed',String(v))}
-function play(v=true){playing=v;clock=performance.now();$('pause').textContent=v?'暂停':'播放'}
+let zero=false;
+function play(v=true){if(zero){player.seek(player.state.id,0);zero=false}playing=v;clock=performance.now();$('pause').textContent=v?'暂停':'播放'}
 function jump(s,t){play(false);player.seek(s.id,t);draw()}
-function request(s){player.change(s.id);play();draw()}
+function request(s){play();player.change(s.id);draw()}
 const picks=data.catalog.map((s,i)=>{
  const b=button('states','',()=>request(s));b.dataset.clip=s.id;
  const index=document.createElement('span');index.textContent='0'+(i+1);b.append(index,s.label);return b;
@@ -127,7 +132,7 @@ function sync(){
    active(b,data.catalog[i]===s);b.classList.toggle('queue',s!==player.target&&player.target===data.catalog[i]);
  }
  $('note').textContent=player.target!==s?'收势后切换到「'+player.target.label+'」':s.description;
- $('phase').textContent=player.phase()+(player.laps?' · 第 '+(player.laps+1)+' 圈':'');
+ $('phase').textContent=zero?'正头基准':player.phase()+(player.laps?' · 第 '+(player.laps+1)+' 圈':'');
  $('time').textContent=player.clock.toFixed(2)+' / '+s.total.toFixed(2)+' s';
  scrub.value=player.clock;
  $('reel').textContent=player.reelMode?'停止演示':'连续演示八态 ▷';
@@ -181,6 +186,24 @@ const draw=()=>{
    if(isTorso){g.beginPath();g.arc(x,y,2,0,Math.PI*2);g.fillStyle='white';g.fill()}
 
  }
+ const showRoll=xray&&!contact;
+ $('headCheck').hidden=!showRoll;
+ if(showRoll){
+   // Read the sockets themselves. The head bone alone cannot show a registration error.
+   const r=pt('socket.r'),l=pt('socket.l');
+   const roll=Math.round(Math.atan2(r.y-l.y,l.x-r.x)*1800/Math.PI)/10;
+   $('headRoll').textContent='头部倾角 '+(roll>0?'+':'')+roll.toFixed(1)+'°';
+   const axis=[r,l].map(p=>[w/2+(p.x-cx)*z,h/2+(cy-p.y)*z]);
+   g.save();
+   g.beginPath();g.moveTo(...axis[0]);g.lineTo(...axis[1]);
+   g.strokeStyle='#193853';g.lineWidth=3;g.stroke();
+   g.lineWidth=1.4;g.strokeStyle='#ffe18d';g.stroke();
+   for(const [x,y] of axis){
+     g.beginPath();g.arc(x,y,isFull?2.5:3.8,0,2*Math.PI);
+     g.fillStyle='#ffe18d';g.fill();g.strokeStyle='#193853';g.stroke();
+   }
+   g.restore();
+ }
  $('guide').style.top=(h/2+351*z)+'px';
 
 };
@@ -191,10 +214,14 @@ for(const b of lenses)b.onclick=()=>{
  stage.dataset.zoom=String(lens!=='full');draw();
 };
 $('pause').onclick=()=>play(!playing);
+$('neutral').onclick=()=>{
+ jump(player.state,0);zero=true;
+ actor.skeleton.setToSetupPose();actor.skeleton.updateWorldTransform();draw();
+};
 $('poster').onclick=()=>jump(player.state,player.state.poster);
 $('restart').onclick=()=>{player.seek(player.state.id,0);play();draw()};
 $('leave').onclick=()=>request(data.catalog[0]);
-$('reel').onclick=()=>{if(player.reelMode)request(data.catalog[0]);else{repeat=false;active($('repeat'),false);player.repeat(false);player.reel();play();draw()}};
+$('reel').onclick=()=>{if(player.reelMode)request(data.catalog[0]);else{play();repeat=false;active($('repeat'),false);player.repeat(false);player.reel();draw()}};
 $('repeat').onclick=()=>{repeat=!repeat;player.repeat(repeat);active($('repeat'),repeat);draw()};
 $('bones').onclick=()=>{xray=!xray;active($('bones'),xray);$('bones').textContent=xray?'隐藏骨架':'显示骨架';draw()};
 $('hair').onclick=()=>{hide=!hide;active($('hair'),hide);$('hair').textContent=hide?'显示发束':'隐藏发束';draw()};

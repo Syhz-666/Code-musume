@@ -1,5 +1,7 @@
 // Offline fitting only. No source frames or body tracker are required at runtime.
+
 import { readFileSync } from "node:fs";
+import { pngHead, tilt, toFeature } from "./head-space.mjs";
 
 let tracks;
 const deg = 180 / Math.PI,
@@ -143,19 +145,22 @@ function beats(id, F) {
 // All three landmarks use the same temporal filter. Fit the length and
 // angle of the neck from motion relative to the shirt, never a free offset
 // of the skull. Sensor space is x right, y down, clockwise roll in radians.
+function measuredPose({ q, hem, collar }) {
+  const [x, y, r] = q,
+    [px, py] = hem,
+    [nx, ny] = collar;
+  const rx = x * atlas - 54 * sin(r) - nx,
+    ry = y * atlas + 54 * (cos(r) - 1) - ny;
+  return [px, py, nx, ny, rx, ry, r];
+}
 function observe(rows, t, sigma) {
   let total = 0,
     values = Array(7).fill(0);
-  for (const { t: time, q, hem, collar } of rows) {
-    const dt = (time - t) / sigma;
+  for (const row of rows) {
+    const dt = (row.t - t) / sigma;
     if (Math.abs(dt) > 3) continue;
     const w = Math.exp(-0.5 * dt * dt);
-    const [x, y, r] = q,
-      [px, py] = hem,
-      [nx, ny] = collar;
-    const rx = x * atlas - 54 * sin(r) - nx,
-      ry = y * atlas + 54 * (cos(r) - 1) - ny;
-    [px, py, nx, ny, rx, ry, r].forEach((d, j) => {
+    measuredPose(row).forEach((d, j) => {
       values[j] += w * d;
     });
     total += w;
@@ -173,12 +178,29 @@ function fit({ id, enter: E, hold: H, total: T }) {
   const neutral = Array(7).fill(0);
   poses.push([0, ...neutral], [T, ...neutral]);
   if (E) {
-    // The old thinking clip cuts between two slightly different rolls.
-    // Give both boundaries the same midpoint and a zero tangent.
-    const start = observe(rows, E, 0.021),
-      end = observe(rows, F, 0.021);
-    const seam = start.map((v, j) => (v + end[j]) * 0.5);
-    for (const t of [E, F]) poses.push([t - 0.008, ...seam], [t, ...seam], [t + 0.008, ...seam]);
+    const midpoint = (a, b) => a.map((v, j) => (v + b[j]) * 0.5);
+    let seam;
+    if (id === "thinking") {
+      // The PNG cuts 2.34° between the first hold and first release poses.
+      // Give the arrival (last lift and first hold) and departure equal
+      // weight despite their different frame rates. The same head curve
+      // drives the shoulder and finger constraints during contact.
+      const arriving = measuredPose(rows.findLast((row) => row.t < E));
+      const holding = measuredPose(rows.find((row) => row.t >= E));
+      const leaving = measuredPose(rows.find((row) => row.t >= F));
+      seam = midpoint(midpoint(arriving, holding), leaving);
+      // Ease into support over 200 ms and out of the slower lean over
+      // 350 ms. Keep the recorded pelvis and collar trajectories.
+      for (const p of poses) {
+        const remaining = p[0] < E ? (E - p[0]) / 0.2 : (F - p[0]) / 0.35;
+        if (remaining < 0 || remaining >= 1) continue;
+        const weight = (1 - remaining) ** 2;
+        for (let j = 4; j < seam.length; j++) p[j + 1] += (seam[j] - p[j + 1]) * weight;
+      }
+    } else seam = midpoint(observe(rows, E, 0.021), observe(rows, F, 0.021));
+    const tangent = 0.008;
+    for (const t of [E, F])
+      poses.push([t - tangent, ...seam], [t, ...seam], [t + tangent, ...seam]);
     if (id === "error") {
       const breathe = seam.slice();
       breathe[1] -= 0.76;
@@ -201,6 +223,12 @@ function solve([px, py, nx, ny, rx, ry, r], id) {
     wy = 115 + py - ny - 68 * cos(lean);
   const waist = atan2(-wx, wy),
     wlen = hypot(wx, wy) / 47;
+  // Motion tracking measures change from frame zero. Resolve the neck
+  // tip from the absolute PNG eye line while keeping the 54-unit skull
+  // radius, so the nod can pass through upright without a free translation.
+  const { dx, dy, roll } = pngHead(r);
+  rx += dx + 54 * (sin(r) - sin(roll));
+  ry += dy + 54 * (cos(roll) - cos(r));
   const neck = atan2(-rx, 45 - ry),
     nlen = hypot(rx, 45 - ry) / 45;
   // Preserve the projected knee angle while the pelvis travels up/down.
@@ -217,7 +245,7 @@ function solve([px, py, nx, ny, rx, ry, r], id) {
     thorax: orient(-lean - waist, wlen) * deg,
     neck: (neck + lean) * deg,
     nlen,
-    head: orient(-r - neck, nlen) * deg,
+    head: orient(-roll - neck, nlen) * deg,
     leg,
   };
 }
@@ -341,6 +369,11 @@ export function animatePosture(spec, a, { sides }, { motion, smooth }) {
   emit("neck", "rotate", (p) => p.neck);
   emit("neck", "scalex", (p) => p.nlen);
   emit("head", "rotate", (p) => p.head);
+  // The painted part and the back hair are centred above the torso at
+  // frame zero. They inherit the change in roll, not the static fringe bias.
+  const [fx, fy] = toFeature(166, 213);
+  emit("crown", "translate", () => [fx - 166, 213 - fy]);
+  emit("crown", "rotate", () => -tilt * deg);
   for (const [k, s] of sides) {
     emit("thigh" + k, "scalex", (p) => p.leg);
     // Delayed, diminishing responses to skull rotation and vertical motion.
@@ -393,12 +426,13 @@ export function animatePosture(spec, a, { sides }, { motion, smooth }) {
       [, , nx, ny, rx, ry, r] = v,
       lean = angleOf(v, id);
     const root = [166 + nx - 2 * sin(lean), 312 + ny + 2 * cos(lean)];
-    const head = [166 + nx + rx + 54 * sin(r), 213 + ny + ry + 54 * (1 - cos(r))];
+    const { dx, dy, roll } = pngHead(r);
+    const head = [166 + nx + rx + 54 * sin(r) + dx, 213 + ny + ry + 54 * (1 - cos(r)) + dy];
     const shoulder = (s, ca) => {
       const a = lean - (s * ca) / deg;
       return [root[0] + s * 59 * cos(a) - 11 * sin(a), root[1] + s * 59 * sin(a) + 11 * cos(a)];
     };
-    return { lean, r, head, shoulder };
+    return { lean, r: roll, head, shoulder };
   }
   return { passive: () => passive(spec), pose };
 }

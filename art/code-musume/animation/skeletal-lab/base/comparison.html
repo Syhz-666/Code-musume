@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码娘 · PNG 与骨架同帧对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f9;color:#1d364e;font:14px/1.5 "Microsoft YaHei UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:20px 20px 12px}header,nav,.bar,.group,footer,.marks{display:flex;align-items:center;gap:6px}
+header,footer,.bar{justify-content:space-between}header{margin-bottom:15px}h1{font-size:23px;margin:1px 0}small{font:bold 11px "Segoe UI",sans-serif;letter-spacing:.16em;color:#537493}
+a,button{font:inherit;color:#315371;background:white;border:1px solid #cedbe7;border-radius:9px;padding:7px 12px;cursor:pointer;text-decoration:none}
+a:hover,button:hover{color:#122f47;border-color:#6689a5}button:focus-visible,a:focus-visible{outline:3px solid #448aba;outline-offset:2px}
+button[aria-pressed=true],#play{background:#214764;border-color:#214764;color:white}button:disabled{opacity:.52;cursor:auto}
+nav{display:grid;grid-template-columns:repeat(8,1fr);margin-bottom:10px}nav button{padding:9px 1px;font-weight:600}
+article{overflow:hidden;border:1px solid #d3dfeb;border-radius:16px;background:white;box-shadow:0 7px 22px #26446008}
+.labels{display:grid;grid-template-columns:1fr 1fr;background:#223c55;color:white}
+.labels div{text-align:center;font-weight:600;padding:9px 0;letter-spacing:.04em}.labels div+div{background:#136458}
+.labels span{font-size:12px;font-weight:400;margin-left:12px;opacity:.89;letter-spacing:0}
+canvas{width:100%;display:block;max-height:55vh;object-fit:contain;background:#e5ecf4}
+section{padding:12px 18px}.bar,.marks{flex-wrap:wrap}.group button{padding:5px 12px}
+#play{min-width:78px}#seek{width:100%;margin:0 0 8px;accent-color:#166d66;cursor:pointer}
+output,footer{color:#526b83;font-variant-numeric:tabular-nums}output{font-weight:600}
+.marks{margin:10px 0 5px}.marks strong{margin-right:8px}.marks button{font-size:13px;padding:5px 10px}
+#marks{display:flex;flex-wrap:wrap;gap:5px}footer{font-size:12px;flex-wrap:wrap}#status{font-size:14px;color:#264460}p{margin:8px 0}
+@media(max-width:800px){nav{grid-template-columns:repeat(4,1fr)}.bar{gap:10px}.labels span{display:none}main{padding:10px}h1{font-size:18px}body{font-size:12px}section{padding:11px}.group button{padding:6px 9px}output{order:3;width:100%}.marks button{font-size:12px}a{padding:6px}footer{font-size:11px}}
+</style>
+<main>
+<header>
+ <div><small>CODE-MUSUME &nbsp; / &nbsp; 19</small><h1>PNG 与骨架同帧对照</h1></div>
+ <a href="preview.html">打开动作室 ↗</a>
+</header>
+<p id="status">正在加载睡衣图集和基础骨架…</p>
+<nav id="states" aria-label="选择对照动作"></nav>
+<article>
+ <div class="labels"><div>睡衣原片<span>项目 PNG 图集</span></div><div>基础骨架<span>实时渲染</span></div></div>
+ <canvas id="pair" width="1728" height="790" aria-label="左侧睡衣原片，右侧基础骨架"></canvas>
+ <section>
+  <input id="seek" type="range" min="0" step=".0001" max="10.125" value="0" aria-label="动作进度">
+  <div class="bar">
+   <div class="group"><button type="button" id="play">播放</button><button type="button" id="prev">上一帧</button><button type="button" id="next">下一帧</button></div>
+   <output id="timing"></output>
+   <div class="group" id="speed"><button type="button" data-rate=".25">¼ 速</button><button type="button" data-rate="1" aria-pressed="true">原速</button></div>
+   <div class="group" id="lens"><button type="button" data-lens="full">全身</button><button type="button" data-lens="head" aria-pressed="true">头肩</button><button type="button" data-lens="face">表情</button></div>
+  </div>
+ </section>
+</article>
+<div class="marks"><strong>动作细节</strong><div id="marks"></div></div>
+<footer><p>两侧共用固定镜头。方向键按 PNG 帧定位，空格播放或暂停。左图放大后可见原有像素。</p><span id="source"></span></footer>
+</main>
+<script>/*ENGINE*/
+/*SAMPLER*/
+/*PAIR*/</script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id), h=$("pair"), g=h.getContext("2d"), seek=$("seek");
+const data="__RIG_JSON__";
+const actor=await RigPlayer.loadCharacter(data);
+const pair=await pngPair(actor,data,"__ATLAS_JSON__");
+const marks=[
+ [["浅笑",0],["第一次闭眼",3.625],["第二次闭眼",7.67]],
+ [["托住下巴",1.25],["开始抬眼",44/24],["目光停留",76/24],["半眨眼",4.75],["闭眼",5.08],["睁眼",5.375],["放手",6.40]],
+ [["抬手",.41],["低头打字",1.75],["收手",4.63]],
+ [["掌心朝前",1.51],["眨眼",2.26],["再次看向前方",3.58]],
+ [["第一次挥手",.92],["第二次挥手",1.88],["收手",2.41]],
+ [["开始点头",.25],["闭嘴微笑",14/24],["张嘴笑",1.42],["合嘴",44/24],["回正",2.25]],
+ [["半眨眼",.417],["手放胸口",1.375],["收手眨眼",5.242]],
+ [["合眼",.33],["睡着",2.66],["醒来",4.7]]
+];
+let i=0,t=0,speed=1,lens="head",playing=false,previous;
+const active=(el,on)=>el.setAttribute('aria-pressed',String(on));
+function paint(){
+ const s=pair.catalog[i];g.fillStyle="#e5ecf4";g.fillRect(0,0,h.width,h.height);
+ const f=pair.draw(g,i,t,0,0,h.width/2,h.height,lens);
+ g.fillStyle="#fff";g.fillRect(h.width/2-1.5,0,3,h.height);
+ seek.value=t;
+ const idx=pair.find(s,t);
+ $("timing").textContent=t.toFixed(3)+" s　·　"+(idx+1)+" / "+s.frames.length+" 帧";
+ $("source").textContent=f.source+"　"+f.name+"　#"+f.j;
+ $("prev").disabled=idx===0;$("next").disabled=idx===s.frames.length-1;
+}
+function play(v){playing=v;previous=performance.now();$("play").textContent=playing?"暂停":"播放"}
+function jump(time){play(false);t=time;paint()}
+function step(dir){const s=pair.catalog[i];const f=s.frames[pair.find(s,t)+dir];if(f)jump(f.t)}
+function select(n){
+ i=n;t=0;const s=pair.catalog[i];seek.max=s.total;
+ [...$("states").children].forEach((b,k)=>{active(b,n===k)});
+ $("marks").replaceChildren();
+ for(const [caption,time] of marks[n]){
+   const b=document.createElement("button");b.type="button";
+   const f=s.frames.reduce((a,b)=>Math.abs(a.t-time)<=Math.abs(b.t-time)?a:b);
+   b.textContent=caption+"　"+f.t.toFixed(2)+" s";b.onclick=()=>jump(f.t);$("marks").append(b);
+ }
+ paint();
+}
+for(const [n,s] of pair.catalog.entries()){
+ const b=document.createElement("button");b.type="button";b.textContent=s.label;b.onclick=()=>select(n);$("states").append(b);
+}
+for(const id of ["speed","lens"])for(const b of $(id).children)b.onclick=()=>{
+ for(const option of $(id).children)active(option,b===option);
+ if(id==="speed")speed=Number(b.dataset.rate);else lens=b.dataset.lens;paint()
+};
+$("play").onclick=()=>play(!playing);$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+seek.oninput=()=>jump(Number(seek.value));
+document.addEventListener("keydown",e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.code==="ArrowLeft"||e.code==="ArrowRight"){e.preventDefault();step(e.code==="ArrowRight"?1:-1)}
+ if(e.code==="Space"){e.preventDefault();play(!playing)}
+ if(e.key>="1" && e.key<="8" && e.key.length===1)select(Number(e.key)-1);
+});
+function tick(now){
+ if(playing){t=(t+Math.min(.1,Math.max(0,(now-previous)/1000))*speed)%pair.catalog[i].total;paint()}
+ previous=now;requestAnimationFrame(tick);
+}
+select(0);$("status").hidden=true;window.ready=true;requestAnimationFrame(tick);
+})().catch(e=>{document.getElementById("status").textContent="对照加载失败，请用支持 WebGL 2 的浏览器打开。";console.error(e)});
+</script>
+</html>

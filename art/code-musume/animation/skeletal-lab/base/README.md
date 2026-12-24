@@ -1,23 +1,36 @@
-# 代码娘基础骨架 V15
+# 代码娘基础骨架 V19
 
 打开 `preview.html` 直接切换八个动作。用「头肩」「表情」「右手」镜头和 ¼× 速度观察动作。左右按角色自身区分。这里沿用背心、短裤的基础形象和原睡衣动作的测量值，正式应用仍使用原图集。
 
-## 先看切换
+## 先看原片和骨架
 
-打开导出目录里的 `review.html`。上排 V14，下排 V15。慢放共 16.8 秒，方向键可以逐帧前后比较。
+打开 `review.html`。左侧逐格读取 `apps/pet/assets/builtin/musume.json` 的 `default` 睡衣图集，右侧播放基础骨架。两侧共用时间轴和固定镜头，原片依照各段的实际帧率换图，保留入场、持续和收势。按 1 至 8 选动作，方向键按 PNG 帧定位，空格播放或暂停。图下方给出当前图集、动作段和从零开始的段内帧号。原片单格 192 × 208，放大会比右侧模糊。对比时先看全身姿势，再看头肩和表情。
 
-| 慢放时刻 | 看什么 |
-| --- | --- |
-| 1.20 秒 | 抬手途中从思考、干活、等待、出错切回待机。观察请求前后两帧的运动方向。 |
-| 1.67 秒 | 收到请求后第七帧。手沿原方向减速，再接手指张开程度相同的放手姿势。 |
-| 9.13 秒 | 打字、睡眠垂手、托腮的循环接点，以及出错时半眨眼的低点。 |
-| 12.40 秒 | 待机、托腮、等待时的眨眼，以及打字时的指尖在切换后如何继续运动。 |
+在 `preview.html` 的「头肩」镜头打开「显示骨架」。金色横线连接两侧眼眶中心，竖线沿头骨指向发顶。「正头基准」显示编辑时的零位，恢复播放后使用原片里的姿势。角度按画面顺时针为正。
 
-`review/turns.mp4` 和 `review/turns-quarter.mp4` 分别以每秒 60 帧和 15 帧播放完全相同的 252 帧。另看 `review/handoffs.mp4` 中的七组切换、骨骼和连续改目标。
+| 姿势 | 时刻 | 头部倾角 |
+| --- | ---: | ---: |
+| 正头基准 | 绑定姿势 | 0° |
+| 起始站姿 | 0 秒 | −8.1° |
+| 思考中 | 2.30 秒 | −15.7° |
+| 干活中 | 1.33 秒 | −8.0° |
+| 这轮好了 | 1.44 秒 | −0.7° |
+
+`head-space.mjs` 在绑定时把眼眶中点放在头骨轴上。`posture.mjs` 按原动画恢复起始倾角和相对转动。发顶和后颈共用头骨底部的位置，领口附近的网格逐步过渡到躯干。下巴、眼皮遮罩和两处托腮接触点跟随同一张脸。
+
+`eyes.mjs` 保留双眼各自的轮廓、眨眼和高光，`acting.mjs` 用原片双眼的平均视线驱动两只眼球，避免视线向鼻梁聚拢。`expressions.mjs` 记录原动画中各状态的嘴宽、嘴角、位置和颜色深浅。「这轮好了」用原片的 61 个时刻校准闭嘴微笑、张嘴、合嘴和回正，口型、面颊、下颌和颈部各有自己的曲线。颈部上端随颅底运动，下端仍连接锁骨。
+
+`hair-coverage.mjs` 在原画坐标中记录左右耳上方三处发缝的两侧轮廓。构建时只扣去发缝内部的白底，保留外侧独立发丝与发束高光。`node verify.mjs` 直接解码打包后的前发材质，核对缝内及发丝上的透明度。更换原画时需要重新标定这些位置。
+
+`node capture.cjs face-balance` 另在完整画面里追踪画面左侧的发缝和相邻两束头发。`checks/face-balance.json` 记录各状态的缝内最大不透明度、发丝最小不透明度和颈部中心相对颅底的偏移。
+
+## 切换
+
+在动作室播放中直接点其他状态，或看 `review/handoffs.mp4` 的七组切换。
 
 - 抬手途中改目标时，先根据手势留出 92 至 140 毫秒减速，匹配同一手型的退场轨迹。刚起步时从当前混合姿势回到站姿，距离入场末端不到 80 毫秒时顺势到位再收手。睡眠按眼皮开合程度匹配。
 - 持续段切换时，原动作在过渡中继续播放，超出持续段末尾就回到持续段起点。新旧动作的混合权重在两端平缓变化。已经收势时收到连续请求，只更新最后的去向。提醒与完成保留整段。
-- 打字保留 16 次交替敲击，按接点两侧的轨迹对齐移动速度。睡眠时垂手在自然转向处减速。干活收势保留双眼不同的开合，出错收势的半眨眼保留 5.242 秒的低点，时长从 42 毫秒延展到 219 毫秒。
+- 打字保留 16 次交替敲击，按接点两侧的轨迹对齐移动速度。睡眠时垂手在自然转向处减速。干活收势保留双眼不同的开合，出错收势的半眨眼保留 5.242 秒的低点，原片最低点只占一帧，骨架加上进入和恢复共 149 毫秒。
 
 ## 托腮
 
@@ -25,11 +38,13 @@
 | --- | --- |
 | 0.8 至 1.13 秒 | 右肩先带动上臂，肘部弯曲，拇指和食指展开，另外三指向掌心收起。 |
 | 1.13 至 1.53 秒 | 指尖贴到下巴，肩膀稍稍落回。手掌的朝向和位置同时受两个接触点约束，肘部根据手腕的位置重新求解。 |
-| 1.53 至 4.59 秒 | 视线随偏头向上，发尾有短暂的延迟。腕和肘随下巴移动，指尖相对脸的位置稳定。 |
+| 1.53 至 4.59 秒 | 视线随偏头向上，虹膜内的明暗边界分别变化，双眼仍保持同向。发尾有短暂的延迟。腕和肘随下巴移动，指尖相对脸的位置稳定。 |
 | 4.59 至 5.65 秒 | 目光回落，眨眼后看回前方。两眼分别控制开合、内外眼角、睫毛和高光。 |
 | 6.25 至 6.75 秒 | 进入收势，约 6.36 秒离开下巴，手掌逐步放松。持续循环时保留托腮姿势。 |
 
-接触检查 `checks/body.json` 从导出的骨架读取指骨末端，把位置转换到随头部转动的坐标系。以各自的接触位置中位数为基准，按 120 Hz 在 1.25 至 6.25 秒取 601 个姿势。食指最大偏移从 V13 的 1.07 降到 0.04，拇指从 1.64 降到 0.10。同期手腕在画面内的最大移动量为 1.76。肩关节相对颈根先上提 2.63，再回落 2.28。以上单位是 330 × 752 底图像素，3.82 个单位约对应一个图集像素。
+原图集最后一帧抬手、第一帧托腮和第一帧放手的头部倾角分别约为 −13.08°、−13.24° 和 −15.57°。为使托腮循环首尾相同，骨架在 1.25 秒和 6.25 秒使用同一个 −14.37° 姿势。抬手末段用 0.20 秒逐步接近这一姿势，托腮末段用 0.35 秒接近，眼神和眨眼沿用原来的时间点。
+
+接触检查 `checks/body.json` 从导出的骨架读取指骨末端，把位置转换到随头部转动的坐标系。以各自的接触位置中位数为基准，按 120 Hz 在 1.25 至 6.25 秒取 601 个姿势。食指最大偏移从 V13 的 1.07 降到 0.04，拇指从 1.64 降到 0.12。同期手腕在画面内的最大移动量为 1.68。肩关节相对颈根先上提 2.63，再回落 2.28。以上单位是 330 × 752 底图像素，3.82 个单位约对应一个图集像素。
 
 这组数字表示接触的稳定程度。V14 曾另用手指外轮廓 `checks/jaw-profile.json` 比较画面，弯曲三指在 15 条扫描线上的轮廓横向平均误差由 2.73 降至 1.53。原片食指更长，基础骨架仍保留手指的实际骨长。睡衣的宽袖会遮住肘部，基础形象用裸露的手臂表现同一动作，肘部外形和袖口有差别。
 
@@ -52,7 +67,7 @@
 
 ## 复现和核验
 
-从仓库根目录运行 `node art/code-musume/animation/skeletal-lab/build.mjs` 后，在 `artifacts/design/preprocessed/skeletal-lab/base-v15` 中执行下列指令。工程有 102 根骨骼、76 个图层和 2 组逆向运动学约束。可编辑工程为 `musume-base.bone2d`。重建会覆盖同名文件，手工修改的工程请另存。
+从仓库根目录运行 `node art/code-musume/animation/skeletal-lab/build.mjs` 后，在 `artifacts/design/preprocessed/skeletal-lab/base-v19` 中执行下列指令。工程有 110 根骨骼、78 个图层和 2 组逆向运动学约束。可编辑工程为 `musume-base.bone2d`。重建会覆盖同名文件，手工修改的工程请另存。
 
 ```sh
 node verify.mjs
@@ -63,27 +78,46 @@ node anatomy.mjs
 node strain.mjs
 ```
 
-- `checks/validation.json` 覆盖 2,537 个姿势、三圈循环和 56 个有向切换。采样向上取整，视频帧数按最接近的整数计算。
+- `checks/validation.json` 覆盖 2,537 个姿势、三圈循环和 56 个有向切换。检查绑定姿势和每段首尾的眼眶、瞳孔、睫毛和嘴的位置，并逐帧测量双眼连线相对头骨的角度、眼眶中点和瞳孔网格中心的偏差。采样向上取整，视频帧数按最接近的整数计算。
 - `checks/interruptions.json` 记录五种进入动作的 326 个中断时点与 7,982 帧收势，还检查出错时半眨眼的低点。统计急折时只看前后都超过每帧 0.65 像素的快速运动，实际转向时允许手在低速下折返。单位换算采用 144 × 156 的显示尺寸。
 - `checks/hold-releases.json` 记录六个持续段逐帧切换时的眼皮和手臂。`checks/interrupt-rates.json` 比较 24、30、60、120 Hz 和不均匀帧间隔，并检查连续改目标。
-- `checks/continuity.json` 检查 133 次切换和 105 次快速改目标。`checks/anatomy.json` 以 120 Hz 核对手指结构。`checks/strain.json` 检查全片和抬手中断时的可见网格翻转。
+- `checks/continuity.json` 在固定镜头中逐帧比较头部位置和倾角，记录开始托腮时的峰值角速度，并检查 133 次切换和 105 次快速改目标。`checks/anatomy.json` 以 120 Hz 核对手指结构。`checks/strain.json` 检查全片和抬手中断时的可见网格翻转。
 
 下面的导出命令还需要项目内的 Playwright、本机 Edge、FFmpeg 和 FFprobe。浏览器无窗口运行，拦截外部请求。
 
 ```sh
 node capture.cjs ui
+node capture.cjs pair-ui
+node capture.cjs png
+node capture.cjs png-film
+node capture.cjs face-balance
+node capture.cjs review
+node capture.cjs coverage
 node capture.cjs video
 node capture.cjs handoffs
 node media.mjs motion
 ```
 
-`checks/video-endpoints.json` 使用解码后的 RGB 核对单段首尾。另在同级 `audit-v15-loop` 运行 `node render.cjs check` 比较 1280 × 1600 和 144 × 156 的实际渲染。看 `pixels.json` 中的 `first`、`last`、`full` 和 `loop`。`exportEnd` 单独模拟半开区间的最后一帧。
+`checks/video-endpoints.json` 使用解码后的 RGB 核对单段首尾。另在同级 `audit-v19-loop` 运行 `node render.cjs check` 比较 1280 × 1600 和 144 × 156 的实际渲染。看 `pixels.json` 中的 `first`、`last`、`full` 和 `loop`。`exportEnd` 单独模拟半开区间的最后一帧。
 
-新旧版比较需要同级 `base-v14` 的预览和视频。缺少时可在单独工作树用提交 `cb476e7` 的构建命令和 `node capture.cjs video` 生成，再将该输出目录复制到这里。回到 `base-v15` 执行下列命令。
+`review/atlas-body.png`、`review/atlas-face.png` 和 `review/atlas-blink.png` 分别给出固定镜头的全身、表情和眨眼对照。`review/png-vs-rig.mp4` 同时展示两侧全身和同一帧的脸部放大图。导出时检查全部原图格都已显示，并用 FFprobe 解码核对帧数。
+
+### 高清表情与接触检查
+
+只有高清测量需要 `project-frames.cjs` 引用的本地原始预处理 PNG。以下命令在同一头部坐标系下测量 1,072 个原片时刻。眼口局部特写消除了头部整体移动和转动，检查真实倾角需回到固定镜头。
 
 ```sh
-node capture.cjs compare-turns
-node lab/compare-frames.mjs
+node lab/profile-source.mjs
+node lab/eye-signals.mjs reference
+node capture.cjs profile19
+node lab/eye-signals.mjs 19
+node lab/eye-audit.mjs
+node lab/mouth-audit.mjs
+node capture.cjs compare-head
 ```
 
-`checks/compare-frames.json` 逐帧比较 V14 单段与 V15 采用相同时间采样的 `review/reel`，检查原画、时长、手型时间线、空帧和变化范围。保留了早期原片对照工具，重新测量托腮轮廓和眼部偏差还需要历史 V13 与原始预处理帧。
+`review/expressions.png` 并排显示十二个关键表情。`checks/eyelids.json` 比较上眼睑、瞳孔、高光、闭眼弧度与厚度。思考段另测两眼抬起的幅度、半程时刻和回落幅度，使用随头部转动的局部镜头。`checks/mouth.json` 比较嘴形稳定段的中位数，并逐个时刻检查点头时的嘴部轨迹和张嘴动作。两者测量实际画面，单位为底图像素。
+
+若保留同级 `base-v13`，可依次运行 `node lab/landmarks.mjs 13`、`node lab/landmarks.mjs`、`node lab/reach-check.mjs` 和 `node lab/contact-mixer.mjs` 重测指尖接触。若本机另有 `base-v18` 实验预览与全片，可运行 `node capture.cjs compare-turns` 和 `node lab/compare-frames.mjs` 检查历史版本的切换和动作时长。正式图集对照页与八态对照视频可独立生成。
+
+保留同级 `base-v18/preview.html` 和本地高清原片时，运行 `node capture.cjs portrait --film` 可另行输出 `review/portrait.mp4`。三栏共用镜头，对比打包前的睡衣 PNG、V18 与 V19，依次播放思考和完成两个完整动作。去掉 `--film` 可只导出 `checks/temple.png`、`corner.png`、`lift.png` 和 `nod.png`，分别观察发缝换底、外眼角、抬眼和点头。

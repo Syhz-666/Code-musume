@@ -31,9 +31,11 @@ function sight({ id, enter: E, hold: H, total: T }) {
         anchor(E),
         [1.52, -0.29, -0.78, -0.06, -1.22, -0.27, -1.16],
         [1.83, -1.13, -2.26, -0.5, -2.65, -0.23, -1.58],
+        [2.04, -1.78, -3.38, -0.89, -3.61, -0.41, -1.53],
         [2.28, -2.24, -4.35, -1.16, -4.17, -0.51, -1.61],
         [2.85, -2.57, -4.79, -1.42, -4.58, -0.69, -2.21],
         [3.55, -2.74, -4.53, -1.26, -4.83, -0.49, -1.16],
+        [4.18, -2.47, -4.78, -1.07, -4.79, -0.51, -1.04],
         [4.54, -2.19, -4.27, -1.04, -4.56, -0.32, -0.89],
         [4.88, -1.81, -2.73, -0.63, -2.71, 0, -0.06],
         [5.27, -0.4, 0.51, -0.56, 0.62, 0.29, 0.08],
@@ -100,12 +102,19 @@ function sight({ id, enter: E, hold: H, total: T }) {
       return [
         z(0),
         [0.13, 0.25, 0.41, 0.11, 1.91, 1.43, 2.98],
+        [0.25, -0.25, 1.18, 0.57, 2.57, 2.79, 4.12],
         [0.45, -0.63, 2.22, -0.39, 3.03, 3.54, 4.71],
+        [0.625, -0.57, 2.04, -0.63, 3.17, 3.27, 5.17],
         [0.71, -0.33, 1.91, -0.85, 3.39, 3.07, 5.29],
         [1.07, -0.05, 1.53, -0.84, 3.11, 2.84, 5.07],
         [1.46, 0.51, 1.24, -0.33, 2.93, 2.44, 4.52],
+        [1.65, 0.76, 0.93, 0.16, 2.72, 2.22, 4.04],
         [1.81, 0.75, 0.92, 0.24, 2.37, 1.6, 3.59],
+        [2.04, -0.06, 0.55, 0.04, 1.68, 0.64, 1.89],
         [2.21, -0.05, 0.36, 0.04, 1.15, 0.18, 0.91],
+        [2.35, 0.12, 0.28, 0.19, 1.06, 0.12, 0.63],
+        [2.42, 0.05, 0.19, 0.11, 0.65, 0.08, 0.4],
+        [2.5, 0, 0, 0, 0, 0, 0],
         z(T),
       ];
     case "error": {
@@ -217,13 +226,17 @@ function blinks({ id, enter: E, hold: H, total: T }) {
         [4.449, 0.112, 0.119, 206.52, 192.14],
         [4.468, 0.435, 0.391, 216.16, 201.12],
         [4.49, 0.795, 0.65, 226.81, 207.83],
-        [4.51, 0.85, 0.698, 228.1, 208.39],
-        [4.521, 0.778, 0.666, 226.33, 207.12],
-        // Keep the low point and the difference between eyes. The measured
-        // reopening occupied only one 60 Hz sample after the last lid key.
-        [4.547, 0.561, 0.485, 219.59, 202.45],
-        [4.572, 0.282, 0.25, 210.25, 194.02],
-        [4.598, 0.061, 0.058, 201.51, 186.34],
+        // The PNG's lowest lid is at 4.50. It cuts back to open between
+        // 4.517 and 4.533. Center the short recovery on that cut, keeping
+        // both the deeper right eyelid and the visible left iris.
+        [4.5, 0.85, 0.698, 228.1, 208.39],
+        [4.51, 0.849, 0.696, 228.07, 208.33],
+        [4.521, 0.73, 0.584, 224.49, 204.84],
+        [4.533, 0.537, 0.385, 218.51, 198.54],
+        [4.547, 0.308, 0.19, 211.51, 192.09],
+        [4.559, 0.145, 0.069, 206.14, 188.72],
+        [4.572, 0.031, 0.01, 202.29, 186.72],
+        [4.598, 0.003, 0.002, 199.51, 185.21],
         relax(4.626),
       ];
     case "waiting-permission":
@@ -249,16 +262,18 @@ function blinks({ id, enter: E, hold: H, total: T }) {
         relax(0.367),
         [0.418, 0.583, 0.646, 217, 208.2],
         relax(0.468),
-        // Keep the asymmetric half-blink and its measured low point. Give
-        // the lowering lid a lead and a longer recovery than the downstroke.
-        relax(5.157),
-        [5.191, 0.158, 0.182, 205, 193.5],
-        [5.221, 0.486, 0.543, 214.3, 204.7],
+        // The return includes one deep exposure at 5.242. Keep it on
+        // its PNG time, with a short lead and recovery at 60 Hz.
+        relax(5.177),
+        [5.192, 0.085, 0.038, 202.75, 188.3],
+        [5.208, 0.276, 0.191, 208.42, 193.16],
+        [5.225, 0.372, 0.436, 211.4, 200.72],
         [5.242, 0.583, 0.646, 217, 208.2],
-        [5.266, 0.535, 0.591, 215.7, 205.9],
-        [5.31, 0.225, 0.256, 205.7, 193.8],
-        [5.346, 0.052, 0.063, 199.5, 185.2],
-        relax(5.376),
+        [5.258, 0.372, 0.421, 211.34, 201.33],
+        [5.275, 0.272, 0.219, 208.53, 194.59],
+        [5.292, 0.085, 0.05, 200.44, 187.34],
+        [5.309, 0.011, 0.023, 197.5, 183.2],
+        relax(5.326),
       ];
     case "sleeping": {
       const a = [
@@ -297,7 +312,6 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
   const sightline = sight(spec),
     base = right ? 197.08 : 182.05,
     shutTop = right ? 232.24 : 217.86;
-  const socket = right ? [-1.41, -0.93] : [-0.84, -0.76];
   const travel = shutTop - base;
   // Relative arc heights at the temporal and nasal corners. Values are
   // distinct for the expression, including the arch of the idle blink.
@@ -323,6 +337,25 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
       dy = p[right ? 4 : 5];
     return [t, v, y == null ? 0 : y - base - dy];
   });
+  // The lower rim of the smile follows the cheeks. The image-left
+  // cheek comes up early. Both release after the mouth has closed.
+  const smileLids = [
+    [0, 0, 0],
+    [0.13, 0.41, 0.14],
+    [0.25, 0.56, 0.15],
+    [0.45, 0.59, 0.058],
+    [0.71, 0.57, 0.049],
+    [1.07, 0.605, 0.107],
+    [1.46, 0.604, 0.19],
+    [1.65, 0.618, 0.183],
+    [1.81, 0.581, 0.294],
+    [2.04, 0.546, 0.411],
+    [2.21, 0.556, 0.48],
+    [2.35, 0.544, 0.499],
+    [2.42, 0.332, 0.22],
+    [2.5, 0, 0],
+    [T, 0, 0],
+  ];
   const motion = times.map((t) => {
     const p = smooth(sightline, t),
       dy = p[right ? 4 : 5];
@@ -333,9 +366,9 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
     // The lower lid comes up under the iris as the cheek rises. Keep
     // this contribution out of the closed silhouette.
     const narrow = think
-      ? 0.229 + 0.127 * sat(-down / 4.03)
+      ? (right ? 0.133 : 0.103) + (right ? 0.393 : 0.514) * sat((-down - 0.48) / 3.83)
       : happy
-        ? 0.178
+        ? smooth(smileLids, t)[right ? 0 : 1]
         : work
           ? 0.081
           : id === "waiting-permission"
@@ -353,7 +386,9 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
           ],
           t,
         )[0]
-      : sat(dy / 3.04);
+      : happy
+        ? 1
+        : sat(dy / 3.04);
     const up = v + (1 - v) * sat(dy / travel);
     const low = v + (1 - v) * narrow * phase;
     const middle =
@@ -449,10 +484,6 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
       (-wingDrop * v * v) / 0.158,
     ]),
   );
-  move("socket" + k, [
-    [0, ...socket],
-    [T, ...socket],
-  ]);
   // Refine the line of sight independently from the reflection. The
   // character's head moves first on a nod. On the typing loop the
   // pupil follows the key plane, the corneal light is higher than it.
@@ -539,23 +570,27 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
           ],
           t,
         )[0];
-    if (think) return [0, vertical + (right ? 0.61 : 1.16) * sat(-dy / 4.3)];
+    if (think) {
+      // In the registered PNG, after the chin lands the pupil rises by
+      // about five drawing units relative to its socket. This motion must
+      // survive averaging of the two eye tracks in acting.mjs.
+      const lifted = sat((-dy - 0.51) / 3.95);
+      const contact = sat((t - 0.72) / (E - 0.72)) * sat((T - t) / (T - E - H));
+      return [0, vertical + contact * (0.59 - 0.55 * lifted)];
+    }
     if (work)
       return [(right ? -0.96 : 0.37) * gate, vertical - (right ? 1.21 : 0.62) * sat(dy / 3.42)];
     if (id === "waiting-permission")
       return [(right ? -0.55 : -0.41) * gate, vertical - 0.16 * gate];
     if (id === "notification") return [(right ? -1.32 : 0.22) * gate, -1.76 * gate];
-    if (happy) return [(right ? -0.74 : -0.56) * gate, (right ? -0.92 : 0.52) * gate];
+    if (happy) return [(right ? -0.74 : -0.56) * gate, (right ? -1.59 : -0.15) * gate];
     if (id === "error") return [(right ? -1.13 : 0.34) * gate, vertical - 0.78 * gate];
     return [0, vertical];
   };
-  move(
-    "iris" + k,
-    motion.map(([t, v, , , , , , x, y]) => {
-      const [dx, dy] = correction(t, y, v);
-      return [t, x + dx - socket[0], -y - dy - socket[1]];
-    }),
-  );
+  const gaze = motion.map(([t, v, , , , , , x, y]) => {
+    const [dx, dy] = correction(t, y, v);
+    return [t, x + dx, -y - dy];
+  });
   // A highlight stays on the lit part of the cornea, anchored to the iris.
   move(
     "glint" + k,
@@ -585,10 +620,38 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
           : 0;
       const glintX = work ? (right ? 0.87 : -0.89) * sat(y / 3.57) : shift;
       const [dx, dy] = correction(t, y, v);
+      const lift = think ? sat((-y - 0.51) / 3.95) : 0;
+      const nod = happy ? sat(right ? y / 1.9 : y / 3.2) : 0;
+      const recovery = happy
+        ? smooth(
+            [
+              [0, 0],
+              [0.71, 0.05],
+              [1.07, 0.44],
+              [1.46, 0.96],
+              [1.81, 1],
+              [2.21, 0.53],
+              [2.5, 0],
+              [T, 0],
+            ],
+            t,
+          )[0]
+        : 0;
+      // Reflection relative to the pupil. Lock it to the lit side of the
+      // cornea through the nod, while retaining the original blink falloff.
       return [
         t,
-        -x * (right ? 0.05 : 0.45) + glintX - 0.86 * dx,
-        -y * (think ? 0.035 : 0.103) - catchDown + 0.91 * dy,
+        -x * (right ? 0.05 : 0.45) +
+          glintX -
+          0.86 * dx +
+          nod * (right ? 1.0 : -1.04) +
+          recovery * (right ? 1.12 : -0.32),
+        -y * (think ? 0.035 : 0.103) -
+          catchDown +
+          0.91 * dy +
+          lift * (right ? 1.04 : 0.12) +
+          nod * (right ? 1.81 : -1.58) +
+          recovery * (right ? 1.17 : -0.48),
       ];
     }),
   );
@@ -601,5 +664,5 @@ export function eyeActing(spec, { s, k, move, add, smooth, opacity }) {
   );
   opacity("crease", shut, (v) => 0.82 * (1 - v * (idle ? 0.31 : sleep ? 0.58 : 0.44)));
   opacity("crease-glow", shut, (v) => 0.81 * (1 - v * 0.75));
-  return shut;
+  return { shut, gaze };
 }

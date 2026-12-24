@@ -81,22 +81,32 @@ function compare(a) {
   for (const s of a.data.catalog) {
     const rec = schema();
     a.play(s.id, { mix: 0, loop: false });
-    let peak = 0;
+    let peak = 0,
+      lastRoll,
+      contactSpeed = 0;
     for (let j = 0; j <= Math.ceil(s.total * 120); j++) {
       a.update(Math.min(s.total, j / 120) - a.time);
       const prev = rec.skull;
       audit(a, rec);
+      const roll = a.bone("expression").rotation;
+      if (s.id === "thinking" && a.time >= 1.13 && a.time <= s.enter)
+        contactSpeed = Math.max(contactSpeed, Math.abs(roll - lastRoll) * 120);
+      lastRoll = roll;
       if (rec.skull > prev) peak = a.time;
     }
     const differences = { eye: [], roll: [], collar: [], hem: [], relative: [] },
       examples = [];
     a.play(s.id, { mix: 0, loop: false });
+    const png = a.data.skeleton.bones.some((b) => b.name === "crown");
     for (const r of reference[s.id]) {
       a.update(Math.max(0, r.t - a.time));
+      // Compare the real eye pivot to the painted eye midpoint, rotated
+      // around the tracking origin. Legacy V13 used the origin itself.
+      const t = r.q[2];
       const target = [
-        r.q[0] * 3.82,
-        r.q[1] * 3.82,
-        r.q[2] / rad,
+        r.q[0] * 3.82 + (png ? -3.125 * Math.cos(t) - 0.345 * Math.sin(t) : 0),
+        r.q[1] * 3.82 + (png ? -3.125 * Math.sin(t) + 0.345 * Math.cos(t) : 0),
+        (t - (png ? Math.atan2(15.17, 106.57) : 0)) / rad,
         ...r.collar.slice(0, 2),
         ...r.hem.slice(0, 2),
       ];
@@ -123,6 +133,7 @@ function compare(a) {
       examples.reduce((u, v) => (Math.abs(u.t - t) < Math.abs(v.t - t) ? u : v)),
     );
     results[s.id] = { join: rec, peak, exposures: examples.length, scores, peaks, points };
+    if (s.id === "thinking" && png) results[s.id].contactDegreesPerSecond = contactSpeed;
   }
   return results;
 }
@@ -137,7 +148,7 @@ if (existsSync(prev)) {
   writeFileSync("source/baseline13.json", fixed(data.prior));
 } else data.prior = read("source/baseline13.json");
 console.log(
-  "clip | skull gap 13,15 | rms collar 13,15 | rms eye-collar 13,15 | rms eye,roll,hem | max ankle,knee travel",
+  "clip | skull gap 13,19 | rms collar 13,19 | rms eye-collar 13,19 | rms eye,roll,hem | max ankle,knee travel",
 );
 for (const [id, v] of Object.entries(data.current)) {
   const prev = data.prior[id];
@@ -234,6 +245,12 @@ for (const [id, s] of Object.entries(data.current)) {
   for (const k of ["eye", "collar", "hem", "relative"])
     assert(s.scores[k].rms < 1, id + " " + k + " reference drift");
   assert(s.scores.roll.rms < 0.6, id + " roll");
+  // Head-local comparisons cancel out both errors. Check the actual
+  // pose at every PNG exposure in the fixed camera too.
+  assert(s.scores.eye.max < 0.5 * 3.82, id + " eye axis moved by half a sprite pixel");
+  assert(s.scores.roll.max < (id === "thinking" ? 1.3 : 0.7), id + " head tilt drift");
+  if (id === "thinking")
+    assert(s.contactDegreesPerSecond < 26, "head accelerated into chin contact");
 }
 for (const r of [...Object.values(data.current).map((v) => v.join), sw, fast]) {
   for (const k of ["waist", "chest", "neck", "skull", "skullScale", "knee", "shoulder"])

@@ -117,6 +117,29 @@ function analyze(left) {
       total += a;
     }
   const pupil = total >= 3800 ? [wx / total, wy / total] : null;
+  // A dark-centroid measurement alone follows the lashes when looking
+  // up. Measure the transition into the pale lower reflection separately
+  // from the coloured iris-to-cheek boundary. Ignore isolated glints.
+  const edge = [],
+    rimY = [],
+    cy = R ? 223 : 210,
+    cx = R ? 120 : 212;
+  for (let x = cx - 6; x <= cx + 6; x++) {
+    let prev, lastBlue, light, skin;
+    for (let y = cy - 7; y <= cy + 23; y++) {
+      const j = get(x, y);
+      const grey = 0.24 * rgb[j] + 0.58 * rgb[j + 1] + 0.18 * rgb[j + 2];
+      const blue = rgb[j + 2] - rgb[j];
+      if (y >= cy - 5 && y < cy + 18 && prev < 128 && grey >= 128)
+        light = y - 0.5 + (128 - prev) / (grey - prev);
+      if (y >= cy + 6 && grey > 140 && lastBlue > 12 && blue <= 12)
+        skin = y - 0.5 + (lastBlue - 12) / (lastBlue - blue);
+      prev = grey;
+      lastBlue = blue;
+    }
+    if (light != null) edge.push(light);
+    if (skin != null) rimY.push(skin);
+  }
   const centerThickness = med(
     rim
       .slice(30, 64)
@@ -136,6 +159,8 @@ function analyze(left) {
     peak,
     shine,
     pupil,
+    darkEdge: med(edge),
+    lowerRim: med(rimY),
   };
 }
 const res = pts.map((q, i) => {

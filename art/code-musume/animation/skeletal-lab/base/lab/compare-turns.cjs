@@ -52,7 +52,7 @@ async function row(page, version) {
       const frames = Array.from({ length: 84 }, () =>
         canvas(1280, 480).getContext("2d", { alpha: false, willReadFrequently: true }),
       );
-      const prior = version === 14,
+      const prior = version === 18,
         ink = prior ? "#8b492b" : "#10665b";
       const font = (size, weight = 500) =>
         weight + " " + size + 'px "Microsoft YaHei UI",sans-serif';
@@ -62,7 +62,7 @@ async function row(page, version) {
           i === 0
             ? ["思考中", "干活中", "等你处理", "这轮遇到问题"]
             : i === 1
-              ? ["干活中 · 交替敲击", "休息一会儿 · 右手", "出错收势 · 半眨眼", "思考中 · 托腮循环"]
+              ? ["干活中 · 低头", "休息一会儿 · 闭眼", "出错收势 · 半眨眼", "思考中 · 托腮循环"]
               : ["待机眨眼 → 思考", "托腮眨眼 → 待机", "敲击键盘 → 待机", "举手眨眼 → 待机"];
         for (const [n, g] of frames.entries()) {
           g.fillStyle = "#f4f7fb";
@@ -72,7 +72,7 @@ async function row(page, version) {
           g.textAlign = "left";
           g.fillStyle = ink;
           g.font = font(24, 700);
-          g.fillText(prior ? "V14   修正前" : "V15   修正后", 20, 29);
+          g.fillText(prior ? "V18   校正前" : "V19   校正后", 20, 29);
           g.fillStyle = "#213e5b";
           g.font = font(21, 600);
           g.fillText(
@@ -149,8 +149,8 @@ async function row(page, version) {
                       [5, 497, 257],
                     ][k]
                   : [
-                      [0, 317, 211],
-                      [-122, 255, 146],
+                      [0, 525, 294],
+                      [0, 540, 307],
                       [0, 513, 244],
                       [-8, 440, 273],
                     ][k];
@@ -197,13 +197,13 @@ module.exports = async (current) => {
   await prev.route(/^https?:/, (r) => r.abort());
   let before;
   try {
-    await prev.goto(pathToFileURL(resolve("../base-v14/preview.html")).href + "#review");
+    await prev.goto(pathToFileURL(resolve("../base-v18/preview.html")).href + "#review");
     await prev.waitForFunction(() => window.ready);
-    before = await row(prev, 14);
+    before = await row(prev, 18);
   } finally {
     await prev.close();
   }
-  const after = await row(current, 15),
+  const after = await row(current, 19),
     out = "review/turns.mp4",
     slow = "review/turns-quarter.mp4";
   ff([
@@ -258,5 +258,5 @@ module.exports = async (current) => {
     assert.equal(+meta.nb_frames, 252);
   }
   ff(["-i", out, "-vf", "select='eq(n,25)'", "-frames:v", "1", "review/turns.png"]);
-  console.log("V14 and V15, 252 frames. Decoded 60 and 15 fps versions match.");
+  console.log("V18 and V19, 252 frames. Decoded 60 and 15 fps versions match.");
 };

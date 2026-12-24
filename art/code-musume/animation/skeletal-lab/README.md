@@ -10,17 +10,25 @@
 node art/code-musume/animation/skeletal-lab/build.mjs
 ```
 
-生成 `base-v15/musume-base.bone2d`、`base-v15/preview.html` 和检查数据。加 `--verify` 使用独立的 `base-v15-verify` 目录，额外检查中途切换和不同帧率下的动作。重建会刷新输出目录的脚本和同名导出物，自行修改的编辑器工程请另存。
+生成 `base-v19/musume-base.bone2d`、`base-v19/preview.html`、`base-v19/review.html` 和检查数据。加 `--verify` 使用独立的 `base-v19-verify` 目录，额外检查中途切换和不同帧率下的动作。重建会刷新输出目录的脚本和同名导出物，自行修改的编辑器工程请另存。
 
 [动作说明和扩展测试](base/README.md)里的路径相对于导出目录。对照旧版本、重建审片视频、跟踪原片等扩展任务还需要历史实验或原始预处理帧和项目的 Playwright。仓库保留了重建骨架及独立预览所需的输入，未收录历史版本和中间帧缓存。
 
-## V15 衔接复查
+## V19 原片与骨架
 
-在导出的 `base-v15` 中执行 `node interruptions.mjs --holds`，按每秒 60 帧在入场和持续动作中分别发出切换请求，检查指尖与眼皮。执行 `node capture.cjs video` 导出八段首尾相同的审片视频及全片。动作室 `preview.html` 只在接点显示一次共同姿势。
+先打开 `base-v19/review.html`，左侧直接读取正式桌宠的睡衣 PNG，右侧用同一时刻的基础骨架。对照页打包了两者，离线可用。方向键按原图集帧前后移动，数字键 1 至 8 选状态，空格播放。全身、头肩和表情镜头都固定在同一位置，可以观察头部倾角、视线和手势。生成原片对照无需旧版骨架。
 
-构建同时将五个 V14 检查脚本复制到与 `base-v15` 同级的 `audit-v15-loop`，只调整待测目录。在那里运行 `node dynamics.mjs`、`node runtime.mjs`、`node arbitrary.mjs` 和 `node render.cjs check`，可在同一尺寸和采样规则下重测 V15。
+打开 `preview.html`，选「头肩」→「显示骨架」→「正头基准」，可检查双眼连线水平的编辑姿势。点「定格姿势」或播放，恢复原片的实际倾角。原片起始时头部约为 −8.1°，点头微笑时接近水平。颈部连接头骨底部与锁骨，托腮的两个接触点随下巴转动。
 
-如果还保留同级 `base-v14`，在 `base-v15` 运行 `node capture.cjs compare-turns` 后打开 `review.html`，用方向键逐帧看两版相同切换时点。历史输入可由提交 `cb476e7` 重建。详见[复现方法](base/README.md)。
+「思考中」可定位到托腮、开始抬眼、目光停留和眨眼。「这轮好了」可对照闭嘴微笑、张嘴笑、合嘴和回正。前发间隙随前发网格移动，可在深色背景中检查白色发束内的透明区域。
+
+## 衔接复查
+
+在导出的 `base-v19` 中执行 `node interruptions.mjs --holds`，按每秒 60 帧在入场和持续动作中分别发出切换请求，检查指尖与眼皮。执行 `node capture.cjs video` 导出八段首尾相同的审片视频及全片。动作室 `preview.html` 只在接点显示一次共同姿势。
+
+构建同时将五个 V14 检查脚本复制到与 `base-v19` 同级的 `audit-v19-loop`，只调整待测目录。在那里运行 `node dynamics.mjs`、`node runtime.mjs`、`node arbitrary.mjs` 和 `node render.cjs check`，可在同一尺寸和采样规则下重测 V19。
+
+在 `base-v19` 执行 `node capture.cjs png` 导出同帧对照图，执行 `node capture.cjs png-film` 生成同步全片 `review/png-vs-rig.mp4`。高清眼口测量和历史版本比较见[复现方法](base/README.md)。
 
 ## V14 复查记录
 

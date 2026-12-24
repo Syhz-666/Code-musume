@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { smooth } from "./acting.mjs";
 import { rad, skeleton } from "./hand-model.mjs";
 import { gesture } from "./hands.mjs";
+import { toHead } from "./head-space.mjs";
 import { keyBeats } from "./keyboard.mjs";
 
 const { sin, cos, atan2, hypot, sqrt } = Math;
@@ -50,10 +51,8 @@ function support(spec, body, t, load) {
   const { chains } = skeleton(gesture(spec, "chin", -1, t));
   const [u, v] = chains[4].pts[3],
     [i, j] = chains[3].pts[3];
-  const tx = 133.14,
-    ty = 272.15,
-    ix = 174.47,
-    iy = 277.99;
+  const [tx, ty] = toHead(133.14, 272.15);
+  const [ix, iy] = toHead(174.47, 277.99);
   const scale = hypot(ix - tx, iy - ty) / hypot(i - u, j - v);
   const theta = atan2(i - u, j - v) - atan2(iy - ty, ix - tx) - r;
   const along = 7 + scale * (v - 7);
@@ -122,14 +121,18 @@ function thinking(spec, body) {
     [0.832, 0.11, 22.6, 13.4, 15.9, 0.998, 0.97],
     [0.889, 0.79, 22.1, -21.6, -7.7, 0.997, 0.943],
     [0.936, 1.43, 20.6, -48.8, -28.7, 0.973, 0.91, 1.016],
-    [0.981, 1.99, 17.8, -72, -53.3, 0.928, 0.949, 1.057],
-    [1.021, 2.37, 15.98, -94, -81.6, 0.878, 0.985, 1.104],
-    [1.065, 2.62, 14.32, -117, -105, 0.806, 0.998, 1.142],
-    [1.099, 2.21, 13.12, -136.54, -120.52, 0.732, 1, 1.208],
+    // Turn the palm toward the registered jaw during the lift. Finishing
+    // all the rotation in the last key makes the wrist overshoot at contact.
+    [0.981, 1.99, 17.8, -72.2, -53.1, 0.928, 0.949, 1.057],
+    [1.021, 2.37, 15.98, -95.5, -80.4, 0.88, 0.985, 1.104],
+    [1.065, 2.62, 14.32, -121.85, -102.26, 0.812, 0.998, 1.142],
+    [1.099, 2.21, 13.12, -141.9, -116.9, 0.743, 1, 1.208],
     ...plant.map(([t, load]) => support(spec, body, t, load)),
-    [6.383, 2.06, 12.9, -133.19, -117.86, 0.742, 1, 1.214],
-    [6.414, 2.33, 14.3, -109, -98, 0.846, 0.989, 1.149],
-    [6.45, 2.09, 16.71, -80, -64, 0.937, 0.947, 1.096],
+    // Feed the corrected palm angle into the forearm before the fastest
+    // part of the release. The hand leaves the chin at the same instant.
+    [6.383, 2.06, 12.9, -139, -114.6, 0.758, 1, 1.214],
+    [6.414, 2.33, 14.3, -114.1, -93.9, 0.855, 0.989, 1.149],
+    [6.45, 2.09, 16.71, -81.55, -62.6, 0.94, 0.947, 1.096],
     [6.49, 1.28, 20.02, -46, -28.73, 0.978, 0.916, 1.052],
     [6.537, 0.653, 22.48, -13, -0.39, 1, 0.947, 1.01],
     [6.584, 0.14, 22.42, 15.56, 15.11, 1, 0.977],

@@ -16,12 +16,14 @@ import {
 // Code-musume, front view. Coordinates below are registration marks on the unmodified 330 x 752 cutout.
 import { animateViews, views as armAngles, linkArmViews, registerViews } from "./arm-angles.mjs";
 import { bindFace, faceBones, frontWeights } from "./face.mjs";
+import { frontMaterial } from "./hair-coverage.mjs";
 import { registerHands } from "./hand-library.mjs";
 import { bindHands, fingerRig } from "./hands.mjs";
+import { frontPoint, sidePoint } from "./head-space.mjs";
 import { catalog, makeMotion } from "./motions.mjs";
-import { faceMaterials } from "./surface.mjs";
+import { faceMaterials, neckMaterial } from "./surface.mjs";
 
-const name = "Code-musume • 原画 15 · 八态动作";
+const name = "Code-musume • 原画 19 · 八态动作";
 const skin = { ...newSkin("default"), id: "base" };
 const doc = {
   name,
@@ -48,7 +50,7 @@ function texture(key, path) {
   // The WebGL sprite sampler treats near-zero coverage as visible. Quantize
   // only the tails of coverage at atlas import, keep all painted RGB and 12..245 AA.
   const atlas =
-    key === "front" || key === "strand"
+    key === "strand"
       ? buf
       : execFileSync(
           "ffmpeg",
@@ -77,7 +79,7 @@ function texture(key, path) {
     height: buf.readUInt32BE(20),
   });
 }
-texture("front", "art/original.png");
+frontMaterial({ images, project });
 texture("features", "art/03-face-features.png");
 faceMaterials({ images, project });
 registerHands({ images, project });
@@ -137,11 +139,13 @@ bone("neck", "chest", 166, 312, 166, 267);
 bone("head", "neck", 166, 267, 166, 119);
 doc.bones.at(-1).inherit = "noScale";
 faceBones({ bone, sides });
+bone("crown", "expression", 166, 213, 181, 213);
+bone("throat", "crown", 166, 291, 181, 291);
 for (const [k, s] of sides) {
   const X = (d) => 166 + s * d;
-  bone("hair" + k, "head", X(97), 186, X(115), 321);
+  bone("hair" + k, "crown", X(97), 186, X(115), 321);
   bone("hairTip" + k, "hair" + k, X(115), 321, X(128), 447);
-  bone("bang" + k, "head", X(95), 173, X(87), 338);
+  bone("bang" + k, "head", ...sidePoint(X(95), 173), ...sidePoint(X(87), 338));
   bone("clavicle" + k, "chest", 166, 314, X(59), 325);
   // This helper moves only the painted axillary fold and the sleeve opening.
   bone("fold" + k, "chest", X(s < 0 ? 50.868 : 51.192), 346);
@@ -305,7 +309,7 @@ function hair(x, y) {
   const edge = Math.max(S(130, 64, x), S(203, 265, x));
   const wiggle = S(230, 377, y) * (0.16 + 0.84 * edge),
     tip = S(303, 435, y) * wiggle;
-  return { head: 1 - wiggle, ["hair" + k]: wiggle - tip, ["hairTip" + k]: tip };
+  return { crown: 1 - wiggle, ["hair" + k]: wiggle - tip, ["hairTip" + k]: tip };
 }
 // A single painted rear layer. All the negative spaces belong to this one alpha channel.
 // The original face stops before its flattened white background between the long locks.
@@ -396,7 +400,15 @@ function legWeights(k, y) {
   if (y < 694) return ramp("shin" + k, "instep" + k, S(667, 694, y));
   return ramp("instep" + k, "sole" + k, S(694, 708, y));
 }
-const anchor = (x, y) => [166 + (x - 441) * 0.324 + 6 * S(332, 256, y), Y(y)];
+// The opaque neck spans texture columns 402..494 (centre 448.5).
+// The torso has a different centreline. Share one registration across
+// their seam and ease into the torso, leaving the shoulder joints pinned.
+const collar = (x) => 1 - S(56, 117, Math.abs(x - 448.5));
+const anchor = (x, y) => {
+  const edge = 6 * S(332, 256, y);
+  const correction = -7.5 * 0.324 * (1 - S(296, 363, y));
+  return [166 + (x - 441) * 0.324 + lerp(edge, correction, collar(x)), Y(y)];
+};
 const splits = [
   [244, 313, 570],
   [314, 313, 570],
@@ -431,14 +443,26 @@ function torsoBase(x, y) {
   const v = Y(y),
     s = x < 441 ? -1 : 1,
     k = s < 0 ? ".r" : ".l";
-  if (y < 280) return ramp("head", "neck", S(256, 280, y));
-  if (y < 317) return ramp("neck", "chest", S(280, 316, y));
-  if (y < 453)
-    return ramp(
-      "chest",
-      "clavicle" + k,
-      S(17, 48, Math.abs(x - 441) * 0.324) * S(317, 375, y) * (1 - S(375, 439, y)) * 0.76,
-    );
+  if (y < 453) {
+    // The neck seats behind the jaw at the registered skull axis, shared
+    // with the part of the hair. Following the inclined nose instead would
+    // pull the throat sideways by eight pixels. During the deep nod the
+    // skull and clavicles also converge in projection.
+    // Distribute that shortening down to the collar instead of folding the
+    // last few rows of neck skin. The side of the shoulder stays independent.
+    const q = S(285, 338, y),
+      spine = 0.68 * q * (1 - q);
+    const mask = collar(x);
+    const shoulder =
+      S(17, 48, Math.abs(x - 441) * 0.324) * S(317, 375, y) * (1 - S(375, 439, y)) * 0.76;
+    if (y >= 338 || mask === 0)
+      return y < 317
+        ? ramp("neck", "chest", S(280, 316, y))
+        : ramp("chest", "clavicle" + k, shoulder);
+    const head = (1 - q) * (1 - spine) * mask;
+    const neck = lerp(1 - S(280, 316, y), spine, mask);
+    return { throat: head, neck, chest: 1 - head - neck - shoulder, ["clavicle" + k]: shoulder };
+  }
   if (v < 402) return ramp("chest", "waist", S(361, 398, v));
   if (v < 471) return ramp("waist", "hips", S(403, 444, v));
   return legWeights(k, v);
@@ -460,9 +484,17 @@ const torsoUV = (u, y) => [lerp(border(-1, y), border(1, y), u), y];
 function nape(x, y) {
   const [u, v] = anchor(x, y),
     underJaw = S(303, 257, y);
-  return [u - 5.25 * underJaw, v - 5.25 * underJaw];
+  const width = 1 + 0.049 * S(314, 294, y) * collar(x);
+  return [166 + (u - 166) * width, v - 5.25 * underJaw];
 }
-patch("neck", "neck", "neck", torsoUV, nape, torsoWeight, 48, rows(242, 314, 18), "body");
+const body = execFileSync(
+  "ffmpeg",
+  ["-v", "error", "-i", "art/body.png", "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+  { maxBuffer: 12e6 },
+);
+const width = project.images.find((i) => i.name === "body").width;
+neckMaterial({ images, project }, body, width);
+patch("neck", "neck", "neck", torsoUV, nape, torsoWeight, 48, rows(242, 314, 18), "throat-tone");
 patch(
   "torso",
   "top",
@@ -520,12 +552,6 @@ const distal = Math.hypot(27, 69);
 // Register forearm sections against the actual painted alpha edge. The
 // manual pins remain for skin-to-skin boundaries. Rounding to a whole
 // source pixel at the wrist makes a kink after the hand turns sideways.
-const body = execFileSync(
-  "ffmpeg",
-  ["-v", "error", "-i", "art/body.png", "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
-  { maxBuffer: 12e6 },
-);
-const width = project.images.find((i) => i.name === "body").width;
 const sampleEdge = (p, v, dir) => {
   const y = Math.floor(v),
     opacity = (x) => body[(y * width + x) * 4 + 3];
@@ -863,11 +889,14 @@ const contour = [
   [218, 16],
   [272, 67],
   [299, 131],
-  [297, 193],
-  [297, 214],
-  [296, 228],
-  [291, 244],
-  [288, 224],
+  [299, 193],
+  [302, 214],
+  [301, 228],
+  [299.4, 242],
+  [297, 248],
+  [294, 243],
+  [290, 235],
+  [287.6, 234],
   [284, 218],
   [283, 232],
   [278, 239],
@@ -898,7 +927,17 @@ const contour = [
   [23, 240],
   [23, 207],
 ];
-mesh("head-face", "head", contour, frontWeights, 4.25);
+mesh("head-face", "head", contour, frontWeights, 4.25, {
+  position: frontPoint,
+  // The outer drawing extends below the jaw ink into the old collar.
+  // Keep the skinned silhouette, sampling only the thin chin line on
+  // the rising side. Stop well below the lip and before the ear.
+  uv: (x, y) => {
+    const edge = 291 - 0.406 * (x - 174);
+    const trim = 1.42 * S(173, 185, x) * S(237, 222, x) * S(edge - 8, edge - 1, y);
+    return [x / 330, (y - trim) / 752];
+  },
+});
 for (const [k, s] of sides) {
   mesh(
     "temple" + k,
@@ -925,7 +964,7 @@ for (const [k, s] of sides) {
             [193, -18],
             [275, -28],
           ]);
-        return [start + s * (0.69 * x - 9 + bend), y * 0.758 + (s < 0 ? 155 : 144)];
+        return sidePoint(start + s * (0.69 * x - 9 + bend), y * 0.758 + (s < 0 ? 155 : 144));
       },
     },
   );

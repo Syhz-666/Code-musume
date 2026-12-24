@@ -1,3 +1,4 @@
+import { toDrawing } from "./head-space.mjs";
 // Independent anatomical checks on the ACTUAL exported skeleton. Coordinates
 // in 330x752 drawing units unless a metric is explicitly in atlas pixels.
 
@@ -149,7 +150,7 @@ function inspect(spec) {
           [245, 252],
         ];
         for (const i of [3, 4]) {
-          const [x, y] = head(tips[i]);
+          const [x, y] = toDrawing(...head(tips[i]));
           (i === 3 ? index : thumb).push(curve(x, chin) - y);
           if (i === 3) extent.push(dist(tips[3], tips[4]));
         }

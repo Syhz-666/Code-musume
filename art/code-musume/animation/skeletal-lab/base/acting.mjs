@@ -1,3 +1,4 @@
+import { animateGrin, mouthPose } from "./expressions.mjs";
 import { eyeActing } from "./eyes.mjs";
 import { animatePosture } from "./posture.mjs";
 
@@ -147,12 +148,54 @@ export function animateFace(spec, a, rig) {
                 [T, zero],
               ];
   const add = (a, fn) => a.map(([t, v]) => [t, ...fn(v, t)]);
+  const sights = [];
   for (const [k, s] of sides) {
     const opacity = (name, shut, fn) => {
       doc.slots.find((s) => s.id === name + k).color = [1, 1, 1, fn(0)];
       a.slots[name + k] = { rgba: shut.map(([time, v]) => ({ time, value: [1, 1, 1, fn(v)] })) };
     };
-    const shut = eyeActing(spec, { s, k, move, add, smooth, opacity });
+    const { shut, gaze } = eyeActing(spec, { s, k, move, add, smooth, opacity });
+    sights.push(gaze);
+    // Register the coloured bounce against the eye turn, not the head
+    // angle. Blank endpoints keep a shared neutral palette across clips.
+    const bounce = think
+      ? [
+          [0, 0],
+          [E, 0],
+          [1.52, 0.03],
+          [1.83, 0.36],
+          [2.28, 0.78],
+          [2.85, 0.94],
+          [3.55, 1],
+          [4.54, 0.89],
+          [4.83, 0.28],
+          [5.3, 0],
+          [F, 0],
+          [T, 0],
+        ]
+      : happy
+        ? [
+            [0, 0],
+            [0.25, 0.25],
+            [0.62, 0.73],
+            [0.91, 1],
+            [1.46, 0.98],
+            [1.73, 0.84],
+            [2.22, 0.16],
+            [T, 0],
+          ]
+        : [
+            [0, 0],
+            [T, 0],
+          ];
+    const rgb = think ? [1, 0.53, 0.73] : [0.61, 0.91, 0.86];
+    a.slots["reflection" + k] = {
+      rgba: bounce.map(([time, v]) => ({
+        time,
+        value: [...rgb.map((c) => mix(1, c, Math.min(1, v * 4))), v * (think ? 0.423 : 0.331)],
+      })),
+    };
+    doc.slots.find((slot) => slot.id === "reflection" + k).color = [1, 1, 1, 0];
     const natural = emotion(
       happy
         ? 0.172
@@ -183,7 +226,20 @@ export function animateFace(spec, a, rig) {
         ],
       })),
     };
-    const focus = emotion(1),
+    const focus = happy
+        ? [
+            [0, 0],
+            [0.23, 0.5],
+            [0.51, 1.14],
+            [0.71, 0.93],
+            [0.91, 0.74],
+            [1.39, 0.77],
+            [1.69, 0.89],
+            [1.95, 0.46],
+            [2.28, 0.02],
+            [T, 0],
+          ]
+        : emotion(1),
       isR = s < 0;
     const brow = oops
       ? 3.1
@@ -212,17 +268,68 @@ export function animateFace(spec, a, rig) {
       focus.map(([t, v]) => [t, v * rotate]),
     );
   }
+  // Extract the common direction from the two PNG tracks. The fringe,
+  // asymmetrical lids and highlights still follow their own drawings.
+  const gaze = sights[0].map(([t, x, y], n) => {
+    const [time, u, v] = sights[1][n];
+    if (time !== t) throw Error("Unpaired gaze keys in " + id);
+    return [t, (x + u) / 2, (y + v) / 2];
+  });
+  for (const [k] of sides) motion(a, "iris" + k, "translate", gaze, spec.exit ? spec : undefined);
+  if (think) {
+    // Measured from the two lower iris reflections, relative to the
+    // common line of sight. The nearer eye catches the change first.
+    const projection = [
+      [0, 1, 1],
+      [0.72, 1, 1],
+      [E, 1, 1.09],
+      [E + 0.12, 1, 1.09],
+      [1.52, 0.96, 1.073],
+      [1.65, 0.887, 1.12],
+      [1.77, 0.887, 1.097],
+      [1.91, 0.98, 1.12],
+      [2.02, 0.967, 1],
+      [2.22, 0.978, 0.974],
+      [2.8, 1.12, 1],
+      [3.12, 1.08, 1],
+      [3.55, 1.14, 0.96],
+      [4.12, 1.1, 1],
+      [4.54, 1.053, 1],
+      [4.79, 1, 1],
+      [5.43, 0.98, 1.12],
+      [5.68, 0.975, 1.138],
+      [5.87, 0.99, 1.16],
+      [F - 0.12, 1, 1.09],
+      [F, 1, 1.09],
+      [T, 1, 1],
+    ];
+    for (const [k, s] of sides)
+      motion(
+        a,
+        "pigment" + k,
+        "scaley",
+        projection.map(([t, r, l]) => [t, s < 0 ? r : l]),
+        spec,
+      );
+  }
   const lip = happy
     ? [
         [0, 0],
-        [0.62, 0],
-        [0.702, 0.47],
+        // A little opening is already visible at 15/24 s in the PNG.
+        // Keep the full smile and the last partially open frame at 42/24 s.
+        [0.56, 0],
+        [0.633, 0.282],
+        [0.672, 0.325],
+        [0.709, 0.59],
         [0.797, 0.94],
         [0.982, 1],
         [1.32, 1],
         [1.575, 0.93],
-        [1.68, 0.63],
-        [1.789, 0.0],
+        [1.671, 0.7],
+        [1.708, 0.61],
+        [1.761, 0.22],
+        [1.792, 0.187],
+        [1.846, 0.0],
         [T, 0],
       ]
     : emotion(0);
@@ -269,37 +376,13 @@ export function animateFace(spec, a, rig) {
           [1.235, 1],
         ])
       : morph;
-  const width = oops
-    ? 0.349
-    : sleep
-      ? 0.57
-      : happy
-        ? 1.073
-        : work
-          ? 0.93
-          : think
-            ? 1.01
-            : ask
-              ? 0.96
-              : 1;
-  const corners = oops
-    ? -1.225
-    : happy
-      ? -0.818
-      : work
-        ? 0.26
-        : sleep
-          ? -0.39
-          : ask
-            ? 0.19
-            : think
-              ? 0.08
-              : 0;
-  const lipP = add(morph, (v) => [
-    v * (happy ? -2.84 : 0),
-    v * (oops ? -1 : work ? -1.4 : happy ? 0.26 : 0),
-  ]);
-  move("smile", lipP);
+  const { width, corners, x, y, alpha } = mouthPose(id);
+  if (happy) animateGrin(lip, { smooth, move, turn, line });
+  else
+    move(
+      "smile",
+      add(morph, (v) => [x * v, y * v]),
+    );
   const narrow = sleep
     ? resting([
         [0.27, 0.136],
@@ -317,25 +400,27 @@ export function animateFace(spec, a, rig) {
         [4.68, 0.31],
       ])
     : morph;
-  line(
-    "smile",
-    "scalex",
-    narrow.map(([t, v]) => [t, mix(1, width, v)]),
-  );
+  if (!happy)
+    line(
+      "smile",
+      "scalex",
+      narrow.map(([t, v]) => [t, mix(1, width, v)]),
+    );
   move(
     "jaw",
     add(lip, (v) => [0, -17 * v]),
   );
-  move(
-    "corners",
-    add(happy ? lip : lipBend, (v) => [0, 11 * corners * v]),
-  );
+  if (!happy)
+    move(
+      "corners",
+      add(lipBend, (v) => [0, 11 * corners * v]),
+    );
   // A short mouth needs less height difference between the ends of the
   // stroke. Compensate for the pose of the head as the corners contract.
   if (oops)
     turn(
       "smile",
-      morph.map(([t, v]) => [t, -15.84 * v ** 1.67]),
+      morph.map(([t, v]) => [t, -11.5 * v ** 1.67]),
     );
   if (sleep)
     turn(
@@ -368,7 +453,7 @@ export function animateFace(spec, a, rig) {
   );
   opa(
     "lip-line",
-    morph.map(([t, v]) => [t, mix(0.81, sleep ? 0.46 : oops ? 0.89 : happy ? 0.85 : 0.85, v)]),
+    morph.map(([t, v]) => [t, mix(0.72, alpha, v)]),
   );
   return posture;
 }

@@ -3,10 +3,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createCharacter } from "../../build/helpers.mjs";
 
-const v = Number(process.argv[2] || 15),
+const v = Number(process.argv[2] || 19),
   rate = 120;
 const data = JSON.parse(
-  readFileSync(v === 15 ? "checks/character.json" : "../base-v" + v + "/checks/character.json"),
+  readFileSync(v === 19 ? "checks/character.json" : "../base-v" + v + "/checks/character.json"),
 );
 const a = createCharacter(data),
   out = [];

@@ -30,6 +30,10 @@ const { once } = require("node:events");
       await p.locator("#bones").click();
       await p.screenshot({ path: "checks/idle-3.50-rig.png", fullPage: true });
       assert.equal(await p.locator("#time").textContent(), "3.50 / 10.13 s");
+      await p.locator("#neutral").click();
+      assert.equal(await p.locator("#headRoll").textContent(), "头部倾角 0.0°");
+      assert.equal(await p.locator("#pause").textContent(), "播放");
+      await p.screenshot({ path: "checks/neutral-rig.png", fullPage: true });
       await p.locator("#bones").click();
       await p.locator('[data-lens="full"]').click();
       await p.locator('[data-clip="thinking"]').click();
@@ -41,7 +45,12 @@ const { once } = require("node:events");
         assert.equal(await p.locator("#camera [aria-pressed=true]").getAttribute("data-lens"), tag);
         if (tag === "torso") {
           await p.locator("#bones").click();
+          assert.equal(await p.locator("#headRoll").textContent(), "头部倾角 -15.7°");
           await p.screenshot({ path: "checks/neck-rig.png", fullPage: true });
+          await p.locator("#neutral").click();
+          assert.equal(await p.locator("#label").textContent(), "思考中");
+          assert.equal(await p.locator("#headRoll").textContent(), "头部倾角 0.0°");
+          await p.locator("#poster").click();
           await p.locator("#bones").click();
         }
         if (tag === "face" || tag === "r" || tag === "torso")
@@ -79,7 +88,11 @@ const { once } = require("node:events");
       await p.keyboard.press("4");
       await p.locator("#poster").click();
       assert.equal(await p.locator("#label").textContent(), "等你处理");
+      await p.locator("#bones").click();
+      await p.locator("#neutral").click();
+      await p.locator("#bones").click();
       await p.locator("#reel").click();
+      assert.equal(await p.locator("#reel").textContent(), "停止演示");
       await p.waitForTimeout(300);
       await p.setViewportSize({ width: 405, height: 855 });
       await p.screenshot({ path: "checks/mobile.png", fullPage: true });
@@ -294,6 +307,9 @@ const { once } = require("node:events");
       await require("./proof.cjs")(p, mode === "inspection");
     if (["posture", "compare-motion", "test-takes", "focus"].includes(mode))
       await require("./posture-proof.cjs")(p, mode);
+    if (mode === "face-balance") await require("./lab/face-balance.cjs")(p);
+    if (mode === "portrait") await require("./lab/portrait.cjs")(p);
+    if (mode === "compare-head") await require("./lab/compare-head.cjs")(p);
     if (mode === "compare-turns") await require("./lab/compare-turns.cjs")(p);
     if (mode === "handoffs") await require("./handoffs.cjs")(p);
     if (mode === "coverage") await require("./neck-coverage.cjs")(p);
@@ -302,7 +318,10 @@ const { once } = require("node:events");
     if (mode === "study") await require("./hands-sheet.cjs")(p, browser);
     if (mode === "body13" || mode === "body14")
       await require("./lab/body-rig.cjs")(p, mode.slice(-2));
-    if (mode === "profile13" || mode === "profile14")
+    if (mode === "pair-ui") await require("./lab/check-pair.cjs")(p);
+    if (mode === "png") await require("./lab/png-compare.cjs")(p);
+    if (mode === "png-film") await require("./lab/png-film.cjs")(p);
+    if (["profile13", "profile19"].includes(mode))
       await require("./lab/profile-rig.cjs")(p, mode.slice(-2));
     if (mode === "eye-sheet") await require("./lab/eye-sheet.cjs")(p);
     if (mode === "metrics") await require("./performance.cjs")(p);

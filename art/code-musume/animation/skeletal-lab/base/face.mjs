@@ -1,3 +1,5 @@
+import { sockets, toFeature, toHead, toSocket } from "./head-space.mjs";
+
 // Native face rig. The iris and reflections move behind a live stencil.
 // Camera-space Y points down in this file. All dimensions are bind units.
 const PI = Math.PI,
@@ -23,14 +25,27 @@ function interp(values, t) {
     db = ((values[i + 2] ?? 2 * b - a) - a) / 2;
   return mix(a, b, u * u * (3 - 2 * u)) + (da * (1 - u) - db * u) * u * (1 - u);
 }
-export function faceBones({ bone, sides }) {
-  bone("expression", "head", 166, 213, 181, 213);
+export function faceBones({ bone: addBone, sides }) {
+  // Register both ends, so the axes of the lid controls follow their artwork.
+  // Iris coordinates already include the measured offset in the painting.
+  const inSpace = (at) => (id, parent, x, y, tx, ty) =>
+    addBone(id, parent, ...at(x, y), ...at(tx, ty));
+  const bone = inSpace(toFeature);
+  addBone("expression", "head", 166, 213, 181, 213);
+  // Soft tissue displacements live below the sockets. A nod changes the
+  // projection of the lower face without scaling the cranium or the eyes.
+  addBone("bridge", "expression", 166, 236, 180, 236);
+  addBone("jawline", "expression", 166, 279, 180, 279);
   for (const [k, s] of sides) {
-    const x = s < 0 ? 111 : 217,
-      y = s < 0 ? 220 : 205;
-    bone("socket" + k, "expression", x, y, x + 13, y);
-    bone("lid" + k, "socket" + k, x, y - 16, x + 13, y - 16);
-    bone("lower" + k, "socket" + k, x, y + 16, x + 9, y + 16);
+    const {
+      x,
+      y,
+      iris: [ix, iy],
+    } = sockets[k];
+    const eyeBone = inSpace((x, y) => toSocket(k, x, y));
+    eyeBone("socket" + k, "expression", x, y, x + 13, y);
+    eyeBone("lid" + k, "socket" + k, x, y - 16, x + 13, y - 16);
+    eyeBone("lower" + k, "socket" + k, x, y + 16, x + 9, y + 16);
     // A blink has its own silhouette. Three quadratic controls drive the
     // outer corner, crest and inner corner on both aperture edges.
     for (const [tag, along] of [
@@ -38,28 +53,59 @@ export function faceBones({ bone, sides }) {
       ["crest", 0],
       ["in", -22],
     ])
-      bone("arc-" + tag + k, "socket" + k, x + s * along, y, x + s * along, y);
-    bone("lash-depth" + k, "socket" + k, x, y, x + 10, y);
-    bone("wing" + k, "socket" + k, x + s * 26, y, x + s * 31, y);
-    bone("iris" + k, "socket" + k, x - s * 7, y + 1, x - s * 7 + 8, y + 1);
-    bone("glint" + k, "iris" + k, x - s * 7, y + 1, x - s * 7 + 5, y + 1);
+      eyeBone("arc-" + tag + k, "socket" + k, x + s * along, y, x + s * along, y);
+    eyeBone("lash-depth" + k, "socket" + k, x, y, x + 10, y);
+    eyeBone("wing" + k, "socket" + k, x + s * 26, y, x + s * 31, y);
+    bone("iris" + k, "socket" + k, ix, iy, ix + 8, iy);
+    bone("pigment" + k, "iris" + k, ix, iy, ix + 6, iy);
+    bone("glint" + k, "iris" + k, ix, iy, ix + 5, iy);
     bone("brow" + k, "expression", x, y - 55, x + 15, y - 55);
+    addBone("malar" + k, "expression", 166 + s * 53, 245, 179 + s * 53, 245);
   }
   bone("smile", "expression", 169, 260, 185, 260);
   bone("corners", "smile", 169, 260, 181, 260);
   bone("jaw", "smile", 169, 260, 178, 260);
 }
+// Both layers sample the same deformation field. Keep a soft boundary
+// below the eye aperture, and zero weight on the ear and side locks.
+function lowerFace(x, y) {
+  const [u, v] = toFeature(x, y);
+  const d = Math.abs(u - 166);
+  const jawline = ss(263 - 16 * ss(16, 46, d), 286 - 13 * ss(19, 54, d), v) * ss(79, 54, d);
+  const bridge = ss(216, 235, v) * ss(264, 243, v) * ss(39, 12, d);
+  const cheek = ss(230, 244, v) * ss(283, 261, v) * ss(21, 44, d) * ss(82, 62, d);
+  const malar = cheek * (1 - jawline - bridge);
+  return {
+    head: 1 - jawline - bridge - malar,
+    jawline,
+    bridge,
+    [u < 166 ? "malar.r" : "malar.l"]: malar,
+  };
+}
 // The eyebrow crosses the fringe. Animate the original paint as a whole,
 // allowing the tip to rise separately without a disconnected replacement.
 export function frontWeights(x, y) {
+  if (y > 193) return lowerFace(x, y);
   const k = x < 166 ? ".r" : ".l",
     d = x < 166 ? 131 - x : x - 184;
   const line = (x < 166 ? 159 : 149) + 0.008 * d * d;
   const w = ss(-7, 2, d) * ss(65, 44, d) * ss(15, 4, Math.abs(y - line));
-  return { head: 1 - w, ["brow" + k]: w };
+  const crown = (1 - w) * (1 - ss(48, 148, y));
+  return { head: 1 - w - crown, crown, ["brow" + k]: w };
 }
-export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
-  mesh(
+export function bindFace({ mesh: createMesh, sides, skin, doc, local, newSlot }) {
+  // Keep UVs in the original artwork. Only registration in the skeleton
+  // changes. Use the same transform for the cornea and its moving stencil.
+  const inSpace =
+    (at) =>
+    (id, parent, outline, weights, grid, opts = {}) =>
+      createMesh(id, parent, outline, weights, grid, {
+        ...opts,
+        position: (x, y) => at(...(opts.position ? opts.position(x, y) : [x, y])),
+      });
+  const mesh = inSpace(toFeature);
+  const painted = inSpace(toHead);
+  painted(
     "face-base",
     "head",
     [
@@ -68,8 +114,8 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
       [270, 289],
       [60, 289],
     ],
-    () => ({ head: 1 }),
-    0,
+    lowerFace,
+    5,
     { path: "visage", uv: (x, y) => [(x - 60) / 210, (y - 154) / 135] },
   );
   const ellipse = (id, parent, cx, cy, rx, ry, theta, u, v, ur, vr, opts = {}) => {
@@ -88,6 +134,7 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
   };
   for (const [k, s] of sides) {
     // t advances from the outer corner to the inner corner on either side.
+    const eyeMesh = inSpace((x, y) => toSocket(k, x, y));
     const R = s < 0,
       base = "socket" + k,
       lid = "lid" + k,
@@ -106,12 +153,13 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
     // Smooth scleral outline with a near-vertical inner corner. Avoid
     // interpolating the last high-slope interval into the iris silhouette.
     const lower = (t) =>
-      (R ? 0.4 + 1.06 * sin(PI * t) : 1.42 + 1.42 * sin(PI * t)) +
+      (R ? 0.4 - 0.35 * sin(PI * t) : 1.42 + 1.34 * sin(PI * t)) +
       (R
         ? 241.62 -
           47 * (0.56 - t) ** 2 -
-          15.1 * Math.max(0, (t - 0.903) / 0.097) ** 2 -
+          13.69 * Math.max(0, (t - 0.903) / 0.097) ** 2 -
           4.36 * (1 - t) ** 11 -
+          1.68 * ss(0, 0.107, t) * ss(0.286, 0.11, t) -
           6.9 * t ** 16
         : 225.9 -
           46 * (0.578 - t) ** 2 -
@@ -147,7 +195,7 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
     const part = (t, y, w) =>
       Object.entries(w)
         .filter(([, v]) => v > 0)
-        .map(([b, v]) => [b, ...local(b, x(t), y), v]);
+        .map(([b, v]) => [b, ...local(b, ...toSocket(k, x(t), y)), v]);
     const blushX = R ? 114 : 217,
       blushY = R ? 249.6 : 232;
     mesh(
@@ -159,7 +207,7 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
         [blushX + 23, blushY + 15],
         [blushX - 23, blushY + 15],
       ],
-      () => ({ head: 1 }),
+      () => ({ ["malar" + k]: 1 }),
       0,
       {
         path: "blush",
@@ -185,10 +233,11 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
     };
     doc.slots.push(newSlot({ name: id, id, bone: base, attachment: id }));
     const ox = x(0.5),
-      oy = R ? 220 : 205,
-      ix = R ? 121.95 : 211.01,
-      iy = R ? 222.99 : 210.29;
-    mesh(
+      {
+        y: oy,
+        iris: [ix, iy],
+      } = sockets[k];
+    eyeMesh(
       "sclera" + k,
       base,
       [
@@ -201,10 +250,11 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
       0,
       {
         path: "features",
+        color: [1, 0.987, 0.978, 1],
         uv: (X, Y) => [(289 + 2.5 * (X - ox)) / 1024, (500 + 2.08 * (Y - oy)) / 1536],
       },
     );
-    mesh(
+    eyeMesh(
       "sclera-shade" + k,
       base,
       [
@@ -224,34 +274,62 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
         uv: (i, j) => [0.01 + (0.98 * i) / 36, 0.01 + (0.98 * j) / 2],
       },
     );
-    ellipse(
+    // A symmetric disk keeps the pupil pivot fixed. The dark-to-light
+    // transition foreshortens inside it as the eyes turn, with no scaling
+    // of the silhouette, corneal reflections or visible whites.
+    const rx = R ? 17.67 : 18.63,
+      ry = 22.43,
+      angle = R ? -0.175 : 0.032;
+    const C = cos(angle),
+      S = sin(angle);
+    const disk = (i, j) => {
+      const u = i / 8 - 1,
+        v = j / 8 - 1;
+      return [u * Math.sqrt(1 - (v * v) / 2), v * Math.sqrt(1 - (u * u) / 2)];
+    };
+    mesh(
       "pupil" + k,
       iris,
-      ix,
-      iy,
-      R ? 17.67 : 18.63,
-      22.43,
-      R ? -0.175 : 0.032,
-      512,
-      768,
-      508,
-      762,
-      { path: "iris-field" },
+      [
+        [0, 0],
+        [16, 0],
+        [16, 16],
+        [0, 16],
+      ],
+      (i, j) => {
+        const w = ss(0.94, 0.5, Math.hypot(...disk(i, j)));
+        return { [iris]: 1 - w, ["pigment" + k]: w };
+      },
+      1,
+      {
+        path: "iris-field",
+        uv: (i, j) => {
+          const [u, v] = disk(i, j);
+          return [(512 + 508 * u) / 1024, (768 + 762 * v) / 1536];
+        },
+        position: (i, j) => {
+          const [u, v] = disk(i, j);
+          return [ix + C * rx * u - S * ry * v, iy + S * rx * u + C * ry * v];
+        },
+      },
     );
+    ellipse("reflection" + k, iris, ix, iy, rx, ry, angle, 512, 768, 508, 762, {
+      path: "iris-glaze",
+    });
     const gleam = (name, X, Y, r, h) =>
       ellipse(name + k, shine, X, Y, r, h, -0.55, 249, 973, 36, 35);
     gleam(
       "catchlight",
-      ix + (R ? 2.98 : -9.28),
+      ix + (R ? 5.74 : -10.54),
       iy - (R ? 10.45 : 9.44),
       R ? 3.25 : 3.08,
       R ? 3.31 : 2.86,
     );
-    gleam("rimlight", ix + s * 12.44, iy + 13.98, 1.24, 1.21);
-    gleam("spark", ix - s * 14.51, iy + 11.21, 1.15, 1.03);
+    gleam("rimlight", ix + s * 12.44, iy + 13.98, 0.98, 0.95);
+    gleam("spark", ix - s * 14.51, iy + 11.21, 0.88, 0.79);
     // Velvet upper lash follows the lid. Tip and inner corner remain tapered.
     const ribbon = (name, n, m, points, weights, uv, color = [1, 1, 1, 1], path = "features") =>
-      mesh(
+      eyeMesh(
         name + k,
         base,
         [
@@ -283,11 +361,11 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
     );
     // A short warm side stroke rolls down the outer corner and tapers
     // into the cheek. The crest is occluded by the lash above it.
-    const cornerY = (t) => (R ? 220.72 + 14.62 * t : 195.37 + 17.63 * t);
-    const cornerX = (t) => (R ? 82.44 + 12.48 * t ** 1.23 : 241.49 - 5.96 * t * t);
+    const cornerY = (t) => (R ? 218.91 + 16.3 * t : 194.42 + 18.27 * t);
+    const cornerX = (t) => (R ? 85.77 + 0.38 * t + 9.85 * t ** 2.05 : 241.49 - 5.96 * t * t);
     const cornea = (t, v) => [
-      cornerX(t) + s * (v - 0.5) * (0.06 + (R ? 8.93 : 8.07) * (1 - t) ** 0.95),
-      cornerY(t),
+      cornerX(t) + s * (v - 0.5) * (0.06 + (R ? 9.14 : 8.07) * (1 - t) ** (R ? 0.78 : 0.95)),
+      cornerY(t) - (R ? 6.7 : 2.44) * (1 - v) * (1 - t) ** 3,
     ];
     ribbon(
       "canthus",
@@ -302,7 +380,7 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
     // Continuous band across the canthus. The last fifth of the parameter
     // tapers past the painted corner, it cannot detach or create a square tip.
     const span = (t) => (t - 0.18) / 0.82;
-    const stroke = (t, v, shut) => {
+    const sweep = (t, v, shut) => {
       const u = span(t),
         d = clamp(1 + u / 0.2195122),
         end = u < 0;
@@ -317,7 +395,17 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
           ? (R ? 1.33 : -1.27) * (1 - d)
           : mix(R ? 1.91 : -1.4, 3.53, d) * (1 - d) ** 1.11
         : 0;
-      return start + lift + thick * (v - (shut ? 0.512 : 0.56));
+      const inner = !shut && R ? ss(0.47, 0.72, u) * ss(0.99, 0.84, u) : 0;
+      return start + lift + thick * (v - (shut ? 0.512 : 0.56)) - 1.58 * inner * v;
+    };
+    // Round the join between the tail and the steep outer lash. A sharp
+    // change of tangent there used to create an outward-pointing wedge.
+    const stroke = (t, v, shut) => {
+      const r = 0.044;
+      const y = sweep(t, v, shut);
+      if (t <= 0.18 - 2 * r || t >= 0.18 + 2 * r) return y;
+      const gain = ss(2 * r, r, Math.abs(t - 0.18));
+      return y + 0.26 * gain * (sweep(t - r, v, shut) + sweep(t + r, v, shut) - 2 * y);
     };
     const strokeAt = (t, v) => {
       const u = span(t),
@@ -503,8 +591,8 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
   };
   const rim = (t) => Math.abs(t) ** 2.4,
     corner = (t) => 4.55 * rim(t);
-  const x = (t) => 169.7 + t * 13.1,
-    y = (t) => 261.57 - 1.67 * t - corner(t);
+  const x = (t) => 169.92 + t * 14.08,
+    y = (t) => 262.2 - 1.82 * t - corner(t);
   const lipWeight = (t, v) => {
     const a = corner(t) / 11,
       b = (v * (0.3 + 11.9 * Math.sqrt(1 - t * t))) / 17;
@@ -538,10 +626,12 @@ export function bindFace({ mesh, sides, skin, doc, local, newSlot }) {
       },
     },
   );
-  const lip = (t, v, h) => [
-    x(t),
-    y(t) + (0.65 + 0.96 * (1 - Math.abs(t)) ** 0.28) * (v - 0.51) + h,
-  ];
+  // The source smile is a fine line with two ink accents near its ends.
+  const lip = (t, v, h) => {
+    const d = Math.abs(t);
+    const thickness = 1.04 + 0.92 * ss(0.38, 0.87, d) - 0.94 * ss(0.875, 1, d);
+    return [x(t), y(t) + thickness * (v - 0.51) + h];
+  };
   strip(
     "lip-edge",
     (t, v) => lip(t, v, 0.66),
