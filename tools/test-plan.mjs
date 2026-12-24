@@ -158,6 +158,16 @@ const rules = [
 // A shared entry point can require broad CI coverage without justifying a local
 // workspace build, an installer check or a desktop run. Keep CI rules intact.
 const localRules = [
+  [
+    /^art\/code-musume\/animation\/skeletal-lab\/homewear\/art\/(pink\.png|prompt\.txt)$/,
+    "睡衣分层原画与生成记录，需对照样片复核",
+    "homewear",
+  ],
+  [
+    /^art\/code-musume\/animation\/skeletal-lab\/homewear\/(build|garment|verify)\.mjs$/,
+    "睡衣网格与共用骨架",
+    "syntax homewear",
+  ],
   [/^tests\/desktop\/specs\/[\w-]+\.mjs$/, "桌面测试脚本", "selection syntax"],
   [/^art\/code-musume\/animation\/skeletal-lab\/.*\.html$/, "离线预览，按需人工复核", ""],
   [

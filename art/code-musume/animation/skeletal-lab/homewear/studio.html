@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>居家睡衣 · 首轮动作对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4f3;color:#2f3341;font:14px/1.5 "Microsoft YaHei UI",sans-serif}
+main{max-width:1080px;margin:auto;padding:22px}header,nav,footer,.controls,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer,.controls{justify-content:space-between}header{margin-bottom:20px}
+h1{font-size:23px;letter-spacing:.06em;margin:0 0 2px}small,output,footer{font-size:13px;color:#656575;font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:500;color:#424657;background:white;border:1px solid #dedce2;border-radius:10px;padding:7px 15px;cursor:pointer}
+button:hover{background:#fce5eb}button[aria-pressed=true],#toggle{background:#813b57;color:white;border-color:#813b57}
+button:disabled{opacity:.44;cursor:auto}article{overflow:hidden;border:1px solid #e1dbe0;border-radius:18px;background:white;box-shadow:0 12px 38px #48283809}
+.labels{display:grid;grid-template-columns:1fr 1fr;text-align:center;letter-spacing:.05em;font-weight:bold}
+.labels div{padding:10px;color:white;background:#46556c}.labels div+div{background:#9b4c66}
+canvas{display:block;width:100%;max-height:61vh;object-fit:contain}
+section{padding:12px 18px 16px}#seek{display:block;width:100%;accent-color:#863655;margin:2px 0 14px}
+#toggle{min-width:75px}#marks{margin:16px 0}#marks button{font-size:13px;padding:5px 12px}
+#status{padding:20px}footer{line-height:2}button:focus-visible{outline:3px solid #ec91af;outline-offset:2px}
+</style>
+<main>
+<header><div><h1>居家睡衣 · 动作对照</h1><small>代码娘　／　共用骨架 v1.20.0</small></div><nav id="states"></nav><button type="button" id="mode" aria-pressed="false">试穿与连续切换</button></header>
+<article>
+<div class="labels"><div id="left">原版睡衣 · PNG</div><div>新版睡衣 · 实时骨架</div></div>
+<div id="status">正在准备原片与骨架…</div>
+<canvas id="pair" width="1620" height="1040"></canvas>
+<section>
+<input id="seek" type="range" min="0" step=".0001" value="0" aria-label="定位动作">
+<div class="controls">
+<div class="row"><button type="button" id="toggle">播放</button><button type="button" id="back">上一帧</button><button type="button" id="next">下一帧</button></div>
+<output id="time"></output>
+<div class="row"><button type="button" id="slow">¼ 速</button><button type="button" id="hold">持续循环</button><button type="button" id="detail">衣袖特写</button><button type="button" id="dark">深色背景</button></div>
+</div></section></article>
+<div class="row" id="marks"></div>
+<footer><span>空格播放或暂停　·　左右键逐帧　·　数字键 1–3 切换动作</span><span id="source"></span></footer>
+</main>
+<script>/*LIB*/</script>
+<script>
+(async()=>{
+const data="__DATA__";
+const actor=dress(await RigPlayer.loadCharacter(data));
+const pair=await pngPair(actor,data,"__ORIGINAL__");
+const $=id=>document.getElementById(id),canvas=$("pair"),g=canvas.getContext("2d");
+const seek=$("seek"), btn=(text,click)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.onclick=click;return b};
+const marks=[
+ [["起始站姿",0],["呼吸",2.5],["第一次眨眼",3.63],["第二次眨眼",7.67]],
+ [["提肩",.84],["弯肘",1],["托腮",1.25],["抬眼",2.3],["眨眼",5.08],["放手",6.42]],
+ [["起手",.42],["双袖前伸",.65],["交替敲击",1.33],["收手",4.63]]
+];
+const active=(el,v)=>el.setAttribute("aria-pressed",String(v));
+let i=0,t=0,last,playing=false;
+const opts={slow:false,hold:false,dark:false,detail:false};
+let live=false;
+const model=dress(RigPlayer.createCharacter(data));
+model.images=actor.images;
+const player=makePlayer(model);
+const surface=Object.assign(document.createElement("canvas"),{width:810,height:1040});
+const liveView=poseView(surface);
+function pose(clothes){
+  const order=model.skeleton.drawOrder;
+  if(clothes)model.skeleton.drawOrder=order.filter(slot=>slot.data.id.startsWith("pj."));
+  try {
+    const camera=opts.detail?{x:0,y:347,zoom:810/396}:{x:0,y:351,zoom:1040/795};
+    liveView.draw(model,camera);
+    g.drawImage(surface,clothes?0:810,0);
+  }finally{model.skeleton.drawOrder=order}
+}
+function draw(){
+  const s=live?player.state:pair.catalog[i];
+  g.fillStyle=opts.dark?"#242735":"#e4ebf4";canvas.style.background=g.fillStyle;
+  g.fillRect(0,0,canvas.width,canvas.height);
+  if(live){
+    pose(true);pose(false);
+    t=player.clock;
+    seek.max=s.total;
+    $("source").textContent=s.label+" · "+player.phase()+"　→　"+player.target.label;
+  }else{
+    const f=pair.draw(g,i,t,0,0,canvas.width/2,canvas.height,opts.detail?"sleeves":"full");
+    $("source").textContent=f.source+"　"+f.name+"　#"+f.j;
+  }
+  g.fillStyle="#ffffffcc";g.fillRect(canvas.width/2-1,0,2,canvas.height);
+  $("time").textContent=t.toFixed(3)+" / "+s.total.toFixed(3)+" s";
+  seek.value=t;
+}
+function play(v){playing=v;last=performance.now();$("toggle").textContent=v?"暂停":"播放"}
+function jump(v){play(false);t=v;if(live)player.seek(pair.catalog[i].id,t);draw()}
+function select(n) {
+  i=n;const s=pair.catalog[i];seek.max=s.total;
+  if(live){player.change(s.id);play(true)}else t=0;
+  for(const [j,b] of [...$("states").children].entries())active(b,j===i);
+  $("marks").replaceChildren(...[...marks[i],["循环起点",s.enter],["循环终点",s.enter+s.hold],["尾帧",s.total]].map(([name,x])=>btn(name,()=>jump(x))));
+  draw();
+}
+function step(d){
+ if(live&&d>0){play(false);player.advance(1/60);draw();return}
+ if(live&&player.transitioning)return;
+ jump(Math.max(0,Math.min(pair.catalog[i].total,t+d/60)));
+}
+$("mode").onclick=()=>{
+ live=!live;
+ active($("mode"),live);
+ $("left").textContent=live?"服装分层 · 同步姿势":"原版睡衣 · PNG";
+ $("mode").textContent=live?"返回原片对照":"试穿与连续切换";
+ $("hold").hidden=live;
+ if(live){player.seek(pair.catalog[i].id,t);play(true)}
+ else{play(false);select(i)}
+ draw();
+};
+for(const [n,s] of pair.catalog.entries())$("states").append(btn(s.label,()=>select(n)));
+$("toggle").onclick=()=>play(!playing);$("back").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+seek.oninput=()=>jump(Number(seek.value));
+for(const id in opts)$(id).onclick=()=>{opts[id]=!opts[id];active($(id),opts[id]);draw()};
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==="Space"){e.preventDefault();play(!playing)}
+  if(e.code==="ArrowLeft"||e.code==="ArrowRight"){e.preventDefault();step(e.code==="ArrowLeft"?-1:1)}
+  if(["1","2","3"].includes(e.key)) select(Number(e.key)-1);
+});
+function tick(now){
+  if(playing){
+    const s=pair.catalog[i];
+    const dt=Math.min(.1,Math.max(0,(now-last)/1000))*(opts.slow?.25:1);
+    if(live)player.advance(dt);
+    else{
+      t+=dt;
+      if(opts.hold&&t>=s.enter+s.hold)t=s.enter+((t-s.enter)%s.hold);
+      if(t>=s.total)t%=s.total;
+    }
+    draw();
+  }
+  last=now;requestAnimationFrame(tick);
+}
+window.studio={actor,pair,select,jump,play,player,model,draw};
+select(0);$("status").hidden=true;requestAnimationFrame(tick);
+})().catch(e=>{document.getElementById("status").textContent="加载失败　"+e.message;console.error(e)});
+</script></html>

@@ -55,11 +55,13 @@ async function pngPair(actor, data, form) {
     current = i;
     actor.update(Math.max(0, t - actor.time));
     const [cx, cy, width, height] =
-      lens === "face"
-        ? [0, 505, 284, 222]
-        : lens === "head"
-          ? [0, 482, 368, 424]
-          : [0, 351, 488, 795];
+      lens === "sleeves"
+        ? [0, 347, 396, 337]
+        : lens === "face"
+          ? [0, 505, 284, 222]
+          : lens === "head"
+            ? [0, 482, 368, 424]
+            : [0, 351, 488, 795];
     const scale = Math.min(w / width, h / height);
     const viewX = w / 2 - cx * scale,
       viewY = h / 2 + (cy - 516) * scale;

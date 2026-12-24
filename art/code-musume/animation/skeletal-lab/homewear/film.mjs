@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+// The offline viewer is the player under test. No additional pose fitting here.
+export async function film(page, out) {
+  const clips = await page.evaluate(() => {
+    const { actor, pair } = studio;
+    const canvas = (width, height) =>
+      Object.assign(document.createElement("canvas"), { width, height });
+    const c = canvas(1120, 952),
+      g = c.getContext("2d", { willReadFrequently: true });
+    const seen = pair.catalog.map(() => new Set());
+    const check = canvas(384, 800),
+      view = poseView(check);
+    const mask = canvas(384, 800).getContext("2d", { willReadFrequently: true });
+    const coverage = new Map();
+    function inspect(i, t) {
+      const sk = actor.skeleton,
+        order = sk.drawOrder;
+      sk.drawOrder = order.filter((slot) => slot.data.id.startsWith("pj."));
+      try {
+        view.draw(actor, { x: 0, y: 351, zoom: 1 });
+      } finally {
+        sk.drawOrder = order;
+      }
+      mask.clearRect(0, 0, 384, 800);
+      mask.drawImage(check, 0, 0);
+      const rgba = mask.getImageData(0, 0, 384, 800).data;
+      for (const side of [".r", ".l"]) {
+        for (const name of ["arm", "forearm", "wrist", "thigh", "shin"]) {
+          const b = actor.bone(name + side);
+          const x = Math.round(192 + b.x),
+            y = Math.round(751 - b.y);
+          const key = name + side;
+          const alpha = rgba[(x + 384 * y) * 4 + 3];
+          if (!coverage.has(key) || coverage.get(key).alpha > alpha)
+            coverage.set(key, { alpha, i, t });
+        }
+      }
+    }
+    function draw(i, t, verify) {
+      const s = pair.catalog[i];
+      g.fillStyle = "#f8f6f7";
+      g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#e5edf5";
+      g.fillRect(0, 68, 559, 840);
+      g.fillStyle = "#dce6f0";
+      g.fillRect(561, 68, 559, 840);
+      pair.draw(g, i, t, 0, 68, 560, 840, "full");
+      seen[i].add(pair.find(s, t));
+      if (verify) inspect(i, t);
+      g.textAlign = "center";
+      g.font = "600 22px Microsoft YaHei UI";
+      g.fillStyle = "#384e69";
+      g.fillText("原版睡衣  /  PNG", 280, 42);
+      g.fillStyle = "#913e61";
+      g.fillText("新版睡衣  /  共用骨架", 840, 42);
+      g.font = "600 17px Microsoft YaHei UI";
+      g.fillStyle = "#42536b";
+      g.fillText(s.label + "     " + t.toFixed(2) + " s     ·     60 fps", 560, 936);
+      g.fillStyle = "#ac5378";
+      g.fillRect(0, 905, (1120 * t) / s.total, 3);
+    }
+    window.nextBatch = (i, n, stop, count) => {
+      const frames = [];
+      for (let j = n; j < stop; j++) {
+        draw(i, (pair.catalog[i].total * j) / count, true);
+        frames.push(c.toDataURL("image/png").split(",")[1]);
+      }
+      return frames;
+    };
+    window.report = () => {
+      const still = (i, t) => {
+        draw(i, t, false);
+        return g.getImageData(561, 68, 559, 830).data;
+      };
+      function diff(a, b) {
+        let changed = 0,
+          max = 0;
+        for (let n = 0; n < a.length; n++)
+          if (a[n] !== b[n]) {
+            changed++;
+            max = Math.max(max, Math.abs(a[n] - b[n]));
+          }
+        return { changed, max };
+      }
+      const first = still(0, 0);
+      const boundaries = pair.catalog.map(({ id, enter, hold, total }, i) => ({
+        id,
+        seen: seen[i].size,
+        first: diff(first, still(i, 0)),
+        last: diff(first, still(i, total)),
+        loop: diff(still(i, enter), still(i, enter + hold)),
+      }));
+      return { coverage: Object.fromEntries(coverage), boundaries };
+    };
+    return pair.catalog.map((s) => ({ id: s.id, total: s.total, frames: s.frames.length }));
+  });
+  const path = join(out, "homewear.mp4");
+  const ff = spawn(
+    "ffmpeg",
+    [
+      "-loglevel",
+      "error",
+      "-y",
+      "-f",
+      "image2pipe",
+      "-framerate",
+      "60",
+      "-vcodec",
+      "png",
+      "-i",
+      "pipe:0",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "4",
+      "-pix_fmt",
+      "yuv420p",
+      "-crf",
+      "14",
+      "-preset",
+      "veryfast",
+      "-movflags",
+      "+faststart",
+      path,
+    ],
+    { windowsHide: true, stdio: ["pipe", "inherit", "inherit"] },
+  );
+  const closed = once(ff, "close");
+  let total = 0;
+  try {
+    for (const [i, s] of clips.entries()) {
+      const count = Math.round(s.total * 60);
+      for (let start = 0; start < count; start += 6) {
+        const batch = await page.evaluate(
+          (args) => window.nextBatch(...args),
+          [i, start, Math.min(count, start + 6), count],
+        );
+        for (const frame of batch) {
+          if (!ff.stdin.write(Buffer.from(frame, "base64"))) await once(ff.stdin, "drain");
+          total++;
+        }
+      }
+      console.log(s.id, count);
+    }
+  } finally {
+    ff.stdin.end();
+  }
+  assert.equal((await closed)[0], 0);
+  const {
+    streams: [stream],
+  } = JSON.parse(
+    execFileSync("ffprobe", [
+      "-loglevel",
+      "error",
+      "-of",
+      "json",
+      "-show_entries",
+      "stream=nb_frames,r_frame_rate,width,height",
+      path,
+    ]),
+  );
+  const report = { stream, ...(await page.evaluate(() => window.report())) };
+  writeFileSync(join(out, "film.json"), JSON.stringify(report, null, 2));
+  console.log(report);
+  assert.equal(Number(stream.nb_frames), total);
+  assert.equal(stream.r_frame_rate, "60/1");
+  for (const [i, b] of report.boundaries.entries()) {
+    assert.equal(b.seen, clips[i].frames);
+    for (const diff of [b.first, b.last, b.loop]) assert.equal(diff.changed, 0, JSON.stringify(b));
+  }
+  for (const [name, worst] of Object.entries(report.coverage))
+    assert.ok(worst.alpha > 180, name + " " + JSON.stringify(worst));
+}

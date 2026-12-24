@@ -84,6 +84,18 @@ test("local selection isolates a rig change across settings, renderer, host and 
   assert(ci.checks.includes("rust") && ci.checks.includes("installer"));
 });
 
+test("offline homewear sources select the rig check without launching the desktop", () => {
+  const dir = "art/code-musume/animation/skeletal-lab/homewear/";
+  const paths = ["art/pink.png", "art/prompt.txt", "garment.mjs"].map((f) => dir + f);
+  const plan = select(paths, { local: true });
+  assert.equal(plan.mode, "changed");
+  assert.deepEqual(plan.suites, []);
+  assert.deepEqual(plan.checks, ["homewear", "syntax"]);
+  assert.deepEqual(plan.syntaxFiles, [dir + "garment.mjs"]);
+  assert.equal(select([dir + "art/unknown.png"], { local: true }).mode, "review");
+  assert.equal(select(paths).mode, "full");
+});
+
 test("local selection keeps non-UI work headless and refuses uncertain expansions", () => {
   for (const file of [
     "AGENTS.md",

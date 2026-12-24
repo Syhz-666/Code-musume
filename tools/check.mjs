@@ -187,6 +187,10 @@ if (has("syntax"))
       else run(process.execPath, ["--check", path]);
     }
   });
+if (has("homewear"))
+  step("睡衣骨架与衔接", () =>
+    run(process.execPath, ["art/code-musume/animation/skeletal-lab/homewear/verify.mjs"]),
+  );
 if (has("build") && !has("production") && !has("smoke"))
   step("前端构建", () => pm(["build"], { VITE_E2E: "0" }));
 if (has("settings-web")) step("无窗口设置页", () => pm(["test:settings"]));
