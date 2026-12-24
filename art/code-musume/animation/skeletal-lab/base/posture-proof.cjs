@@ -12,7 +12,7 @@ module.exports = async (p, mode) => {
       const { data, a } = rig,
         old = await RigPlayer.loadCharacter(JSON.parse(v13));
       const cache = new Map(),
-        names = ["睡衣原动画", "第 13 版", "第 14 版"];
+        names = ["睡衣原动画", rig.labels[13], data.rigVersion];
       if (
         old.data.catalog.some(
           (s, i) => s.id !== data.catalog[i].id || s.total !== data.catalog[i].total,

@@ -8,6 +8,7 @@ import {
   assertSet,
   coldCases,
   expected,
+  parseCases,
   parseSuites,
   standard,
   verifyEvidence,
@@ -76,6 +77,7 @@ try {
       args: process.argv.slice(3).filter((v) => v !== "--"),
       options: {
         suite: { type: "string" },
+        case: { type: "string" },
         "skip-build": { type: "boolean" },
         "system-reduced-motion": { type: "boolean" },
         "review-candidates": { type: "boolean" },
@@ -83,13 +85,21 @@ try {
     });
     if (flags["system-reduced-motion"] && flags.suite !== undefined)
       throw Error("Use --suite motion or --system-reduced-motion");
-    const groups = parseSuites(
-      flags.suite ??
-        (flags["system-reduced-motion"] ? "motion" : [...standard, "restart"].join(",")),
-    );
     const review = !!flags["review-candidates"];
+    if (
+      flags.case !== undefined &&
+      (flags.suite !== undefined || flags["system-reduced-motion"] || review)
+    )
+      throw Error("--case cannot be combined with suite, system motion or baseline review");
+    const only = flags.case === undefined ? "" : parseCases(flags.case).join(",");
+    const groups = only
+      ? [only.split("/")[0]]
+      : parseSuites(
+          flags.suite ??
+            (flags["system-reduced-motion"] ? "motion" : [...standard, "restart"].join(",")),
+        );
     const main = groups.filter((s) => standard.includes(s));
-    const plan = expected(groups);
+    const plan = expected(groups, only);
     if (review && !plan.screenshots.length) throw Error("No screenshots in selected suites");
     console.log("Desktop suites:", groups.join(", "), plan);
     if (process.platform !== "win32")
@@ -151,10 +161,11 @@ try {
       revision: env.CODE_MUSUME_SOURCE_REVISION,
       review,
       completed: [],
+      ...(only ? { completedCases: [] } : {}),
       screenshots: Object.fromEntries(
         groups.map((group) => [
           group,
-          expected([group]).screenshots.map((name) => ({ name, status: "not-run" })),
+          expected([group], only).screenshots.map((name) => ({ name, status: "not-run" })),
         ]),
       ),
       visual: "not-run",
@@ -183,6 +194,7 @@ try {
       const batchEnv = {
         ...env,
         CODE_MUSUME_UI_SUITES: selected.join(","),
+        CODE_MUSUME_UI_CASES: only,
         CODE_MUSUME_UI_RUN_DIR: dir,
         CODE_MUSUME_UI_SYSTEM_MOTION: selected.includes("motion") ? "reduce" : "no-preference",
       };
@@ -207,7 +219,7 @@ try {
         }
       }
       const cases = load(dir, "functional-results").cases;
-      verifyEvidence(selected, cases, visuals, review);
+      verifyEvidence(selected, cases, visuals, review, only);
       for (const group of selected) {
         for (const item of report.screenshots[group]) {
           assert(item.actual && (review || item.diff), `Missing image evidence: ${item.name}`);
@@ -235,8 +247,9 @@ try {
         assert(motion.every((c) => c.pixelsUnchanged));
       }
       if (visuals.length) report.visual = review ? "pending-human-review" : "passed";
-      report.completed.push(...selected);
-      console.log(selected.join(","), "passed in", Date.now() - started, "ms");
+      if (only) report.completedCases.push(...plan.cases);
+      else report.completed.push(...selected);
+      console.log(only || selected.join(","), "passed in", Date.now() - started, "ms");
       save();
     }
     if (main.length) batch(main, runDir);
@@ -244,12 +257,13 @@ try {
       if (groups.includes(group)) {
         batch([group], groups.length === 1 ? runDir : join(runDir, group));
       }
-    assertSet(report.completed, groups, "Incomplete desktop run");
+    if (only) assertSet(report.completedCases, plan.cases, "Incomplete desktop cases");
+    else assertSet(report.completed, groups, "Incomplete desktop run");
     if (review) throw Error(`Candidates await review: ${runDir}`);
   }
   if (!["replay", "ui", "verify", "isolation"].includes(action))
     throw new Error(
-      "Usage: desktop.mjs replay|ui|verify|isolation [--suite settings,work,...] [--skip-build] [--review-candidates] [--system-reduced-motion]",
+      "Usage: desktop.mjs replay|ui|verify|isolation [--suite settings,work,... | --case character/rig] [--skip-build] [--review-candidates] [--system-reduced-motion]",
     );
 } catch (error) {
   console.error(error.message);

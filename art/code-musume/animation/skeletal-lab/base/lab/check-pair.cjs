@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const { resolve } = require("node:path");
 const { readFileSync } = require("node:fs");
+const { current, labels } = require("../versions.json");
 module.exports = async (p) => {
   const stages = Object.values(JSON.parse(readFileSync("source/measurements.json")));
   await p.goto(pathToFileURL(resolve("review.html")).href);
@@ -11,6 +12,8 @@ module.exports = async (p) => {
     () => window.ready || document.querySelector("#status")?.innerText.includes("失败"),
   );
   assert(await p.evaluate(() => window.ready), "Could not load PNG comparison");
+  assert.ok((await p.title()).endsWith(labels[current]));
+  assert.ok((await p.locator("header small").textContent()).endsWith(labels[current]));
   assert.equal(await p.locator("#states button").count(), 8);
   const tick = async () => parseFloat(await p.locator("#timing").textContent());
   for (let i = 0; i < 8; i++) {

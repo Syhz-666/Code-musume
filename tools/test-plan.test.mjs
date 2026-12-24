@@ -15,7 +15,15 @@ import { join } from "node:path";
 import test from "node:test";
 import { checkDocs } from "./check-docs.mjs";
 import { changedFiles, planChanges, select } from "./test-plan.mjs";
-import { expected, parseSuites, standard, suites, verifyEvidence } from "./test-suites.mjs";
+import {
+  casePattern,
+  expected,
+  parseCases,
+  parseSuites,
+  standard,
+  suites,
+  verifyEvidence,
+} from "./test-suites.mjs";
 
 test("docs and appearance don't pull in Rust or a real window", () => {
   assert.deepEqual(select(["README.md"]).checks, ["docs"]);
@@ -28,9 +36,131 @@ test("docs and appearance don't pull in Rust or a real window", () => {
   assert.deepEqual(tooling.suites, []);
   assert(!tooling.reviewSettings);
   const interaction = select(["apps/pet/src/banter-settings.tsx"]);
-  assert.deepEqual(interaction.localSuites, ["settings", "banter", "restart"]);
+  assert.deepEqual(interaction.suites, ["settings", "banter", "restart"]);
+  assert.deepEqual(interaction.localCases, ["banter/summaries"]);
   assert(!interaction.reviewSettings);
   assert.deepEqual(select(["docs/releases/v0.2.0.md"]).checks, ["docs", "release"]);
+});
+
+test("local selection isolates a rig change across settings, renderer, host and art", () => {
+  const shared = ["apps/pet/src/settings.tsx", "apps/pet/src/pet-view.ts"];
+  assert.deepEqual(select(shared).suites, suites);
+  const common = select(shared, { local: true });
+  assert.deepEqual(common.checks, ["frontend", "settings-web"]);
+  assert.deepEqual(common.suites, []);
+  assert.deepEqual(common.localCases, []);
+  const files = [
+    ...shared,
+    "apps/pet/src/character-portrait.tsx",
+    "apps/pet/src/builtin-character.ts",
+    "apps/pet/assets/builtin/musume.json",
+    "apps/pet/assets/builtin/base.rig",
+    "apps/pet/src/rig-runtime.ts",
+    "apps/pet/src-tauri/src/lib.rs",
+    "apps/pet/src-tauri/src/characters.rs",
+    "apps/pet/vite.config.ts",
+    "art/code-musume/animation/skeletal-lab/base/motion-player.mjs",
+    "art/code-musume/animation/skeletal-lab/base/verify.mjs",
+    "tests/desktop/specs/character.mjs",
+  ];
+  const local = select(files, { local: true });
+  assert.equal(local.mode, "changed");
+  assert.deepEqual(local.suites, ["character"]);
+  assert.deepEqual(local.localCases, ["character/rig"]);
+  assert.deepEqual(local.checks, [
+    "frontend",
+    "settings-web",
+    "native",
+    "build",
+    "syntax",
+    "selection",
+  ]);
+  assert(local.deferred.includes("character"));
+  assert.deepEqual(select(files, { local: true, noUI: true }).suites, []);
+  assert.deepEqual(select(files, { local: true, noUI: true }).pendingTargets, ["character/rig"]);
+  const ci = select(files);
+  assert.equal(ci.mode, "full");
+  assert.deepEqual(ci.suites, suites);
+  assert(ci.checks.includes("rust") && ci.checks.includes("installer"));
+});
+
+test("local selection keeps non-UI work headless and refuses uncertain expansions", () => {
+  for (const file of [
+    "AGENTS.md",
+    "tools/check.mjs",
+    "tools/test-plan.mjs",
+    "tools/test-suites.mjs",
+    "tests/desktop/wdio.conf.mjs",
+    "tests/desktop/specs/animation.mjs",
+    "apps/pet/src-tauri/src/lib.rs",
+    "apps/pet/vite.config.ts",
+    "apps/pet/src/rig-player.d.ts",
+    "apps/pet/src/sprite-playback.test.ts",
+    "apps/pet/src/settings.css",
+    "art/code-musume/animation/skeletal-lab/base/verify.mjs",
+  ]) {
+    const plan = select([file], { local: true });
+    assert.equal(plan.mode, "changed", file);
+    assert.deepEqual(plan.suites, [], file);
+    assert.deepEqual(plan.localCases, [], file);
+    assert(!plan.checks.includes("rust") && !plan.checks.includes("installer"), file);
+  }
+  const tools = select(["tools/test-plan.mjs", "AGENTS.md"], { local: true });
+  assert.deepEqual(tools.checks, ["selection", "syntax", "docs"]);
+  const images = ["codex-work.webp", "codex-idle.png", "claude-work.webp"].map(
+    (name) => `apps/pet/assets/builtin/${name}`,
+  );
+  assert.deepEqual(select(images, { local: true }).localCases, [
+    "animation/codex",
+    "animation/claude",
+  ]);
+  const mixed = select([...images, "apps/pet/src/rig-runtime.ts"], { local: true });
+  assert.deepEqual(mixed.suites, []);
+  assert.deepEqual(mixed.pendingTargets, ["animation/codex", "animation/claude", "character/rig"]);
+  const unknown = select([...images, "unknown-path"], { local: true });
+  assert.equal(unknown.mode, "review");
+  assert.deepEqual(unknown.reviewFiles, ["unknown-path"]);
+  assert.deepEqual(unknown.suites, []);
+  assert.throws(() => planChanges({ base: "unresolvable-ref", local: true }), /比较基准/);
+});
+
+test("case selection matches literal Mocha IDs and verifies only the matching evidence", () => {
+  for (const bad of [
+    "",
+    "character/rig,",
+    "character/.*",
+    "unknown/rig",
+    "work/dom,character/rig",
+    "restart/prepare",
+    "motion/system",
+  ])
+    assert.throws(() => parseCases(bad));
+  assert.deepEqual(parseCases("character/rig,character/rig"), ["character/rig"]);
+  const match = new RegExp(casePattern("character/rig"));
+  assert(match.test("Actual desktop [character/rig] plays the rig"));
+  assert(!match.test("[character/rig-extra] other"));
+  assert(!match.test("[character/forms] other"));
+  for (const group of standard) {
+    const full = expected([group]);
+    const shots = full.cases.flatMap((id) => expected([group], id).screenshots);
+    assert.deepEqual(shots, full.screenshots);
+  }
+  const one = [{ id: "character/rig", passed: true }];
+  verifyEvidence(["character"], one, [], false, "character/rig");
+  assert.throws(() => verifyEvidence(["character"], one, []));
+  assert.throws(() => verifyEvidence(["character"], one, [], true, "character/rig"));
+  assert.throws(() => verifyEvidence(["character"], [], [], false, "character/rig"));
+  assert.throws(() => verifyEvidence(["character"], [...one, ...one], [], false, "character/rig"));
+  assert.throws(() =>
+    verifyEvidence(
+      ["character"],
+      [{ id: "character/import", passed: true }],
+      [],
+      false,
+      "character/import",
+    ),
+  );
+  assert.throws(() => expected(["animation"], "character/rig"));
 });
 test("union without duplicate tasks, backend does not open local UI", () => {
   const p = select(["crates/core/src/banter/idle.rs", "apps/pet/src-tauri/src/banter_api.rs"]);
@@ -82,6 +212,67 @@ test("fallback and requested suites cannot silently produce a partial pass", () 
     assert.throws(() => parseSuites(value));
   assert.deepEqual(parseSuites("work,animation,work"), ["work", "animation"]);
 });
+test("local plan and runner agree on the exact command without opening a desktop", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "musume-test-commands-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const runner = join(process.cwd(), "tools", "check.mjs");
+  const stub = join(cwd, "record.cjs");
+  const env = {
+    ...process.env,
+    npm_execpath: stub,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null",
+    GITHUB_STEP_SUMMARY: join(cwd, ".test-artifacts", "summary"),
+    GITHUB_OUTPUT: join(cwd, ".test-artifacts", "output"),
+  };
+  const git = (...args) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+  git("init", "-b", "main");
+  writeFileSync(
+    stub,
+    'require("node:fs").appendFileSync("calls", JSON.stringify(process.argv.slice(2)) + "\\n");',
+  );
+  writeFileSync(join(cwd, ".gitignore"), ".test-artifacts/\ncalls\n");
+  git("add", ".");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture");
+  mkdirSync(join(cwd, "apps/pet/src"), { recursive: true });
+  writeFileSync(join(cwd, "apps/pet/src/rig-runtime.ts"), "fixture");
+  const run = (...args) =>
+    execFileSync(process.execPath, [runner, ...args], {
+      cwd,
+      env,
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+  const calls = () =>
+    readFileSync(join(cwd, "calls"), "utf8")
+      .trim()
+      .split("\n")
+      .map((row) => JSON.parse(row));
+  const plan = JSON.parse(run("plan", "--json"));
+  assert.deepEqual(plan.localCases, ["character/rig"]);
+  run("changed");
+  assert.deepEqual(
+    calls().filter(([name]) => name === "test:ui"),
+    [["test:ui", "--case", "character/rig"]],
+  );
+  writeFileSync(join(cwd, "calls"), "");
+  run("changed", "--no-ui");
+  assert.deepEqual(calls(), [["typecheck"], ["test"], ["lint"]]);
+  assert.throws(() => run("ci"), /local selection/);
+  assert.throws(() => run("changed", "--full"));
+  assert.throws(() => run("changed", "--ci"));
+  assert.throws(() => run("changed", "--base", "missing"));
+  assert.deepEqual(calls(), [["typecheck"], ["test"], ["lint"]]);
+  writeFileSync(join(cwd, "calls"), "");
+  writeFileSync(join(cwd, "unknown-path"), "fixture");
+  assert.throws(() => run("changed"), /未分类/);
+  assert.deepEqual(calls(), [["typecheck"], ["test"], ["lint"]]);
+  const ci = JSON.parse(run("plan", "--ci", "--json"));
+  assert.equal(ci.mode, "full");
+  assert.deepEqual(ci.suites, suites);
+  assert(readFileSync(env.GITHUB_OUTPUT, "utf8").includes("installer=true"));
+});
+
 test("Git includes both names, staged and unstaged edits, deletions and untracked paths", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "musume-selection-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -141,7 +332,7 @@ test("Git includes both names, staged and unstaged edits, deletions and untracke
   }
 });
 test("desktop manifest requires all cases and the exact selected screenshot names", () => {
-  assert.equal(expected(standard).cases.length, 23);
+  assert.equal(expected(standard).cases.length, 24);
   assert.equal(expected(standard).screenshots.length, 23);
   for (const suite of suites) {
     const groups = [suite],

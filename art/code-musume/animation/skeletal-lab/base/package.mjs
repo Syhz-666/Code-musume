@@ -1,7 +1,10 @@
 import { readFileSync as read, writeFileSync as write } from "node:fs";
 import pngAssets from "./lab/png-assets.cjs";
 import pngPair from "./lab/png-pair.cjs";
+import registry from "./versions.json" with { type: "json" };
 
+const template = (file) =>
+  read(file, "utf8").replaceAll("__RIG_VERSION__", registry.labels[registry.current]);
 const insert =
   (file, module = false) =>
   () =>
@@ -10,7 +13,7 @@ const insert =
       .replace(module ? "export function makePlayer" : "/*unneeded*/", "function makePlayer");
 write(
   "preview.html",
-  read("viewer.html", "utf8")
+  template("viewer.html")
     .replace("/*ENGINE*/", insert("../build/player.js"))
     .replace("/*SAMPLER*/", insert("material.js"))
     .replace("/*CONTROLLER*/", insert("motion-player.mjs", true))
@@ -19,7 +22,7 @@ write(
 // Keep the atlas out of the rig. Only the offline comparison embeds PNGs.
 write(
   "review.html",
-  read("comparison.html", "utf8")
+  template("comparison.html")
     .replace("/*ENGINE*/", insert("../build/player.js"))
     .replace("/*SAMPLER*/", insert("material.js"))
     .replace("/*PAIR*/", () => pngPair.toString())

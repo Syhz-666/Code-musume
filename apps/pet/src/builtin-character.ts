@@ -1,5 +1,7 @@
 import type { CharacterManifest, Clip } from "@code-musume/protocol";
+import versions from "../../../art/code-musume/animation/skeletal-lab/base/versions.json";
 import attentionUrl from "../assets/builtin/attention.png";
+import rigStillsUrl from "../assets/builtin/base-rig.png";
 import claudeCodexChangeUrl from "../assets/builtin/claude-codex-change.webp";
 import claudeHomewearChangeUrl from "../assets/builtin/claude-homewear-change.webp";
 import claudeIdleUrl from "../assets/builtin/claude-idle.webp";
@@ -32,7 +34,13 @@ export const builtinManifest: CharacterManifest = {
   }),
 };
 export const builtinSpriteUrl = spriteUrl;
+export const RIG_VERSION =
+  versions.labels[String(versions.current) as keyof typeof versions.labels];
+export function isBaseRig(characterId: string, formId: string | null) {
+  return characterId === "builtin" && formId === "base-rig";
+}
 export function builtinAssetUrl(image: string) {
+  if (image === "base-rig.png") return rigStillsUrl;
   if (image === "spritesheet.png") return spriteUrl;
   if (image === "thinking.png") return thinkingUrl;
   if (image === "working.png") return workingUrl;

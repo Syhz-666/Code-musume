@@ -234,6 +234,7 @@ pub fn asset_page(id: &str, form: &str, image: Option<&str>) -> Result<String, S
     };
     let bytes = if id == "builtin" {
         let bytes: &[u8] = match name {
+            "base-rig.png" => include_bytes!("../../assets/builtin/base-rig.png"),
             "spritesheet.png" => include_bytes!("../../assets/builtin/spritesheet.png"),
             "thinking.png" => include_bytes!("../../assets/builtin/thinking.png"),
             "working.png" => include_bytes!("../../assets/builtin/working.png"),
@@ -424,6 +425,28 @@ fn copy_metadata(dir: &Path, target: &Path) -> Result<Option<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn base_rig_allows_manual_and_agent_selection_without_changing_defaults() {
+        let mut config = Config::default();
+        let manifest = crate::validate_config(&config).unwrap();
+        assert_eq!(manifest.name, "代码娘");
+        assert_eq!(manifest.default_form, "default");
+        assert_eq!(manifest.agent_forms["codex"], "codex");
+        assert_eq!(manifest.agent_forms["claude-code"], "claude");
+        assert!(manifest.agent_forms.values().all(|id| id != "base-rig"));
+        config.form_lock = Some("base-rig".into());
+        crate::validate_config(&config).unwrap();
+        assert!(asset("builtin", "base-rig")
+            .unwrap()
+            .starts_with("data:image/png;base64,"));
+        config.form_lock = None;
+        for agent in ["codex", "claude-code"] {
+            config.agent_forms.insert(agent.into(), "base-rig".into());
+            crate::validate_config(&config).unwrap();
+        }
+        config.agent_forms.insert("codex".into(), "missing".into());
+        assert!(crate::validate_config(&config).is_err());
+    }
     #[test]
     fn builtin_pages_have_aligned_states_and_shared_transition_endpoints() {
         let manifest = builtin();

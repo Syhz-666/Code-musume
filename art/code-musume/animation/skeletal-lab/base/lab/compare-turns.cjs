@@ -4,6 +4,7 @@ const { once } = require("node:events");
 const { pathToFileURL } = require("node:url");
 const { resolve } = require("node:path");
 const assert = require("node:assert/strict");
+const { current: revision, labels } = require("../versions.json");
 const ff = (args) => execFileSync("ffmpeg", ["-v", "error", "-xerror", "-y", ...args]);
 async function row(page, version) {
   const file = "checks/turns-" + version + ".mp4";
@@ -38,7 +39,8 @@ async function row(page, version) {
   );
   const closed = once(sink, "close");
   try {
-    await page.evaluate((version) => {
+    const caption = { prior: version === 19, label: labels[version] };
+    await page.evaluate((heading) => {
       const { actor, data } = lab,
         p = makePlayer(actor);
       const canvas = (w, h) => {
@@ -52,7 +54,7 @@ async function row(page, version) {
       const frames = Array.from({ length: 84 }, () =>
         canvas(1280, 480).getContext("2d", { alpha: false, willReadFrequently: true }),
       );
-      const prior = version === 19,
+      const prior = heading.prior,
         ink = prior ? "#8b492b" : "#10665b";
       const font = (size, weight = 500) =>
         weight + " " + size + 'px "Microsoft YaHei UI",sans-serif';
@@ -72,12 +74,12 @@ async function row(page, version) {
           g.textAlign = "left";
           g.fillStyle = ink;
           g.font = font(24, 700);
-          g.fillText(prior ? "V19   校正前" : "V20   校正后", 20, 29);
+          g.fillText(heading.label + (prior ? "   校正前" : "   校正后"), 20, 29);
           g.fillStyle = "#213e5b";
           g.font = font(21, 600);
           g.fillText(
             ["抬手过程中切回待机", "循环接点与半眨眼低点", "持续动作中途切换"][i],
-            228,
+            270,
             29,
           );
           g.textAlign = "right";
@@ -178,7 +180,7 @@ async function row(page, version) {
         }
       };
       window.takeFrame = (n) => frames[n].canvas.toDataURL().split(",")[1];
-    }, version);
+    }, caption);
     for (const section of [0, 1, 2]) {
       await page.evaluate((i) => buildSection(i), section);
       for (let n = 0; n < 84; n++) {
@@ -203,7 +205,7 @@ module.exports = async (current) => {
   } finally {
     await prev.close();
   }
-  const after = await row(current, 20),
+  const after = await row(current, revision),
     out = "review/turns.mp4",
     slow = "review/turns-quarter.mp4";
   ff([
@@ -258,5 +260,7 @@ module.exports = async (current) => {
     assert.equal(+meta.nb_frames, 252);
   }
   ff(["-i", out, "-vf", "select='eq(n,25)'", "-frames:v", "1", "review/turns.png"]);
-  console.log("V19 and V20, 252 frames. Decoded 60 and 15 fps versions match.");
+  console.log(
+    `${labels[19]} and ${labels[revision]}, 252 frames. Decoded 60 and 15 fps versions match.`,
+  );
 };

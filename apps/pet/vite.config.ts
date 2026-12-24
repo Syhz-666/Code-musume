@@ -1,11 +1,48 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+
+const rigSource = (file: string) =>
+  fileURLToPath(new URL(`../../art/code-musume/animation/skeletal-lab/${file}`, import.meta.url));
 
 // Tauri 官方基线 + 双入口（架构设计 §8.2）：pet 首屏只加载 Pixi 不加载表单，settings 反之。
 export default defineConfig({
   plugins: [
     react(),
+    {
+      // Reuse the exact player, sampler and controller from the offline preview.
+      // No embedded HTML or dynamic evaluation of character data.
+      name: "builtin-rig-player",
+      resolveId(id) {
+        if (id === "virtual:rig-player") return "\0rig-player";
+      },
+      load(id) {
+        if (id !== "\0rig-player") return;
+        const source = ["build/player.js", "base/material.js", "base/motion-player.mjs"].map(
+          (file) => {
+            const path = rigSource(file);
+            this.addWatchFile(path);
+            return readFileSync(path, "utf8");
+          },
+        );
+        return [...source, "export { RigPlayer, poseView };"].join("\n");
+      },
+      generateBundle() {
+        for (const file of [
+          "LICENSE",
+          "NOTICE",
+          "LICENSE.delaunator",
+          "LICENSE.robust-predicates",
+        ]) {
+          this.emitFile({
+            type: "asset",
+            fileName: `licenses/bone-2d/${file}.txt`,
+            source: readFileSync(rigSource(`build/${file}`)),
+          });
+        }
+      },
+    },
     {
       name: "desktop-test-bootstrap",
       resolveId(id) {

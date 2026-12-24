@@ -111,7 +111,7 @@ module.exports = async (p, video) => {
       }
       g.restore();
       rig.sampleDirect();
-      frame(440, 72, 400, 300, "当前表情", "骨骼版 14", true);
+      frame(440, 72, 400, 300, "当前表情", data.rigVersion, true);
       g.drawImage(
         rig.el,
         640 - 80 * 3.82,
@@ -124,13 +124,13 @@ module.exports = async (p, video) => {
         260,
       );
       g.restore();
-      frame(860, 72, 400, 612, "全身动作", "基础形象 14", true);
+      frame(860, 72, 400, 612, "全身动作", data.rigVersion, true);
       g.drawImage(rig.el, 80, 0, 1120, 1600, 860, 112, 400, 571.43);
       g.restore();
-      frame(20, 384, 400, 300, "修正前 · " + palm, "骨骼版 13", false);
+      frame(20, 384, 400, 300, "修正前 · " + palm, rig.labels[13], false);
       hand(old, k, 20, 424);
       g.restore();
-      frame(440, 384, 400, 300, "修正后 · " + palm, "骨骼版 14", true);
+      frame(440, 384, 400, 300, "修正后 · " + palm, data.rigVersion, true);
       hand(a, k, 440, 424);
       g.restore();
       for (let j = 0; j < 8; j++) {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "builtin",
-  "name": "代码娘 · 居家睡衣",
+  "name": "代码娘",
   "defaultForm": "default",
   "agentForms": {
     "claude-code": "claude",
@@ -557,6 +557,72 @@
           "column": 0,
           "frames": 106,
           "fps": 24,
+          "looping": false
+        }
+      },
+      "lookRows": false
+    },
+    {
+      "id": "base-rig",
+      "image": "base-rig.png",
+      "cellWidth": 384,
+      "cellHeight": 416,
+      "columns": 4,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "column": 0,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "thinking": {
+          "row": 0,
+          "column": 1,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "working": {
+          "row": 0,
+          "column": 2,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "waiting-permission": {
+          "row": 0,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "notification": {
+          "row": 1,
+          "column": 0,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "done": {
+          "row": 1,
+          "column": 1,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "error": {
+          "row": 1,
+          "column": 2,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "sleeping": {
+          "row": 1,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         }
       },

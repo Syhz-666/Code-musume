@@ -23,7 +23,7 @@ import {
   watchGuide,
   watchProjection,
 } from "./bridge";
-import { builtinAssetUrl, builtinManifest } from "./builtin-character";
+import { builtinAssetUrl, builtinManifest, isBaseRig } from "./builtin-character";
 import { spriteFramePosition } from "./sprite-layout";
 import { SpritePlayback } from "./sprite-playback";
 import { SpriteTransition } from "./sprite-transition";
@@ -84,6 +84,7 @@ function displayedState() {
 }
 function displayFPS() {
   if (!visible || reduced()) return 1;
+  if (rig) return 60;
   const state = displayedState();
   if (
     visualTarget.state !== state ||
@@ -124,6 +125,9 @@ let costumeChange: {
   playback: CostumePlayback;
 } | null = null;
 let characterLoad: Promise<void> | null = null;
+type Rig = Awaited<ReturnType<typeof import("./rig-runtime").loadRig>>;
+let rig: Rig | null = null;
+let rigLoad: AbortController | undefined;
 let wakeDOM = () => {};
 let receiptScheduled = false;
 let acknowledged = "";
@@ -367,6 +371,8 @@ function firstPage(target: CharacterForm, action: string, animate: boolean) {
   return first?.image ?? target.image;
 }
 async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, playCostume = false) {
+  rigLoad?.abort();
+  rigLoad = undefined;
   const previous = form;
   const canPlayChange = playCostume && characterReady && loadedCharacter === p.characterId;
   costumeChange = null;
@@ -392,6 +398,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     m?.forms.find((f) => f.id === m?.defaultForm) ??
     null;
   let selectedForm = target;
+  const wantsRig = isBaseRig(p.characterId, target?.id ?? null);
   const changeKey = `form-to-${target?.id ?? ""}`;
   const changeClip = canPlayChange && previous?.id !== target?.id && previous?.clips[changeKey];
   // Built-in forms share large atlas pages. Decode the incoming pose first.
@@ -407,7 +414,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     }
   }
   const reuseAssets = [...names].every((name) => atlases.has(`${p.characterId}:${name}`));
-  if ((!reuseAssets && !changeClip) || loadedCharacter !== p.characterId) {
+  if ((!reuseAssets && !changeClip && !wantsRig) || loadedCharacter !== p.characterId) {
     if (sprite) sprite.visible = false;
     transition.reset();
     playback.reset();
@@ -445,6 +452,27 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     }
   }
   if (epoch !== loadEpoch) return;
+  let nextRig: Rig | null = null;
+  if (wantsRig && selectedForm) {
+    const controller = new AbortController();
+    rigLoad = controller;
+    try {
+      const runtime = await import("./rig-runtime");
+      if (controller.signal.aborted) return;
+      nextRig = await runtime.loadRig(controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.warn("骨骼加载失败，使用对应状态的静帧", error);
+    }
+    if (epoch !== loadEpoch) {
+      nextRig?.dispose();
+      return;
+    }
+    rigLoad = undefined;
+  }
+  if (rig || wantsRig) transition.reset();
+  rig?.dispose();
+  rig = nextRig;
   clearFrames();
   loadedForm = formKey(p);
   loadingForm = null;
@@ -462,6 +490,12 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     };
   }
   showFallback(!form?.image);
+  if (rig) {
+    if (sprite) sprite.visible = false;
+    const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
+    if (ds) ds.style.display = "none";
+    stageNode.appendChild(rig.canvas);
+  }
   characterReady = true;
   draw();
   app?.render();
@@ -572,7 +606,10 @@ function apply(p: Projection, immediate = false) {
   if (immediate || reduced()) {
     costumeChange = null;
     transition.reset();
-    if (immediate) playback.reset();
+    if (immediate) {
+      playback.reset();
+      rig?.reset();
+    }
   }
   Object.assign(hostNode.dataset, {
     state: p.state,
@@ -616,9 +653,10 @@ async function refreshProjection(repaint = false, immediate = false) {
   else if (repaint) apply(current, immediate);
 }
 function applyAnimationPreview(next: AnimationPreview) {
+  const wasManual = manualPreviewActive();
   animationPreview = next;
   touchUntil = 0;
-  apply(current);
+  apply(current, !!rig && wasManual && !manualPreviewActive());
 }
 function draw() {
   if (!visible) return;
@@ -658,6 +696,39 @@ function draw() {
   if (pet)
     pet.style.transform = `translateY(${animate ? Math.sin(elapsed / 1300) * 2 - jump : 0}px)`;
   if (!form?.image || !characterReady) return;
+  if (rig) {
+    try {
+      rig.canvas.style.top = `${(app ? 5 : 7) - jump}px`;
+      const sample = rig.paint(state, elapsed, animate, manualPreviewActive());
+      poseReady = sample.ready;
+      playbackMoving = !sample.ready;
+      Object.assign(hostNode.dataset, {
+        clip: state,
+        frame: String(sample.frame),
+        frameCount: String(sample.frames),
+        spriteColumn: "",
+        spriteRow: "",
+        animationRunning: String(sample.running),
+        systemReducedMotion: String(motion.matches),
+        configuredReducedMotion: String(config.reducedMotion),
+        segment: sample.state,
+        animationPhase: sample.phase,
+        visualState: sample.state,
+        visualForm: form.id,
+        visualReady: String(visualReady()),
+        blending: String(!sample.ready),
+        atlas: "base.rig",
+      });
+      if (app) app.ticker.maxFPS = displayFPS();
+      submitReceipt();
+      return;
+    } catch (error) {
+      console.warn("骨骼绘制失败，使用对应状态的静帧", error);
+      rig.dispose();
+      rig = null;
+      showFallback(false);
+    }
+  }
   const action =
     animate && !manualPreviewActive() && elapsed < touchUntil && state === "idle" ? "touch" : state;
   const returning = costumeChange?.from.id === visualTarget.formId;
@@ -880,6 +951,9 @@ async function main() {
     "pagehide",
     () => {
       stopped = true;
+      loadEpoch++;
+      rigLoad?.abort();
+      rig?.dispose();
       clearTimeout(domTimer);
       wakeDOM = () => {};
       stop();

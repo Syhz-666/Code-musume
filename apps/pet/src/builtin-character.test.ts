@@ -1,14 +1,49 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { STATE_LABELS } from "@code-musume/protocol";
 import { describe, expect, it } from "vitest";
-import { builtinAssetUrl, builtinManifest, builtinSpriteUrl } from "./builtin-character";
+import {
+  builtinAssetUrl,
+  builtinManifest,
+  builtinSpriteUrl,
+  isBaseRig,
+  RIG_VERSION,
+} from "./builtin-character";
 
 describe("bundled homewear character", () => {
   it("keeps default and agent forms compatible with existing configurations", () => {
     expect(builtinManifest.id).toBe("builtin");
+    expect(builtinManifest.name).toBe("代码娘");
     expect(builtinManifest.defaultForm).toBe("default");
     expect(builtinManifest.agentForms).toEqual({ "claude-code": "claude", codex: "codex" });
-    expect(builtinManifest.forms.map((form) => form.id)).toEqual(["default", "claude", "codex"]);
+    expect(builtinManifest.forms.map((form) => form.id)).toEqual([
+      "default",
+      "claude",
+      "codex",
+      "base-rig",
+    ]);
     expect(builtinSpriteUrl).toContain("spritesheet.png");
+  });
+
+  it("keeps the base rig and its fallback poses in sync with the motion catalog", () => {
+    expect(isBaseRig("imported", "base-rig")).toBe(false);
+    const form = builtinManifest.forms.find((item) => isBaseRig(builtinManifest.id, item.id));
+    if (!form) throw new Error("Missing base rig");
+    expect(builtinAssetUrl(form.image)).toContain("base-rig.png");
+    const bytes = readFileSync(resolve(import.meta.dirname, "../assets/builtin/base.rig"));
+    const data = JSON.parse(gunzipSync(bytes).toString());
+    expect(data.rigVersion).toBe(RIG_VERSION);
+    const states = data.catalog.map((clip: { id: string }) => clip.id);
+    expect([...states].sort()).toEqual(Object.keys(STATE_LABELS).sort());
+    expect(Object.keys(form.clips)).toEqual(states);
+    for (const [index, id] of states.entries()) {
+      expect(form.clips[id]).toMatchObject({
+        row: Math.floor(index / form.columns),
+        column: index % form.columns,
+        frames: 1,
+      });
+    }
   });
 
   it("keeps the shared resolution and non-overlapping clips for all states", () => {

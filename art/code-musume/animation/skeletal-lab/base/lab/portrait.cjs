@@ -88,8 +88,12 @@ function camera() {
     const images = [source, await decode(prior), shot(i, t)];
     const hair = strip === "temple";
     const names = hair
-      ? ["V18  ·  原来的白底", "V20  ·  同一位置", "V20  ·  更换底色"]
-      : ["原片  ·  打包前 PNG", "V18  ·  调整前", "V20  ·  当前骨架"];
+      ? [
+          rig.labels[18] + "  ·  原来的白底",
+          data.rigVersion + "  ·  同一位置",
+          data.rigVersion + "  ·  更换底色",
+        ]
+      : ["原片  ·  打包前 PNG", rig.labels[18] + "  ·  调整前", data.rigVersion + "  ·  当前骨架"];
     const region = {
       lift: [234, 157, 218, 2.31],
       nod: [332, 171, 244, 1.8],

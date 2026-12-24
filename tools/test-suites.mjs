@@ -6,7 +6,7 @@ export const cases = {
   work: ["pixi", "dom", "questions", "concurrent"],
   banter: ["summaries", "transcript", "idle"],
   animation: ["idle", "thinking", "working", "waiting", "codex", "claude", "interrupt"],
-  character: ["forms", "preview", "missing", "atlas", "import"],
+  character: ["forms", "rig", "preview", "missing", "atlas", "import"],
   window: ["subscription", "recreate"],
   restart: ["prepare"],
   motion: ["system"],
@@ -27,12 +27,15 @@ const states = [
   "done",
   "sleeping",
 ];
-export const screenshots = {
-  settings: ["connect", "character", "banter", "preferences", "diagnostics"].map(
+// Keep case-level evidence separate from the full suite's requirements.
+const caseScreenshots = {
+  "settings/navigation": ["connect", "character", "banter", "preferences", "diagnostics"].map(
     (s) => `settings-${s}`,
   ),
-  work: [...["pixi", "dom"].flatMap((r) => states.map((s) => `${r}-${s}`)), "both-restore-codex"],
-  character: ["imported-character"],
+  "work/pixi": states.map((s) => `pixi-${s}`),
+  "work/dom": states.map((s) => `dom-${s}`),
+  "work/concurrent": ["both-restore-codex"],
+  "character/import": ["imported-character"],
 };
 export function parseSuites(value) {
   const groups = value.split(",").map((s) => s.trim());
@@ -40,18 +43,33 @@ export function parseSuites(value) {
     assert(suites.includes(group), `Unknown or empty desktop suite: '${group}'`);
   return suites.filter((s) => groups.includes(s));
 }
-export function expected(groups) {
+export function parseCases(value) {
+  const ids = value.split(",").map((s) => s.trim());
+  const group = ids[0].split("/")[0];
+  assert(standard.includes(group), "Case selection requires a standard desktop suite");
+  const allowed = cases[group].map((id) => `${group}/${id}`);
+  for (const id of ids) assert(allowed.includes(id), `Unknown or mixed desktop case: '${id}'`);
+  return allowed.filter((id) => ids.includes(id));
+}
+export function casePattern(value) {
+  // Only IDs from the manifest reach Mocha, never a user-supplied regexp.
+  return `\\[(?:${parseCases(value).join("|")})\\]`;
+}
+export function expected(groups, only = "") {
   const selected = parseSuites(groups.join(","));
+  const ids = only ? parseCases(only) : selected.flatMap((s) => cases[s].map((id) => `${s}/${id}`));
+  if (only) assert.deepEqual(selected, [ids[0].split("/")[0]], "Wrong suite for case selection");
   return {
-    cases: selected.flatMap((s) => cases[s].map((id) => `${s}/${id}`)),
-    screenshots: selected.flatMap((s) => screenshots[s] ?? []),
+    cases: ids,
+    screenshots: ids.flatMap((id) => caseScreenshots[id] ?? []),
   };
 }
 export function assertSet(actual, wanted, message) {
   assert.deepEqual([...actual].sort(), [...wanted].sort(), message);
 }
-export function verifyEvidence(groups, functional, visuals, review = false) {
-  const plan = expected(groups);
+export function verifyEvidence(groups, functional, visuals, review = false, only = "") {
+  assert(!(only && review), "A case run cannot register screenshot candidates");
+  const plan = expected(groups, only);
   assertSet(
     functional.map((c) => c.id),
     plan.cases,

@@ -171,7 +171,7 @@ export function makePlayer(actor) {
     if (cycling) begin(current);
     else begin(items[0]);
   }
-  function advance(seconds) {
+  function advance(seconds, holdOnce = false) {
     let dt = Math.max(0, seconds);
     while (dt > eps) {
       const tail = current.total;
@@ -215,6 +215,9 @@ export function makePlayer(actor) {
       if (persist) {
         read(current, current.enter);
         laps++;
+      } else if (holdOnce && current.once && goal === current) {
+        // A real completion can outlive its gesture. Wait for the next event.
+        break;
       } else next();
     }
   }
@@ -243,6 +246,9 @@ export function makePlayer(actor) {
     },
     get target() {
       return goal;
+    },
+    get transitioning() {
+      return Boolean(turn || origin || release || current !== goal);
     },
     get laps() {
       return laps;

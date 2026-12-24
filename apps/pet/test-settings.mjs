@@ -113,6 +113,35 @@ try {
       const name = `${id}-${width}x${height}`;
       await page.screenshot({ path: join(out, `${name}.png`), animations: "disabled" });
       assert.deepEqual(issues, [], `${name} clipped or covered controls`);
+      if (id === "character") {
+        assert.equal(
+          await testId("character-select").locator("option:checked").innerText(),
+          "代码娘",
+        );
+        const forms = testId("form-select");
+        const auto = page.locator('select:has(option:text-is("角色包默认"))');
+        assert.equal(await forms.inputValue(), "");
+        assert.equal(await auto.count(), 2);
+        for (const name of ["Claude Code 形态", "Codex 桌面 形态"]) {
+          const agent = page.getByRole("combobox", { name, exact: true });
+          assert.equal(await agent.inputValue(), "");
+          await agent.selectOption({ label: "基础服装" });
+          assert.equal(await agent.inputValue(), "base-rig");
+        }
+        const save = page.getByRole("button", { name: "保存角色选择" });
+        await save.click();
+        await page.getByText("设置已保存", { exact: true }).waitFor();
+        await forms.selectOption({ label: "基础服装" });
+        await page.locator('[data-state="ready"] canvas[aria-label="基础服装"]').waitFor();
+        assert.equal(await page.getByText(/骨架 v|仅限手动选择/).count(), 0);
+        assert.equal(await auto.count(), 0);
+        await forms.selectOption("");
+        for (const agent of await auto.all()) {
+          assert.equal(await agent.inputValue(), "base-rig");
+          await agent.selectOption("");
+        }
+        await save.click();
+      }
       if (id === "preferences") {
         await testId("uninstall").click();
         const modal = page.getByRole("dialog", { name: "确定彻底卸载代码娘？" });

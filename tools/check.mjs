@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkDocs, checkRelease } from "./check-docs.mjs";
@@ -17,22 +17,39 @@ const { values: args } = parseArgs({
     full: { type: "boolean" },
     json: { type: "boolean" },
     ci: { type: "boolean" },
+    "no-ui": { type: "boolean" },
   },
 });
 if (!["plan", "changed", "full", "ci"].includes(action)) throw Error("Unknown check command");
+if ((args.ci || args.full) && action !== "plan") throw Error("--ci and --full are plan flags");
+const local = action === "changed" || (action === "plan" && !args.ci && !args.full && !args.suite);
+if (args["no-ui"] && !local) throw Error("--no-ui is only available for local selection");
 if (args.suite !== undefined && (!args.suite || action !== "plan" || args.full))
   throw Error("Expected a nonempty suite for a manual plan");
 const file = ".test-artifacts/test-plan.json";
 const plan =
   action === "ci"
     ? JSON.parse(readFileSync(file, "utf8"))
-    : planChanges({ ...args, full: args.full || action === "full", manual: args.suite });
+    : planChanges({
+        ...args,
+        full: args.full || action === "full",
+        manual: args.suite,
+        local,
+        noUI: args["no-ui"],
+      });
 const has = (name) => plan.checks.includes(name);
-const chosen = action === "changed" ? plan.localSuites : plan.suites;
-const deferred = plan.suites.filter((s) => !chosen.includes(s));
-if (action === "changed" && has("installer")) deferred.push("installer");
+const chosen = plan.suites;
+const only = local ? plan.localCases : [];
+const deferred = plan.deferred ?? [];
+if (local) {
+  assert(
+    plan.local && chosen.length <= 1 && Boolean(chosen.length) === Boolean(only.length),
+    "本地选测只能运行一个组中明确选中的用例",
+  );
+}
 const tasks = plan.checks.filter((s) => s !== "installer");
 if (action === "ci") {
+  assert(!plan.local, "A local selection cannot be used as a CI plan");
   assert(tasks.length > 0, "Empty CI check list");
   if (plan.mode === "full") {
     const required = planChanges({ full: true });
@@ -44,17 +61,19 @@ const rust = tasks.some((s) =>
   ["rust", "native", "hook", "replay", "core", "production", "smoke"].includes(s),
 );
 const details = [
-  `检查范围 ${plan.mode}`,
+  `检查范围 ${local ? "本地选测" : plan.mode}`,
   ...plan.reasons,
   `检查项 ${plan.checks.join(", ") || "无"}`,
-  `桌面组 ${chosen.join(", ") || "无"}`,
-  `跳过 ${plan.skipped.join(", ") || "无"}`,
-  ...(plan.reviewSettings ? ["真实桌面截图待复核。发布前必须通过真实比对。"] : []),
-  ...(action === "plan" && !args.ci && !args.suite && !args.full
-    ? [`本地选测可自动打开的桌面组 ${plan.localSuites.join(", ") || "无"}`]
+  only.length ? `只运行桌面用例 ${only.join(", ")}` : `桌面组 ${chosen.join(", ") || "无"}`,
+  ...(local && plan.pendingTargets.length
+    ? [`暂缓开窗，按需选取 ${plan.pendingTargets.join(", ")}`]
     : []),
-  ...(deferred.length ? [`交给 GitHub 验证 ${deferred.join(", ")}`] : []),
-  ...(!plan.checks.length && !plan.suites.length ? ["没有发现改动，未执行测试"] : []),
+  `跳过 ${plan.skipped.filter((s) => !deferred.includes(s)).join(", ") || "无"}`,
+  ...(plan.reviewSettings ? ["真实桌面截图待复核。发布前必须通过真实比对。"] : []),
+  ...(deferred.length ? [`由 CI 验证完整范围 ${deferred.join(", ")}`] : []),
+  ...(!plan.files.length && !plan.checks.length && !plan.suites.length
+    ? ["没有发现改动，未执行测试"]
+    : []),
 ];
 if (action !== "ci") {
   mkdirSync(".test-artifacts", { recursive: true });
@@ -103,7 +122,11 @@ const taskLog = [];
 function saveReport() {
   writeFileSync(
     ".test-artifacts/check-results.json",
-    JSON.stringify({ tasks: taskLog, deferred }, null, 2),
+    JSON.stringify(
+      { tasks: taskLog, deferred, plannedCases: only, reviewFiles: plan.reviewFiles },
+      null,
+      2,
+    ),
   );
 }
 // An empty or CI-only selection must never leave an old passing report behind.
@@ -154,6 +177,18 @@ if (has("frontend"))
     pm(["lint"]);
   });
 if (has("tools")) step("测试工具", () => pm(["test:tools"]));
+if (has("selection"))
+  step("选测规则", () => run(process.execPath, ["--test", "tools/test-plan.test.mjs"]));
+if (has("syntax"))
+  step("改动脚本语法", () => {
+    for (const path of plan.syntaxFiles) {
+      if (!existsSync(path)) continue;
+      if (path.endsWith(".json")) JSON.parse(readFileSync(path, "utf8"));
+      else run(process.execPath, ["--check", path]);
+    }
+  });
+if (has("build") && !has("production") && !has("smoke"))
+  step("前端构建", () => pm(["build"], { VITE_E2E: "0" }));
 if (has("settings-web")) step("无窗口设置页", () => pm(["test:settings"]));
 if (has("rust"))
   step("Rust 全量（含固定回放）", () => {
@@ -185,8 +220,14 @@ if (has("smoke") || has("production"))
       `[Console]::InputEncoding=[Text.Encoding]::UTF8; & './tools/smoke.ps1' -BinDir '${target}/debug'`,
     ]);
   });
-if (action !== "ci" && chosen.length)
+if (action !== "ci" && only.length)
+  step(`桌面用例 ${only.join(", ")}`, () => pm(["test:ui", "--case", only.join(",")]));
+else if (action === "full" && chosen.length)
   step("桌面", () => pm(["test:ui", "--suite", chosen.join(",")]));
+if (local && plan.reviewFiles.length) {
+  console.error("存在未分类的改动，需单独复核，未自动扩大为全量测试");
+  process.exitCode = 1;
+}
 if (action === "full")
   step("真实安装与卸载", () => {
     const log = pm(["package:windows"], {}, true);

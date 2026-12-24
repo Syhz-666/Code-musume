@@ -3,6 +3,7 @@ const fs = require("node:fs"),
   path = require("node:path"),
   { spawn } = require("node:child_process");
 const { once } = require("node:events");
+const { current, labels } = require("./versions.json");
 (async () => {
   const browser = await chromium.launch({ channel: "msedge", headless: true });
   try {
@@ -21,6 +22,8 @@ const { once } = require("node:events");
       await p.waitForFunction(() => window.ready || document.getElementById("status").textContent);
       assert.deepEqual(errors, []);
       assert.ok(await p.evaluate(() => window.ready));
+      assert.ok((await p.title()).endsWith(labels[current]));
+      assert.ok((await p.locator(".brand").textContent()).endsWith(labels[current]));
       assert.equal(await p.locator("[data-clip]").count(), 8);
       await p.locator("#scrub").evaluate((el) => {
         el.value = "3.5";
@@ -117,7 +120,7 @@ const { once } = require("node:events");
       ).href + "#review",
     );
     await p.waitForFunction(() => window.ready || document.getElementById("status").textContent);
-    await p.evaluate(async () => {
+    await p.evaluate(async (labels) => {
       const { data, actor: a } = window.lab;
       const el = document.createElement("canvas");
       el.width = 1280;
@@ -135,6 +138,7 @@ const { once } = require("node:events");
         return el;
       };
       window.rig = {
+        labels,
         data,
         a,
         sample,
@@ -150,7 +154,7 @@ const { once } = require("node:events");
         c.drawImage(el, 0, 0, 640, 800);
         return out;
       };
-    });
+    }, labels);
     if (
       mode === "face" ||
       mode === "hand" ||
@@ -317,6 +321,7 @@ const { once } = require("node:events");
     if (mode === "coverage") await require("./neck-coverage.cjs")(p);
     if (mode === "history") await require("./facial-change.cjs")(p);
     if (mode === "desktop-size") await require("./desktop-scale.cjs")(p);
+    if (mode === "export-pet") await require("./lab/desktop-assets.cjs")(p);
     if (mode === "study") await require("./hands-sheet.cjs")(p, browser);
     if (mode === "body13" || mode === "body14")
       await require("./lab/body-rig.cjs")(p, mode.slice(-2));
@@ -356,7 +361,7 @@ const { once } = require("node:events");
         g.textAlign = "right";
         g.fillStyle = "#2a5d73";
         g.font = '600 14px "Segoe UI"';
-        g.fillText("CODE-MUSUME    /    13", gallery.width - 24, 39);
+        g.fillText("CODE-MUSUME    /    " + data.rigVersion, gallery.width - 24, 39);
         g.textAlign = "left";
         g.imageSmoothingQuality = "high";
         for (const [j, { i, sec, url }] of rows.entries()) {
@@ -378,7 +383,7 @@ const { once } = require("node:events");
           g.textAlign = "right";
           g.fillText("原动画", x + w - 10, y + 27);
           g.fillStyle = "#136b65";
-          g.fillText("骨骼版 14", x + 2 * w - 7, y + 27);
+          g.fillText(data.rigVersion, x + 2 * w - 7, y + 27);
           g.textAlign = "left";
           g.fillStyle = "#dee6f1";
           g.fillRect(x, y + 39, 2 * w, h);

@@ -80,7 +80,7 @@ module.exports = async (p, browser) => {
       g.textAlign = "right";
       g.fillStyle = "#2a5d73";
       g.font = '600 14px "Segoe UI"';
-      g.fillText("CODE-MUSUME    /    13", gallery.width - 24, 39);
+      g.fillText("CODE-MUSUME    /    " + rig.data.rigVersion, gallery.width - 24, 39);
       g.textAlign = "left";
       g.imageSmoothingQuality = "high";
       const imgs = [];
@@ -104,9 +104,9 @@ module.exports = async (p, browser) => {
         g.font = '14px "Microsoft YaHei UI"';
         g.fillStyle = "#40618b";
         g.textAlign = "right";
-        g.fillText("修正前  13", x + w - 10, y + 27);
+        g.fillText("修正前  " + rig.labels[13], x + w - 10, y + 27);
         g.fillStyle = "#136b65";
-        g.fillText("修正后  14", x + 2 * w - 7, y + 27);
+        g.fillText("修正后  " + rig.data.rigVersion, x + 2 * w - 7, y + 27);
         for (let n = 0; n < 2; n++) g.drawImage(imgs[n], 0, j * h, w, h, x + n * w, y + 39, w, h);
         g.fillStyle = "#fff";
         g.fillRect(x + w - 1, y + 39, 2, h);

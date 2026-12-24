@@ -112,7 +112,7 @@ describe("Actual desktop event chain and settings", () => {
     writeFileSync(join(runDir, "visual-results.json"), JSON.stringify(visuals, null, 2));
     assertSet(
       visuals.map((v) => v.name),
-      expected(groups).screenshots,
+      expected(groups, process.env.CODE_MUSUME_UI_CASES).screenshots,
       "Missing or duplicate screenshots",
     );
   });

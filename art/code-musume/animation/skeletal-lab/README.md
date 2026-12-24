@@ -1,6 +1,10 @@
-# 代码娘基础骨架实验
+# 代码娘统一动作骨架
 
-这是 PNG 序列迁移分支的基础角色工程。正式桌宠继续从原图集读取服装和动作。这里的 `base/` 是可编辑源文件，`base/art/` 保存原画，`base/source/` 保存动作采样。导出物统一放在工作区的 `artifacts/design/preprocessed/skeletal-lab/`。
+当前采用 **v1.20.0**（原 V20）作为睡衣、Codex 和 Claude Code 共用的动作基准。V1 至 V19 是历史实验，依次登记为 `v0.1.0` 至 `v0.19.0`。这里的版本号仅用于角色骨架，桌宠应用和 Bone 2D 文件格式各自独立编号。
+
+[版本表](base/versions.json)中的 `current` 指向当前工程编号，`labels` 记录每个编号对应的骨架版本。旧目录、采样文件和命令保留原编号，便于重现历史对照。常规构建会在导出根目录生成 `versions.md`，列出本机可用的工程和预览。
+
+这是 PNG 序列迁移分支的基础角色工程。桌宠在「角色与形态」中选择「基础服装」后使用这套骨架，也可在自动切换时按 Agent 选用。这里的 `base/` 是可编辑源文件，`base/art/` 保存原画，`base/source/` 保存动作采样。实验导出物放在工作区的 `artifacts/design/preprocessed/skeletal-lab/`。
 
 ## 本地重建
 
@@ -14,11 +18,13 @@ node art/code-musume/animation/skeletal-lab/build.mjs
 
 [动作说明和扩展测试](base/README.md)里的路径相对于导出目录。对照旧版本、重建审片视频、跟踪原片等扩展任务还需要历史实验或原始预处理帧和项目的 Playwright。仓库保留了重建骨架及独立预览所需的输入，未收录历史版本和中间帧缓存。
 
-## V20 手腕与掌根
+## v1.20.0 手腕与掌根
 
-打开 `base-v20/preview.html`，选择「右手」或「左手」，用慢速查看抬手、持续和收手。左右按角色自身区分。两只手的掌根和前臂共用腕部控制骨。八个状态沿用原有手型、表情和动作时长。正式桌宠仍使用原图集。
+打开 `base-v20/preview.html`，选择「右手」或「左手」，用慢速查看抬手、持续和收手。左右按角色自身区分。两只手的掌根和前臂共用腕部控制骨。八个状态沿用原有手型、表情和动作时长。
 
-在导出目录运行 `node capture.cjs wrist-pixels`，可以逐帧检查双手轮廓。若同级保留 V19 工程，`node capture.cjs wrists --film` 还会生成 `review/wrists.png` 和 `review/wrists.mp4`，并排显示修正前后的手腕和当前全身动作。
+确认预览后，在导出的 `base-v20` 目录运行 `node capture.cjs export-pet`，将完整骨架和八态静帧写入 `apps/pet/assets/builtin/base.rig` 和 `base-rig.png`。这一步使用项目的 Playwright 和本机 Edge。常规构建与验证不会覆盖桌宠素材。
+
+在导出目录运行 `node capture.cjs wrist-pixels`，可以逐帧检查双手轮廓。若同级保留 v0.19.0 工程，`node capture.cjs wrists --film` 还会生成 `review/wrists.png` 和 `review/wrists.mp4`，并排显示修正前后的手腕和当前全身动作。
 
 ## 原片与骨架
 
@@ -32,11 +38,11 @@ node art/code-musume/animation/skeletal-lab/build.mjs
 
 在导出的 `base-v20` 中执行 `node interruptions.mjs --holds`，按每秒 60 帧在入场和持续动作中分别发出切换请求，检查指尖与眼皮。执行 `node capture.cjs video` 导出八段首尾相同的审片视频及全片。动作室 `preview.html` 只在接点显示一次共同姿势。
 
-构建同时将五个 V14 检查脚本复制到与 `base-v20` 同级的 `audit-v20-loop`，只调整待测目录。在那里运行 `node dynamics.mjs`、`node runtime.mjs`、`node arbitrary.mjs` 和 `node render.cjs check`，可在同一尺寸和采样规则下重测 V20。
+构建同时将五个 v0.14.0 检查脚本复制到与 `base-v20` 同级的 `audit-v20-loop`，只调整待测目录。在那里运行 `node dynamics.mjs`、`node runtime.mjs`、`node arbitrary.mjs` 和 `node render.cjs check`，可在同一尺寸和采样规则下重测 v1.20.0。
 
 在 `base-v20` 执行 `node capture.cjs png` 导出同帧对照图，执行 `node capture.cjs png-film` 生成同步全片 `review/png-vs-rig.mp4`。高清眼口测量和历史版本比较见[复现方法](base/README.md)。
 
-## V14 复查记录
+## v0.14.0 复查记录
 
 [逐帧复查页](audit-v14-loop/review.html)记录原版的六段循环、八态换段和中途打断问题。完整构建也会把复查材料放入导出目录的 `audit-v14-loop`，若本地另有同级 `base-v14`，可在那里跳到原动作室。运行该目录的 `node dynamics.mjs`、`node runtime.mjs`、`node arbitrary.mjs` 可重测接点和切换，`node render.cjs check` 在无窗口 Edge 中核对像素。视频分析还需先在原动作目录执行 `node capture.cjs video`。
 

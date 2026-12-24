@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { casePattern } from "../../tools/test-suites.mjs";
 import { saveUiFailure } from "./diagnostics.mjs";
 import { codexTestPipe, systemMotion } from "./environment.mjs";
 
@@ -17,6 +18,7 @@ const port = probe.address().port;
 await new Promise((ok) => probe.close(ok));
 mkdirSync(join(runDir, "logs"), { recursive: true });
 const cases = [];
+const only = process.env.CODE_MUSUME_UI_CASES;
 export const config = {
   runner: "local",
   framework: "mocha",
@@ -35,7 +37,10 @@ export const config = {
   waitforTimeout: 10000,
   // 共享 CI 机器上的渲染尖峰会让 WebView 主线程短暂饿住，表现为随机的
   // execute 脚本超时或控件迟迟不显示；失败位置每次都不同。
-  mochaOpts: { timeout: 90000, retries: 5 },
+  mochaOpts: {
+    timeout: 90000,
+    ...(only ? { grep: casePattern(only), retries: 0 } : { retries: 5 }),
+  },
   services: [
     [
       "tauri",

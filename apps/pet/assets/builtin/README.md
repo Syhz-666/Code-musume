@@ -1,6 +1,8 @@
 # 内置角色图集
 
-`musume.json` 指定居家睡衣、Claude Code 和 Codex 三个形态的图集与动作。桌面应用与浏览器预览使用同一份清单和 PNG／WebP 文件。
+`musume.json` 指定内置角色「代码娘」的形态。在「设置 → 角色与形态 → 形态」可直接选「基础服装」。选择「自动切换」时，也可分别为 Claude Code 和 Codex 桌面指定「基础服装」。选择「角色包默认」即可恢复各自的原有服装。
+
+「基础服装」的内部标识为 `base-rig`，八态动作跟随工作状态或手动预览。桌宠按需加载 `base.rig`（gzip 压缩的完整骨架数据），用与[骨架预览](../../../../art/code-musume/animation/skeletal-lab/README.md)相同的播放器实时绘制。`base-rig.png` 提供设置页预览和 WebGL 2 不可用时的八态静帧。基础服装没有单独的换装动画。
 
 Claude Code 的八态使用 `claude-idle.webp`、`claude-thinking.webp`、`claude-work.webp`、`claude-reactions.webp`、`claude-rest.webp` 和 `claude-sleeping.webp`。与睡衣、Codex 的四个换装方向分别取自独立原片，打包于 `claude-homewear-change.webp` 和 `claude-codex-change.webp`。持有设计母图和原片时，可用 `python tools/build-claude-atlas.py --install` 重建。
 

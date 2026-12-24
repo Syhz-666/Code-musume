@@ -30,7 +30,7 @@ module.exports = async (p) => {
       };
       txt("同一时刻的表情", 21, 40, "#15304d", 26, 650);
       txt(
-        "每组从左到右为睡衣原动画、第 13 版、第 14 版。特写以眼睛中间为中心，保留实际头部倾角。",
+        `每组从左到右为睡衣原动画、${rig.labels[13]}、${rig.data.rigVersion}。特写以眼睛中间为中心，保留实际头部倾角。`,
         21,
         70,
         "#466687",
@@ -46,8 +46,8 @@ module.exports = async (p) => {
         g.fill();
         txt(s.label, x + 12, y + 27, "#1a3a62", 17, 650);
         txt(q.sec.toFixed(2) + " s", x + 220, y + 27, "#5e7893", 15, 400, "right");
-        txt("第 13 版", x + 261, y + 27, "#637c95", 16, 550);
-        txt("第 14 版", x + 490, y + 27, "#19766d", 16, 650);
+        txt(rig.labels[13], x + 261, y + 27, "#637c95", 16, 550);
+        txt(rig.data.rigVersion, x + 490, y + 27, "#19766d", 16, 650);
         const orig = new Image();
         orig.src = "data:image/png;base64," + q.src;
         await orig.decode();

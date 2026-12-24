@@ -1,11 +1,12 @@
 import type { CharacterForm } from "@code-musume/protocol";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "./bridge";
-import { builtinAssetUrl } from "./builtin-character";
+import { builtinAssetUrl, isBaseRig } from "./builtin-character";
 import { Icon } from "./settings-art";
 import { spriteFramePosition } from "./sprite-layout";
 
 export function formName(characterId: string, id: string) {
+  if (isBaseRig(characterId, id)) return "基础服装";
   if (characterId === "builtin") {
     if (id === "default") return "居家睡衣";
     if (id === "claude") return "Claude 形态";

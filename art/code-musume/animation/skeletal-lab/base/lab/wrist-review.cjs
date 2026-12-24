@@ -56,6 +56,7 @@ module.exports = async (page) => {
     const info = await page.evaluate(
       async ({ prior, film, times }) => {
         const { actor, data } = window.lab;
+        const captions = [rig.labels[19] + "   调整前", data.rigVersion + "   调整后"];
         const bytes = Uint8Array.from(atob(prior), (c) => c.charCodeAt(0));
         const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
         const old = await new Response(stream).json();
@@ -152,7 +153,7 @@ module.exports = async (page) => {
               k === ".r" ? 4.38 : 3.85,
               k === ".r" ? 0 : 8,
             );
-            text(sheet, i ? "V20   调整后" : "V19   调整前", x, y + 262, 17, i ? mint : desc);
+            text(sheet, captions[i], x, y + 262, 17, i ? mint : desc);
             text(sheet, angle, x + 288, y + 262, 18, i ? mint : desc, 600, "right");
           }
         }
@@ -181,13 +182,13 @@ module.exports = async (page) => {
               "right",
             );
             box(g, 0, 56, (1440 * (j + 1)) / N, 4, "#25ad99");
-            text(g, "V20   全身", 20, 85, 19, mint);
+            text(g, data.rigVersion + "   全身", 20, 85, 19, mint);
             box(g, 20, 106, 424, 734, "#fff");
             body.draw(actor, { x: 0, y: 362, zoom: 0.89 });
             g.drawImage(full, 20, 106);
             for (const i of [0, 1]) {
               const x = i ? 948 : 460;
-              text(g, i ? "V20   调整后" : "V19   调整前", x, 85, 19, i ? mint : desc);
+              text(g, captions[i], x, 85, 19, i ? mint : desc);
               for (const [u, k] of [".r", ".l"].entries()) {
                 const y = 106 + u * 373;
                 const angle = focus(g, i, k, x, y, 472, 320, 2.7);

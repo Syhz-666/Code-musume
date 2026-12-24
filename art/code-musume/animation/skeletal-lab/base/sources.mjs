@@ -22,6 +22,8 @@ const w = 192,
   n = 6;
 const record = {};
 for (const form of forms) {
+  // Rig posters are derived output, not a reference animation.
+  if (form.id === "base-rig") continue;
   const cache = new Map();
   const get = (name, t) => {
     const c = form.clips[name],

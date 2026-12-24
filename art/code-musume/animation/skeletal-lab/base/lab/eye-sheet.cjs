@@ -1,6 +1,7 @@
 // Blink review at the registered source times. Each exposure and render
 // has already had its own head translation and roll removed by the profiler.
 const fs = require("node:fs");
+const { current } = require("../versions.json");
 module.exports = async (page) => {
   const {
     pts,
@@ -29,7 +30,7 @@ module.exports = async (page) => {
     );
     return { n: j, i, t: pts[j].t, caption, frames: [] };
   });
-  for (const v of ["reference", 14]) {
+  for (const v of ["reference", current]) {
     const fd = fs.openSync("lab/eyes-" + v + ".rgb", "r"),
       src = Buffer.alloc(3 * w * h);
     for (const { n, frames } of shots) {
@@ -68,7 +69,7 @@ module.exports = async (page) => {
         c.fill();
         text(col ? "其余七态" : "思考中", x + 20, 122, 22, "#234368", 650);
         text("睡衣原动画", x + 300, 121, 19, "#54718e", 550, "center");
-        text("基础骨架 V14", x + 592, 121, 19, "#146f66", 600, "center");
+        text("基础骨架 " + rig.data.rigVersion, x + 592, 121, 19, "#146f66", 600, "center");
         for (let row = 0; row < 7; row++) {
           const { i, t, caption, frames } = shots[row + col * 7];
           const y = 144 + 147 * row;

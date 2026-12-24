@@ -22,9 +22,11 @@ import { bindHands, fingerRig } from "./hands.mjs";
 import { frontPoint, sidePoint } from "./head-space.mjs";
 import { catalog, makeMotion } from "./motions.mjs";
 import { faceMaterials, neckMaterial } from "./surface.mjs";
+import registry from "./versions.json" with { type: "json" };
 import { foreBand, shaftShare } from "./wrist.mjs";
 
-const name = "Code-musume • 原画 20 · 八态动作";
+const rigVersion = registry.labels[registry.current];
+const name = `Code-musume • 基础骨架 ${rigVersion} · 八态动作`;
 const skin = { ...newSkin("default"), id: "base" };
 const doc = {
   name,
@@ -1132,7 +1134,7 @@ const issues = validateProject(project);
 if (issues.length) console.log(issues.slice(0, 6));
 assert.deepEqual(issues, []);
 const packed = JSON.stringify(
-  { bone2d: 1, project, images, ui: { camera: { x: 0, y: 351, zoom: 0.82 } } },
+  { bone2d: 1, rigVersion, project, images, ui: { camera: { x: 0, y: 351, zoom: 0.82 } } },
   (k, v) => (typeof v === "number" ? +v.toFixed(9) : v),
 );
 const restored = JSON.parse(packed);
@@ -1140,6 +1142,7 @@ assert.deepEqual(validateProject(migrateProject(restored.project)), []);
 write("musume-base.bone2d", packed);
 const data = {
   bone2d: 1,
+  rigVersion,
   name,
   skeleton: restored.project.skeleton,
   images,

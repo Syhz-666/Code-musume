@@ -4,9 +4,18 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createCharacter, meshWorldVertices, validateProject } from "../build/helpers.mjs";
 import { checkWrists, inspectWrist, recordWrist } from "./lab/wrist-audit.mjs";
 import { makePlayer } from "./motion-player.mjs";
+import registry from "./versions.json" with { type: "json" };
 
 const data = JSON.parse(readFileSync("checks/character.json")),
   file = JSON.parse(readFileSync("musume-base.bone2d"));
+const rigVersion = registry.labels[registry.current];
+assert.match(rigVersion, /^v\d+\.\d+\.\d+$/);
+assert.equal(file.rigVersion, rigVersion);
+assert.equal(data.rigVersion, rigVersion);
+assert.equal(file.project.version, 1, "Bone 2D format version");
+assert.equal(data.name, file.project.name);
+assert.equal(data.name, data.skeleton.name);
+assert(data.name.includes(rigVersion));
 assert.deepEqual(validateProject(file.project), []);
 assert.deepEqual(data.skeleton, file.project.skeleton);
 assert.deepEqual(data.images, file.images);
@@ -151,6 +160,7 @@ const diff = (v, w) => {
   return max;
 };
 const report = {
+  rigVersion,
   bind,
   hairSamples: checkHair(),
   bones: sk.bones.length,
@@ -296,6 +306,19 @@ function check(s) {
     player.advance(1.1);
     assert.equal(player.state.id, "idle");
   } else if (s.once) {
+    // A long-lived real state holds the last pose without looping. The next
+    // event leaves it immediately, while an early event waits for the ending.
+    player.seek(s.id, s.poster);
+    player.advance(s.total, true);
+    assert.equal(player.state.id, s.id);
+    assert(!player.transitioning);
+    const end = snap();
+    player.advance(0.5, true);
+    assert.equal(diff(end, snap()), 0);
+    player.change("idle");
+    assert(player.transitioning);
+    player.advance(0.04, true);
+    assert.equal(player.state.id, "idle");
     player.seek(s.id, s.poster);
     player.change("working");
     player.change("thinking");

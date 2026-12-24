@@ -10,9 +10,11 @@ import {
   manualPet,
   nativeInvoke,
   pet,
+  refreshWindow,
   runDir,
   screenshot,
   selectWindow,
+  setRendererConfig,
   tab,
 } from "../helpers.mjs";
 
@@ -47,6 +49,84 @@ export function register() {
     await choose('[data-testid="form-select"]', "");
     await (await browser.$("button=保存角色选择")).click();
     await pet({ form: "codex" });
+  });
+  it("[character/rig] follows work in either renderer when the base outfit is selected", async () => {
+    const config = { ...(await nativeInvoke("get_config")), reducedMotion: false };
+    for (const renderer of ["pixi", "dom"]) {
+      await selectWindow("settings");
+      await nativeInvoke("reset_sessions");
+      await setRendererConfig({ ...config, renderer });
+      await pet({ renderer, form: "default", state: "idle" });
+      assert.equal(await browser.execute(() => !!document.querySelector(".rig-pet")), false);
+      await refreshWindow("settings");
+      await tab("角色与形态");
+      await choose('[data-testid="form-select"]', "base-rig");
+      await (await browser.$("button=保存角色选择")).click();
+      const live = {
+        form: "base-rig",
+        atlas: "base.rig",
+        animationRunning: true,
+        visualReady: true,
+      };
+      await pet({ ...live, renderer, visualState: "idle" });
+      await hook(cx, "UserPromptSubmit");
+      await pet({ ...live, agent: cx, visualState: "thinking", animationPhase: "loop" });
+      await browser.waitUntil(() =>
+        browser.execute(() => {
+          const canvas = document.querySelector("canvas.rig-pet");
+          return canvas?.width > 0 && Number(document.querySelector("#app").dataset.frame) > 90;
+        }),
+      );
+      writeFileSync(
+        join(runDir, `rig-${renderer}.png`),
+        Buffer.from(await browser.takeScreenshot(), "base64"),
+      );
+      await selectWindow("settings");
+      await nativeInvoke("set_animation_preview_enabled", { enabled: true });
+      for (const state of [
+        "idle",
+        "working",
+        "waiting-permission",
+        "notification",
+        "done",
+        "error",
+        "sleeping",
+      ]) {
+        await selectWindow("settings");
+        await nativeInvoke("set_animation_preview_state", { state });
+        await manualPet(state, "thinking");
+        await browser.waitUntil(() =>
+          browser.execute((target) => {
+            const d = document.querySelector("#app").dataset;
+            return (
+              d.visualState === target &&
+              d.visualReady === "true" &&
+              d.atlas === "base.rig" &&
+              d.animationRunning === "true"
+            );
+          }, state),
+        );
+      }
+      await selectWindow("settings");
+      await nativeInvoke("set_animation_preview_enabled", { enabled: false });
+      await pet({ ...live, visualState: "thinking", animationMode: "real" });
+      await selectWindow("settings");
+      await nativeInvoke("set_config", {
+        config: { ...config, renderer, formLock: "base-rig", reducedMotion: true },
+      });
+      await hook(cx, "PreToolUse", { tool_use_id: "rig-work" });
+      await pet({
+        form: "base-rig",
+        visualState: "working",
+        animationRunning: false,
+        animationPhase: "still",
+      });
+      await tab("角色与形态");
+      await choose('[data-testid="form-select"]', "");
+      await (await browser.$("button=保存角色选择")).click();
+      await pet({ agent: cx, form: "codex", visualForm: "codex" });
+      assert.equal(await browser.execute(() => !!document.querySelector(".rig-pet")), false);
+    }
   });
   it("[character/preview] manually previews all eight states without overriding real work in either renderer", async () => {
     await selectWindow("settings");
