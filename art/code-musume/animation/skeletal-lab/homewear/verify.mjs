@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { makePlayer } from "../base/motion-player.mjs";
-import { createCharacter } from "../build/helpers.mjs";
+import { createCharacter, meshWorldVertices } from "../build/helpers.mjs";
 import { example, out } from "./build.mjs";
 import { dress } from "./garment.mjs";
 
@@ -25,6 +25,18 @@ const model = dress(createCharacter(rig)),
 const costume = model.skeleton.slots.filter((v) => v.data.id.startsWith("pj."));
 assert.ok(costume.length > 0);
 const slots = new Map(model.skeleton.slots.map((v) => [v.data.id, v]));
+const neckSlot = slots.get("neck");
+const neckMesh = model.skeleton.slotAttachment(neckSlot);
+const neckVertices = new Float32Array(2 * neckMesh.vertexCount);
+const neckEdge = [406, 653].map((x) =>
+  neckMesh.uvs.findIndex(
+    (u, i) =>
+      i % 2 === 0 &&
+      Math.round(u * neckMesh.width) === x &&
+      Math.round(neckMesh.uvs[i + 1] * neckMesh.height) === 275,
+  ),
+);
+assert.ok(neckEdge.every((i) => i >= 0));
 // The whole torso survives a wardrobe change, with all its original bone
 // influences. Neither side of the neck joint may sample the old outfit.
 const torso = Buffer.from(rig.images.torso.split(",")[1], "base64");
@@ -69,19 +81,37 @@ function checkPose() {
     assert.equal(v.deform.length, model.skeleton.slotAttachment(v).deformLength);
     assert.ok(v.color[3] >= 0 && v.color[3] <= 1);
   }
+  meshWorldVertices(model.skeleton, neckSlot, neckMesh, neckSlot.deform, neckVertices);
   for (const side of [".r", ".l"]) {
     let transmission = 1;
     const order = model.skeleton.drawOrder;
     const panel = slots.get("pj.blouse" + side);
+    const back = slots.get(panel.data.id + ".back");
+    assert.ok(
+      order.indexOf(back) >= 0 && order.indexOf(back) < order.indexOf(neckSlot),
+      "Back collar crosses the neck",
+    );
+    assert.equal(back.deform, panel.deform, "Collar layers separated");
+    const front = model.skeleton.slotAttachment(panel).triangles;
+    const join = 2 * front[0];
+    const anchor = neckEdge[side === ".r" ? 0 : 1];
+    const root = model.skeleton.bones[0];
+    assert.ok(
+      Math.hypot(
+        panel.deform[join] + root.worldX - neckVertices[anchor],
+        panel.deform[join + 1] + root.worldY - neckVertices[anchor + 1],
+      ) < 1,
+      "Lapel slipped off the neck contour",
+    );
     const shade = slots.get("pj.shade" + side);
     assert.ok(
       order.indexOf(slots.get("top")) < order.indexOf(shade) &&
         order.indexOf(shade) < order.indexOf(panel),
       "Lapel shadow must be between torso and blouse",
     );
-    // In each rectangular grid the first quad's last index starts row two.
+    // The front starts partway down the shared collar grid.
     const shadeStride = 2 * model.skeleton.slotAttachment(shade).triangles[5];
-    const panelStride = 2 * model.skeleton.slotAttachment(panel).triangles[5];
+    const panelStride = 2 * (front[5] - front[0]);
     assert.ok(shadeStride > 0 && panelStride > 0);
     for (let i = 0, p = 0; i < shade.deform.length; i += shadeStride, p += panelStride) {
       assert.equal(shade.deform[i], panel.deform[p], "Shadow drifted away from collar");
@@ -106,7 +136,7 @@ function checkPose() {
 function snapshot() {
   const values = [];
   for (const slot of costume) {
-    if (!slot.data.id.match(/\.cap|\.rim|\.inside/)) {
+    if (!slot.data.id.match(/\.cap|\.rim|\.inside|\.back/)) {
       values.push(slot.color[3]);
       if (!slot.data.id.match(/sleeve\.[rl][123]/)) values.push(...slot.deform);
     }

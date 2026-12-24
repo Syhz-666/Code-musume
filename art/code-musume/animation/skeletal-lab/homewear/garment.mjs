@@ -54,15 +54,18 @@ const sides = [
   [".l", 1],
 ];
 const shirtRows = [
-  104, 115, 120, 127, 135, 145, 158, 170, 183, 197, 210, 225, 240, 252, 258, 266, 280, 310, 350,
-  390, 430, 480, 520, 550, 575, 600,
+  104, 115, 120, 125, 127, 135, 145, 158, 170, 183, 197, 210, 225, 240, 252, 258, 266, 280, 310,
+  350, 390, 430, 480, 520, 550, 575, 600,
 ];
+// Above this stroke the pink atlas depicts the back of the collar.
+const collarJoin = shirtRows.indexOf(125);
 // Follow the ink on each lapel individually. The V is asymmetric in the
 // drawing. Treating it as a mirrored cut used to clip the viewer-left line.
 const neckline = [
   [326, 408],
   [326, 408],
   [323, 411],
+  [320, 415],
   [318, 417],
   [314, 421],
   [313, 422],
@@ -130,7 +133,8 @@ export function installGarment(rig, png) {
   for (const slot of s.slots) {
     if (/^(shorts$|thigh\.|shin\.|upper\.|fore\.)/.test(slot.id)) slot.attachment = null;
   }
-  const under = [],
+  const back = [],
+    under = [],
     body = [],
     arms = [],
     cuffs = [];
@@ -176,6 +180,10 @@ export function installGarment(rig, png) {
         hidden: false,
       });
     }
+    if (id.startsWith("pj.blouse")) {
+      place(id + ".back", back, 0, collarJoin);
+      return place(id, body, collarJoin);
+    }
     if (!id.startsWith("pj.sleeve")) return place(id, body);
     // The fourth sleeve has a visible cuff lining behind the hand. Split
     // along the upper lip: only the outer cotton occludes the wrist.
@@ -185,6 +193,11 @@ export function installGarment(rig, png) {
     place(id + ".rim", cuffs, 73, lip);
     if (id.endsWith("3")) place(id + ".inside", arms, lip, h);
   });
+  s.slots.splice(
+    s.slots.findIndex((v) => v.id === "neck"),
+    0,
+    ...back,
+  );
   s.slots.splice(
     s.slots.findIndex((v) => v.id === "head-face"),
     0,
@@ -203,11 +216,37 @@ export function installGarment(rig, png) {
   s.slots = s.slots.filter((v) => !locks.includes(v)).concat(locks);
 }
 
+// Bind to a painted landmark on either side of the actual weighted neck.
+// The head bone follows the face, which can tilt independently of the throat.
+function collarAnchor(skeleton, neck, u, inset) {
+  const { src, uvs, width, height } = skeleton.slotAttachment(neck);
+  const index = uvs.findIndex(
+    (x, i) => i % 2 === 0 && Math.round(x * width) === u && Math.round(uvs[i + 1] * height) === 275,
+  );
+  if (index < 0) throw Error("Missing neck landmark " + u);
+  const bones = new Map(skeleton.bones.map((b) => [b.data.id, b]));
+  const weights = src.weights[index / 2].map(([id, x, y, w]) => [bones.get(id), x, y, w]);
+  const root = skeleton.bones[0];
+  return () => {
+    let x = inset,
+      y = 729;
+    for (const [b, dx, dy, w] of weights) {
+      x += w * (b.a * dx + b.b * dy + b.worldX - root.worldX);
+      y -= w * (b.c * dx + b.d * dy + b.worldY - root.worldY);
+    }
+    return [x, y];
+  };
+}
+
 // All length units below are the reference skeleton's model pixels, Y down.
 // Evaluate from the final pose, including the player's mid-gesture blends.
 export function dress(actor) {
   const slots = new Map(actor.skeleton.slots.map((slot) => [slot.data.id, slot]));
   const root = actor.skeleton.bones[0];
+  const anchors = {
+    ".r": collarAnchor(actor.skeleton, slots.get("neck"), 406, 0.45),
+    ".l": collarAnchor(actor.skeleton, slots.get("neck"), 653, -0.85),
+  };
   const bone = (id) => {
     const b = actor.bone(id);
     return [b.x - root.worldX, 729 - (b.y - root.worldY)];
@@ -233,11 +272,6 @@ export function dress(actor) {
       waist = bone("waist"),
       neck = bone("neck");
     const spine = [hips, waist, bone("chest"), neck];
-    const head = bone("head");
-    const tuck = 0.26 * (head[0] - neck[0]);
-    // The projected throat shortens as the head dips. Let just the rear
-    // corners of the collar follow it, leaving the button placket alone.
-    const nod = smooth(45, 38.5, neck[1] - head[1]);
     const legs = sides.map(([k]) => [bone("thigh" + k), bone("shin" + k), bone("ankle" + k)]);
     grid("pj.trousers", (u, t) => {
       const d = (698 + 370 * u - 888) * 0.469;
@@ -253,8 +287,11 @@ export function dress(actor) {
     });
     for (const [k, s] of sides) {
       const arm = bone("arm" + k);
+      const [cx, cy] = anchors[k]();
+      const seam = shirtX(s, 0, collarJoin);
       const blouse = grid("pj.blouse" + k, (u, _t, j) => {
-        const dx = s * (shirtX(s, u, j) - 367) * 0.413;
+        const texX = shirtX(s, u, j);
+        const dx = s * (texX - 367) * 0.413;
         const row = shirtRows[j];
         const y = 294 + (row - 104) * 0.431;
         const level = Math.min(3, Math.max(0, y < 380 ? 2 + (380 - y) / 68 : (474 - y) / 47));
@@ -262,19 +299,29 @@ export function dress(actor) {
         const lift = y0 - interpolate([[474], [427], [380], [312]], level)[0];
         const shoulder = smooth(14, 58, dx) * (1 - smooth(320, 393, y));
         const flare = 1 + 0.15 * smooth(120, 173, row) * (1 - smooth(350, 525, row));
-        const collar = (1 - smooth(137, 206, row)) * (1 - smooth(20, 45, dx));
+        // Let the inner edge round off into the V. Changing its width as
+        // abruptly as its height would kink the curved fold at row 170.
+        const collar = 1 - smooth(22, 51, dx);
         return [
-          s * dx * flare +
-            mix(x0, arm[0] - 59 * s, shoulder * 0.78) +
-            collar * (tuck - (2.25 + nod) * s),
-          y + mix(lift, arm[1] - 325, shoulder) + (1.7 + 0.85 * nod) * collar,
+          mix(
+            s * dx * flare + mix(x0, arm[0] - 59 * s, shoulder * 0.78),
+            cx + (texX - seam) * 0.413,
+            collar * (1 - smooth(136, 225, row)),
+          ),
+          mix(
+            y + mix(lift, arm[1] - 325, shoulder),
+            cy + (row - shirtRows[collarJoin]) * 0.431,
+            collar * (1 - smooth(127, 174, row)),
+          ),
         ];
       });
+      slots.get("pj.blouse" + k + ".back").deform = blouse;
       const stride = 2 * (grids.get("pj.blouse" + k).w + 1);
       grid("pj.shade" + k, (u, _t, j) => {
         const x = blouse[j * stride],
           y = 729 - blouse[j * stride + 1];
-        const falloff = smooth(118, 148, shirtRows[j]) * (1 - smooth(204, 252, shirtRows[j]));
+        const falloff =
+          smooth(shirtRows[collarJoin], 148, shirtRows[j]) * (1 - smooth(204, 252, shirtRows[j]));
         return [x - s * u * 4.3 * falloff, y];
       });
       const wrist = bone("wrist" + k),

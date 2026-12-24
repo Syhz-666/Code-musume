@@ -17,6 +17,7 @@ export async function film(page, out) {
       view = poseView(check);
     const mask = canvas(384, 800).getContext("2d", { willReadFrequently: true });
     const coverage = new Map();
+    const collar = { checked: 0, maxExcess: 0 };
     function inspect(i, t) {
       const sk = actor.skeleton,
         order = sk.drawOrder;
@@ -56,11 +57,37 @@ export async function film(page, out) {
       );
       sample(joins, "throat", "neck", -14, 14, -9, 6);
       sample(joins, "collar", "neck", -28, 28, 0, 48);
-      // Follow the sloping upper edge too. Once a column meets the opaque
-      // collar, it must stay filled all the way down to the chest.
       const neck = actor.bone("neck");
       const cx = Math.round(192 + neck.x),
         cy = Math.round(751 - neck.y);
+      // A rear tab over the throat is fully opaque too. Compare the actual
+      // colours with the bare neck just above each front lapel instead.
+      const skin = render((id) => id === "neck");
+      for (const side of [".r", ".l"]) {
+        const panel = sk.slots.find((s) => s.data.id === "pj.blouse" + side);
+        const start = sk.slotAttachment(panel).triangles[0] * 2;
+        const edge = Math.floor(751 - sk.bones[0].worldY - panel.deform[start + 1]);
+        const sign = side === ".r" ? -1 : 1;
+        let count = 0;
+        for (let y = edge - 5; y < edge; y++) {
+          for (let dx = 8; dx <= 23; dx++) {
+            const offset = 4 * (cx + sign * dx + 384 * y);
+            // The painted neck has alpha 253 even in the interior. A layer
+            // behind it can change a channel by at most the uncovered share.
+            const alpha = skin[offset + 3];
+            if (alpha < 250) continue;
+            count++;
+            for (let c = offset; c < offset + 3; c++) {
+              const excess = Math.abs(joins[c] - skin[c]) - (255 - alpha);
+              if (excess > collar.maxExcess)
+                Object.assign(collar, { maxExcess: excess, i, t, side });
+            }
+          }
+        }
+        if (!count) throw Error("Empty collar sample " + side);
+        collar.checked += count;
+      }
+      // Once a column meets the opaque collar it must stay filled down to the chest.
       for (let dx = -28; dx <= 28; dx++) {
         let dy = -14;
         while (dy < 0 && joins[(cx + dx + 384 * (cy + dy)) * 4 + 3] < 230) dy++;
@@ -122,7 +149,7 @@ export async function film(page, out) {
         last: diff(first, still(i, total)),
         loop: diff(still(i, enter), still(i, enter + hold)),
       }));
-      return { coverage: Object.fromEntries(coverage), boundaries };
+      return { coverage: Object.fromEntries(coverage), collar, boundaries };
     };
     return pair.catalog.map((s) => ({ id: s.id, total: s.total, frames: s.frames.length }));
   });
@@ -197,6 +224,7 @@ export async function film(page, out) {
   console.log(report);
   assert.equal(Number(stream.nb_frames), total);
   assert.equal(stream.r_frame_rate, "60/1");
+  assert.ok(report.collar.maxExcess <= 1, JSON.stringify(report.collar));
   for (const [i, b] of report.boundaries.entries()) {
     assert.equal(b.seen, clips[i].frames);
     for (const diff of [b.first, b.last, b.loop]) assert.equal(diff.changed, 0, JSON.stringify(b));
