@@ -29,7 +29,7 @@ module.exports = async (p) => {
     assert(n >= 0 && Math.abs(t - pts[n].t) < 0.001, "missing pose " + label);
     return { n, label, t: pts[n].t, images: [] };
   });
-  for (const name of ["reference", 19]) {
+  for (const name of ["reference", 20]) {
     const file = openSync("lab/eyes-" + name + ".rgb", "r"),
       bytes = Buffer.alloc(w * h * 3);
     try {

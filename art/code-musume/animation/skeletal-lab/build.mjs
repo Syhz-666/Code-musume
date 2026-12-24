@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const version = 19;
+const version = 20;
 const here = fileURLToPath(new URL(".", import.meta.url));
 const lab = resolve(here, "../../../../artifacts/design/preprocessed/skeletal-lab");
 const isolated = process.argv.includes("--verify");

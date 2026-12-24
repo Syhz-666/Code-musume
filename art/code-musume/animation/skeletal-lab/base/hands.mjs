@@ -11,6 +11,7 @@ import {
   smooth,
 } from "./hand-model.mjs";
 import { keyBeats, keyPhase } from "./keyboard.mjs";
+import { palmBand } from "./wrist.mjs";
 
 const squared = (x) => x * x;
 const id = (k, i, j) => digits[i] + (j + 1) + k;
@@ -71,13 +72,9 @@ export function fingerRig(k, s, { newBone, doc }) {
 // its centre line, with a radial residual in palm space. Thus perspective
 // foreshortens the length without also narrowing the finger.
 function influences(u, v, chains, k, s) {
-  if (v < 0.001) return [["wrist" + k, 0, s * u, 1]];
+  if (v <= 6) return palmBand(k, Math.max(0, v), s * u);
   const w = smooth(1, 12, v);
-  if (v <= 6)
-    return [
-      ["wrist" + k, v, s * u, 1 - w],
-      ["palm" + k, v - 7, s * u, w],
-    ].filter((p) => p[3] > 0);
+
   const options = [];
   for (const [i, { pts }] of chains.entries()) {
     for (let j = 0; j < 3; j++) {
@@ -110,7 +107,12 @@ function influences(u, v, chains, k, s) {
     y = (s * a) / (1 - direct);
   if (w < 1) inf.push(["wrist" + k, x, y, (1 - direct) * (1 - w)]);
   inf.push(["palm" + k, x - 7, y, (1 - direct) * w]);
-  return inf.filter((p) => p[3] > 1e-11);
+  return palmBand(
+    k,
+    v,
+    s * u,
+    inf.filter((p) => p[3] > 1e-11),
+  );
 }
 const geom = (i, j) => {
   const v = j === 0 ? 0 : j === 1 ? 2 : 2 + (j - 1) * 2;

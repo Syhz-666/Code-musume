@@ -310,6 +310,8 @@ const { once } = require("node:events");
     if (mode === "face-balance") await require("./lab/face-balance.cjs")(p);
     if (mode === "portrait") await require("./lab/portrait.cjs")(p);
     if (mode === "compare-head") await require("./lab/compare-head.cjs")(p);
+    if (mode === "wrists") await require("./lab/wrist-review.cjs")(p);
+    if (mode === "wrist-pixels") await require("./lab/wrist-pixels.cjs")(p);
     if (mode === "compare-turns") await require("./lab/compare-turns.cjs")(p);
     if (mode === "handoffs") await require("./handoffs.cjs")(p);
     if (mode === "coverage") await require("./neck-coverage.cjs")(p);
@@ -321,7 +323,7 @@ const { once } = require("node:events");
     if (mode === "pair-ui") await require("./lab/check-pair.cjs")(p);
     if (mode === "png") await require("./lab/png-compare.cjs")(p);
     if (mode === "png-film") await require("./lab/png-film.cjs")(p);
-    if (["profile13", "profile19"].includes(mode))
+    if (["profile13", "profile20"].includes(mode))
       await require("./lab/profile-rig.cjs")(p, mode.slice(-2));
     if (mode === "eye-sheet") await require("./lab/eye-sheet.cjs")(p);
     if (mode === "metrics") await require("./performance.cjs")(p);

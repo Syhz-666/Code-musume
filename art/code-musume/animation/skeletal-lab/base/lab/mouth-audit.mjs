@@ -76,7 +76,7 @@ function median(ns) {
   return clean[Math.floor(clean.length / 2)];
 }
 const raw = collect("reference"),
-  rig = collect(19);
+  rig = collect(20);
 const ids = Object.keys(JSON.parse(fs.readFileSync("source/measurements.json")));
 const holds = [
   [0, 9],

@@ -18,6 +18,77 @@ const spread = 8.87,
   relaxed = 3.29;
 const rest = (t) => [t, 0, A + spread, B + spread, 10 + spread + relaxed];
 const shift = (keys, n) => keys.map(([t, v]) => [t, v + n]);
+// Adjust the elbow in chest space, keeping the point of interest fixed.
+// Finger perspective, articulation and timing come from the original
+// take. A positive dx moves the elbow outwards. Roll about an anchor in
+// palm space, then recover the local angles and projected lengths.
+function guide(row, dx, dy, roll, pivot = 28, side = 0) {
+  if (!dx && !dy && !roll) return row;
+  const [t, c, x, y, z, u = 1, f = 1, p = 1] = row;
+  const ex = u * humerus * sin(x * rad) + dx;
+  const ey = u * humerus * cos(x * rad) + dy;
+  const h = z + roll;
+  const r = 7 + (pivot - 7) * p;
+  const ds = sin(z * rad) - sin(h * rad),
+    dc = cos(z * rad) - cos(h * rad);
+  const wx = f * radius * sin(y * rad) - dx + r * ds + side * p * dc;
+  const wy = f * radius * cos(y * rad) - dy + r * dc - side * p * ds;
+  return [
+    t,
+    c,
+    atan2(ex, ey) / rad,
+    atan2(wx, wy) / rad,
+    h,
+    hypot(ex, ey) / humerus,
+    hypot(wx, wy) / radius,
+    p,
+  ];
+}
+// When the thumb and index finger both touch the jaw there is no free
+// rotation at the hand. Sweep the elbow about the solved wrist instead.
+function cradle(row) {
+  const [t, , , y, , , f = 1] = row;
+  const [lead] = smooth(
+    [
+      [0.832, 0],
+      [0.936, 2.5],
+      [1.021, 3.8],
+      [1.099, 5.75],
+      [1.219, 4.75],
+      [6.25, 4.75],
+      [6.383, 5.75],
+      [6.45, 3.9],
+      [6.49, 2.15],
+      [6.584, 0],
+    ],
+    t,
+  );
+  const a = y * rad,
+    b = (y + lead) * rad;
+  return guide(row, radius * f * (sin(a) - sin(b)), radius * f * (cos(a) - cos(b)), 0);
+}
+function typingSupport(row) {
+  const w = Math.min(1, Math.max(0, (0.91 - (row[6] ?? 1)) / 0.23));
+  // The anchor is between the index and middle fingertips in the
+  // projected keyboard view. Preserve their alternating downstrokes.
+  return guide(row, 1.65 * w, 1.63 * w, 6.8 * w, 26, 6.4);
+}
+function showPalm(row) {
+  // Turn while crossing the torso and let the elbow tuck under the
+  // palm as it faces us. Release the correction well before rest.
+  const [, , , y, z] = row;
+  const cross = Math.max(0, Math.min(1, (17 - y) / 34));
+  const lift = Math.max(0, Math.min(1, (-y - 55) / 60));
+  return guide(row, -6.6 * lift, 0, 5.55 * cross * Math.tanh((y - z) / 14), 31);
+}
+function wavePalm(row) {
+  const pulse = Math.max(0, (row[4] - row[3]) / 27.6);
+  return guide(row, 3.15 * pulse, -2.6 * pulse, -3.4 * pulse, 31);
+}
+function chestPalm(row) {
+  const pulse = Math.max(0, (row[4] - row[3] - 3) / 13.2);
+  return guide(row, -1.2 * pulse, 0.84 * pulse, -2.8 * pulse);
+}
 function project(rows) {
   const ca = [],
     upper = [],
@@ -326,7 +397,7 @@ function keys({ enter: E, hold: H, total: T }, s, body) {
 // wrist a common velocity for the short run through the wrap. Keep the
 // original timing, height and ordering of every measured key press.
 function typingTracks(spec, side, body) {
-  const tracks = project(keys(spec, side, body)),
+  const tracks = project(keys(spec, side, body).map(typingSupport)),
     E = spec.enter,
     F = E + spec.hold;
   for (const rows of Object.values(tracks)) {
@@ -349,10 +420,14 @@ function typingTracks(spec, side, body) {
 }
 export function reaching(spec, body, s) {
   const name = spec.id;
-  if (s === -1 && name === "thinking") return { view: "chin", ...project(thinking(spec, body)) };
-  if (s === 1 && name === "waiting-permission") return { view: "open", ...project(waiting(spec)) };
-  if (s === 1 && name === "notification") return { view: "open", ...project(reminder(spec)) };
-  if (s === -1 && name === "error") return { view: "heart", ...project(worry(spec)) };
+  if (s === -1 && name === "thinking")
+    return { view: "chin", ...project(thinking(spec, body).map(cradle)) };
+  if (s === 1 && name === "waiting-permission")
+    return { view: "open", ...project(waiting(spec).map(showPalm)) };
+  if (s === 1 && name === "notification")
+    return { view: "open", ...project(reminder(spec).map(wavePalm)) };
+  if (s === -1 && name === "error")
+    return { view: "heart", ...project(worry(spec).map(chestPalm)) };
   if (name === "working") return { view: "keys", ...typingTracks(spec, s, body) };
   const p = body.passive();
   return { ...p, upper: shift(p.upper, spread), wrist: shift(p.wrist, relaxed) };

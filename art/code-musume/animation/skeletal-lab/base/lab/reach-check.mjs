@@ -7,7 +7,7 @@ import { readFileSync as read, writeFileSync as write } from "node:fs";
 const val = (name) => JSON.parse(read(name));
 const src = Object.values(val("source/body-tracks.json"));
 const names = Object.keys(val("source/body-tracks.json"));
-const trials = { prior: val("lab/joints-13.json"), current: val("lab/joints-19.json") };
+const trials = { prior: val("lab/joints-13.json"), current: val("lab/joints-20.json") };
 const typing = val("source/typing.json");
 const dist = (a, b) => Math.hypot(...a.map((v, j) => v - b[j]));
 const closest = (a, t) => a[Math.min(a.length - 1, Math.round(t * 120))];

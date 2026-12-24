@@ -22,8 +22,9 @@ import { bindHands, fingerRig } from "./hands.mjs";
 import { frontPoint, sidePoint } from "./head-space.mjs";
 import { catalog, makeMotion } from "./motions.mjs";
 import { faceMaterials, neckMaterial } from "./surface.mjs";
+import { foreBand, shaftShare } from "./wrist.mjs";
 
-const name = "Code-musume • 原画 19 · 八态动作";
+const name = "Code-musume • 原画 20 · 八态动作";
 const skin = { ...newSkin("default"), id: "base" };
 const doc = {
   name,
@@ -163,6 +164,8 @@ for (const [k, s] of sides) {
   // Cancel projected length at the wrist so the palm doesn't shrink.
   bone("depth" + k, "forearm" + k, X(104), 474, X(104) + s * 27, 543);
   doc.bones.at(-1).length = 0;
+  const bisector = (Math.atan2(27, 69) + 10 * deg) / 2;
+  bone("carpus" + k, "depth" + k, X(104), 474, ...xy(X(104), 474, s * bisector, 0, 7));
   bone("wrist" + k, "depth" + k, X(104), 474, ...hand(0, 7));
   bone("palm" + k, "wrist" + k, ...hand(0, 7), ...hand(0, 29));
   fingerRig(k, s, { newBone, doc });
@@ -279,8 +282,15 @@ function mesh(id, parent, outline, weights, grid, opts = {}) {
   for (const [x, y] of pts) {
     const [u, v] = opts.uv ? opts.uv(x, y) : [x / img.width, y / img.height];
     uvs.push(clamp(u), clamp(v));
+    // The wrist bridge supplies local coordinates for each influence.
+    // Other meshes share a single point in the rest painting.
+    const influence = weights(x, y);
+    if (Array.isArray(influence)) {
+      binds.push(influence);
+      continue;
+    }
     const [bx, by] = opts.position ? opts.position(x, y) : [x, y];
-    const inf = Object.entries(weights(x, y)).filter(([key, v]) => v > 0.000001);
+    const inf = Object.entries(influence).filter(([key, v]) => v > 0.000001);
     const total = inf.reduce((r, i) => r + i[1], 0);
     assert(total > 0);
     binds.push(inf.map(([key, w]) => [key, ...local(key, bx, by), w / total]));
@@ -697,7 +707,7 @@ function jointPoint(s, d, u, turn, fore = false) {
   return xy(x0, 405, s * (d > 0 ? B : A), s * side, along);
 }
 function arm(k, s) {
-  const wrist = s < 0 ? 142 : 738;
+  const taper = (y) => lerp(14.93, 11.016, S(692, 827, y));
   const outer = (y) =>
     s < 0
       ? curve(y, [
@@ -749,8 +759,6 @@ function arm(k, s) {
     return [lerp(original, snug, S(520, 565, y) * (1 - S(710, 789, y))), y];
   };
   const pose = (x, y) => {
-    if (y >= 830)
-      return xy(166 + s * 104, 474, s * 10 * deg, (x - wrist) * 0.306, (y - 830) * 0.321);
     const original = anchor(x, y);
     if (y <= 380) return original;
     const { d, u } = slice(k, s, x, y);
@@ -760,11 +768,8 @@ function arm(k, s) {
       return pos.map((p, i) => lerp(original[i], p, t));
     }
     if (y > 695) {
-      const a = lerp(B, 10 * deg, S(776, 830, y)),
-        r = lerp(14.93, 11.016, S(692, 827, y));
-      const [cx, cy] = xy(166 + s * 77, 405, s * B, 0, d);
-      const wristPoint = xy(cx, cy, s * a, s * (2 * u - 1) * r, 0);
-      return pos.map((p, i) => lerp(p, wristPoint[i], S(695, 748, y)));
+      const target = xy(166 + s * 77, 405, s * B, s * (2 * u - 1) * taper(y), d);
+      return pos.map((p, i) => lerp(p, target[i], S(695, 731, y)));
     }
     return pos;
   };
@@ -807,14 +812,11 @@ function arm(k, s) {
       return ramp("bend" + k, "inside" + k, clamp(u));
     }
 
-    // A smoothstep peaks at a slope of 1.5. On the shortened keyboard
-    // arm that folds the inner skin over itself. A short ease-in followed
-    // by a constant rate preserves the order of the transverse rows.
-    const q = clamp((y - 615) / 205),
-      a = 0.108;
-    const t = (q < a ? (0.5 * q * q) / a : q - a * 0.5) / (1 - a * 0.5),
-      w = S(753, 830, y);
-    return { ["elbowRim" + k]: 1 - t, ["depth" + k]: t * (1 - w), ["wrist" + k]: t * w };
+    const { d, u } = slice(k, s, x, y);
+    return (
+      foreBand(k, distal, d, s * (2 * u - 1) * taper(y)) ??
+      ramp("elbowRim" + k, "depth" + k, shaftShare(d, distal))
+    );
   }
   patch(
     "upper",

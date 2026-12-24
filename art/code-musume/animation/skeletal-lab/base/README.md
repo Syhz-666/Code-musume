@@ -1,4 +1,4 @@
-# 代码娘基础骨架 V19
+# 代码娘基础骨架 V20
 
 打开 `preview.html` 直接切换八个动作。用「头肩」「表情」「右手」镜头和 ¼× 速度观察动作。左右按角色自身区分。这里沿用背心、短裤的基础形象和原睡衣动作的测量值，正式应用仍使用原图集。
 
@@ -32,6 +32,17 @@
 - 持续段切换时，原动作在过渡中继续播放，超出持续段末尾就回到持续段起点。新旧动作的混合权重在两端平缓变化。已经收势时收到连续请求，只更新最后的去向。提醒与完成保留整段。
 - 打字保留 16 次交替敲击，按接点两侧的轨迹对齐移动速度。睡眠时垂手在自然转向处减速。干活收势保留双眼不同的开合，出错收势的半眨眼保留 5.242 秒的低点，原片最低点只占一帧，骨架加上进入和恢复共 149 毫秒。
 
+## 手腕与掌根
+
+`carpus.r` 和 `carpus.l` 的方向取前臂与手掌的中间角度。`wrist.mjs` 把接缝两侧的网格沿同一段弧线弯曲。手臂朝向镜头时由前臂中段承担大部分透视缩短，掌根保留宽度。两侧各有 23 个共用接缝位置，手型切换时继续沿用。
+
+`reach.mjs` 中的 `guide` 围绕手上的动作支点计算肘部和腕部位置。托腮时锁定指尖和下巴的接触，肘部绕手腕调整。打字支点在食指和中指之间。举掌、挥手和抚胸时，肘部随掌心方向调整。自然垂手沿用 V19 的骨骼轨迹，只改变腕部网格。所有手型、手指曲线、动作时长、表情和收势时间表沿用 V19。
+
+- `node verify.mjs` 在 `checks/validation.json` 的 `wristProfile` 下记录两只手的夹角、接缝方向、宽度、沿手臂的网格间距和折角。帧号从零开始。`node strain.mjs` 会对中途收手的每一帧重复这些检查。
+- `node capture.cjs wrist-pixels` 在无窗口 Edge 中只渲染前臂和手，测量腕部透明度、轮廓宽度、尖角和相邻帧变化。结果在 `checks/wrist-pixels.json`。按 60 Hz 向上取整，共 2,537 个姿势，双手合计 5,074 个局部画面。
+- 生成历史对照需要同级的 `base-v19/checks/character.json`。`node capture.cjs wrists --film` 输出 `review/wrists.png` 和 `review/wrists.mp4`。左列为 V20 全身，中列和右列按相同倍率跟随两版腕部。省略 `--film` 只出图。视频与八条单段使用相同的边界时刻，按每段最接近的整数帧数合计 2,536 帧。
+- 两版都已运行 `node capture.cjs video` 后，运行 `node lab/compare-frames.mjs`。脚本逐帧解码，比较原画、关键帧时刻、表情、手型和手指轨迹，并以 120 Hz 检查腕部转速、指尖位置和托腮接触。
+
 ## 托腮
 
 | 时间 | 观察位置 |
@@ -44,7 +55,7 @@
 
 原图集最后一帧抬手、第一帧托腮和第一帧放手的头部倾角分别约为 −13.08°、−13.24° 和 −15.57°。为使托腮循环首尾相同，骨架在 1.25 秒和 6.25 秒使用同一个 −14.37° 姿势。抬手末段用 0.20 秒逐步接近这一姿势，托腮末段用 0.35 秒接近，眼神和眨眼沿用原来的时间点。
 
-接触检查 `checks/body.json` 从导出的骨架读取指骨末端，把位置转换到随头部转动的坐标系。以各自的接触位置中位数为基准，按 120 Hz 在 1.25 至 6.25 秒取 601 个姿势。食指最大偏移从 V13 的 1.07 降到 0.04，拇指从 1.64 降到 0.12。同期手腕在画面内的最大移动量为 1.68。肩关节相对颈根先上提 2.63，再回落 2.28。以上单位是 330 × 752 底图像素，3.82 个单位约对应一个图集像素。
+接触检查 `checks/body.json` 从导出的骨架读取指骨末端，把位置转换到随头部转动的坐标系。以各自的接触位置中位数为基准，按 120 Hz 在 1.25 至 6.25 秒取 601 个姿势。食指最大偏移从 V13 的 1.07 降到 0.05，拇指从 1.64 降到 0.12。同期手腕在画面内的最大移动量为 1.68。肩关节相对颈根先上提 2.63，再回落 2.28。以上单位是 330 × 752 底图像素，3.82 个单位约对应一个图集像素。
 
 这组数字表示接触的稳定程度。V14 曾另用手指外轮廓 `checks/jaw-profile.json` 比较画面，弯曲三指在 15 条扫描线上的轮廓横向平均误差由 2.73 降至 1.53。原片食指更长，基础骨架仍保留手指的实际骨长。睡衣的宽袖会遮住肘部，基础形象用裸露的手臂表现同一动作，肘部外形和袖口有差别。
 
@@ -67,7 +78,7 @@
 
 ## 复现和核验
 
-从仓库根目录运行 `node art/code-musume/animation/skeletal-lab/build.mjs` 后，在 `artifacts/design/preprocessed/skeletal-lab/base-v19` 中执行下列指令。工程有 110 根骨骼、78 个图层和 2 组逆向运动学约束。可编辑工程为 `musume-base.bone2d`。重建会覆盖同名文件，手工修改的工程请另存。
+从仓库根目录运行 `node art/code-musume/animation/skeletal-lab/build.mjs` 后，在 `artifacts/design/preprocessed/skeletal-lab/base-v20` 中执行下列指令。工程有 112 根骨骼、78 个图层和 2 组逆向运动学约束。可编辑工程为 `musume-base.bone2d`。重建会覆盖同名文件，手工修改的工程请另存。
 
 ```sh
 node verify.mjs
@@ -98,7 +109,7 @@ node capture.cjs handoffs
 node media.mjs motion
 ```
 
-`checks/video-endpoints.json` 使用解码后的 RGB 核对单段首尾。另在同级 `audit-v19-loop` 运行 `node render.cjs check` 比较 1280 × 1600 和 144 × 156 的实际渲染。看 `pixels.json` 中的 `first`、`last`、`full` 和 `loop`。`exportEnd` 单独模拟半开区间的最后一帧。
+`checks/video-endpoints.json` 使用解码后的 RGB 核对单段首尾。另在同级 `audit-v20-loop` 运行 `node render.cjs check` 比较 1280 × 1600 和 144 × 156 的实际渲染。看 `pixels.json` 中的 `first`、`last`、`full` 和 `loop`。`exportEnd` 单独模拟半开区间的最后一帧。
 
 `review/atlas-body.png`、`review/atlas-face.png` 和 `review/atlas-blink.png` 分别给出固定镜头的全身、表情和眨眼对照。`review/png-vs-rig.mp4` 同时展示两侧全身和同一帧的脸部放大图。导出时检查全部原图格都已显示，并用 FFprobe 解码核对帧数。
 
@@ -109,8 +120,8 @@ node media.mjs motion
 ```sh
 node lab/profile-source.mjs
 node lab/eye-signals.mjs reference
-node capture.cjs profile19
-node lab/eye-signals.mjs 19
+node capture.cjs profile20
+node lab/eye-signals.mjs 20
 node lab/eye-audit.mjs
 node lab/mouth-audit.mjs
 node capture.cjs compare-head
@@ -118,6 +129,6 @@ node capture.cjs compare-head
 
 `review/expressions.png` 并排显示十二个关键表情。`checks/eyelids.json` 比较上眼睑、瞳孔、高光、闭眼弧度与厚度。思考段另测两眼抬起的幅度、半程时刻和回落幅度，使用随头部转动的局部镜头。`checks/mouth.json` 比较嘴形稳定段的中位数，并逐个时刻检查点头时的嘴部轨迹和张嘴动作。两者测量实际画面，单位为底图像素。
 
-若保留同级 `base-v13`，可依次运行 `node lab/landmarks.mjs 13`、`node lab/landmarks.mjs`、`node lab/reach-check.mjs` 和 `node lab/contact-mixer.mjs` 重测指尖接触。若本机另有 `base-v18` 实验预览与全片，可运行 `node capture.cjs compare-turns` 和 `node lab/compare-frames.mjs` 检查历史版本的切换和动作时长。正式图集对照页与八态对照视频可独立生成。
+若保留同级 `base-v13`，可依次运行 `node lab/landmarks.mjs 13`、`node lab/landmarks.mjs`、`node lab/reach-check.mjs` 和 `node lab/contact-mixer.mjs` 重测指尖接触。若本机另有 `base-v19` 实验预览与全片，可运行 `node capture.cjs compare-turns` 和 `node lab/compare-frames.mjs` 检查历史版本的切换和动作时长。正式图集对照页与八态对照视频可独立生成。
 
-保留同级 `base-v18/preview.html` 和本地高清原片时，运行 `node capture.cjs portrait --film` 可另行输出 `review/portrait.mp4`。三栏共用镜头，对比打包前的睡衣 PNG、V18 与 V19，依次播放思考和完成两个完整动作。去掉 `--film` 可只导出 `checks/temple.png`、`corner.png`、`lift.png` 和 `nod.png`，分别观察发缝换底、外眼角、抬眼和点头。
+保留同级 `base-v18/preview.html` 和本地高清原片时，运行 `node capture.cjs portrait --film` 可另行输出 `review/portrait.mp4`。三栏共用镜头，对比打包前的睡衣 PNG、V18 与 V20，依次播放思考和完成两个完整动作。去掉 `--film` 可只导出 `checks/temple.png`、`corner.png`、`lift.png` 和 `nod.png`，分别观察发缝换底、外眼角、抬眼和点头。

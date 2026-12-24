@@ -148,7 +148,7 @@ if (existsSync(prev)) {
   writeFileSync("source/baseline13.json", fixed(data.prior));
 } else data.prior = read("source/baseline13.json");
 console.log(
-  "clip | skull gap 13,19 | rms collar 13,19 | rms eye-collar 13,19 | rms eye,roll,hem | max ankle,knee travel",
+  "clip | skull gap 13,20 | rms collar 13,20 | rms eye-collar 13,20 | rms eye,roll,hem | max ankle,knee travel",
 );
 for (const [id, v] of Object.entries(data.current)) {
   const prev = data.prior[id];

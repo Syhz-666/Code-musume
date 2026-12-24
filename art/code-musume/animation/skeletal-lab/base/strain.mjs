@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createCharacter, meshWorldVertices } from "../build/helpers.mjs";
+import { checkWrists, inspectWrist, recordWrist } from "./lab/wrist-audit.mjs";
 import { makePlayer } from "./motion-player.mjs";
 
 const data = JSON.parse(readFileSync("checks/character.json"));
@@ -80,6 +81,7 @@ function triangles(m) {
   return visible;
 }
 function sample(stat) {
+  const arms = {};
   const { issues } = stat,
     f = stat.frames++;
   for (const s of sk.slots) {
@@ -88,6 +90,8 @@ function sample(stat) {
     const att = sk.slotAttachment(s),
       v = new Float32Array(att.vertexCount * 2);
     meshWorldVertices(sk, s, att, s.deform, v);
+    if (stat.wristProfile && /^(fore|hand)\.[lr]$/.test(s.data.name))
+      arms[s.data.name] = { v, name: s.attachmentName };
     for (const tri of triangles(m)) {
       const { a, b, c, det } = tri;
       const area = (v[b] - v[a]) * (v[c + 1] - v[a + 1]) - (v[c] - v[a]) * (v[b + 1] - v[a + 1]);
@@ -104,6 +108,12 @@ function sample(stat) {
       }
     }
   }
+  if (stat.wristProfile)
+    for (const k of [".l", ".r"]) {
+      const fore = arms["fore" + k],
+        hand = arms["hand" + k];
+      recordWrist(stat.wristProfile, k, inspectWrist(actor, k, fore.v, hand.v, hand.name), f);
+    }
 }
 for (const clip of actor.animations) {
   actor.play(clip, { loop: true, mix: 0 });
@@ -122,6 +132,7 @@ for (const clip of actor.animations) {
 const player = makePlayer(actor);
 for (const s of data.catalog.filter((c) => c.enter)) {
   const stat = { frames: 0, trianglesTested: 0, inversions: 0, issues: {} };
+  stat.wristProfile = {};
   metrics[s.id + "-turn"] = stat;
   for (let j = 1; j / 60 < s.enter; j++) {
     player.seek(s.id, j / 60);
@@ -135,4 +146,7 @@ for (const s of data.catalog.filter((c) => c.enter)) {
 }
 console.log(JSON.stringify(metrics));
 writeFileSync("checks/strain.json", JSON.stringify(metrics, null, 2));
-for (const stats of Object.values(metrics)) assert.equal(stats.inversions, 0);
+for (const [label, stats] of Object.entries(metrics)) {
+  assert.equal(stats.inversions, 0);
+  if (stats.wristProfile) checkWrists(label, stats.wristProfile);
+}

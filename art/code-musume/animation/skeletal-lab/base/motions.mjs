@@ -66,10 +66,11 @@ export function makeMotion(spec, rig) {
       forearm: fore,
       elbowRim: fore,
       wrist,
+      carpus: wrist,
       bend: fore,
       inside: fore,
     })) {
-      const f = s * (name === "bend" || name === "inside" ? 0.5 : 1);
+      const f = s * (name === "bend" || name === "inside" || name === "carpus" ? 0.5 : 1);
       motion(
         a,
         name + k,

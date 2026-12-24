@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createCharacter, meshWorldVertices, validateProject } from "../build/helpers.mjs";
+import { checkWrists, inspectWrist, recordWrist } from "./lab/wrist-audit.mjs";
 import { makePlayer } from "./motion-player.mjs";
 
 const data = JSON.parse(readFileSync("checks/character.json")),
@@ -201,6 +202,7 @@ function check(s) {
     joint: 0,
     feet: 0,
     wrists: 0,
+    wristProfile: {},
     shoulders: 0,
     maxHandStep: 0,
   };
@@ -253,6 +255,12 @@ function check(s) {
       const reversed = gap(0, 0) > gap(0, 22);
       for (let i = 0; i <= 22; i++)
         row.wrists = Math.max(row.wrists, gap(i, reversed ? 22 - i : i));
+      recordWrist(
+        row.wristProfile,
+        k,
+        inspectWrist(a, k, fore, palm, slots.get("hand" + k).attachmentName),
+        f,
+      );
       const p = a.bone("palm" + k);
       if (h) row.maxHandStep = Math.max(row.maxHandStep, distance(p, h[j]));
       return p;
@@ -296,7 +304,7 @@ function check(s) {
     player.advance(0.08);
     assert.equal(player.state.id, "thinking");
   }
-  console.log(s.id, JSON.stringify(row));
+  console.log(s.id, JSON.stringify({ ...row, wristProfile: undefined }));
 }
 assert.deepEqual(
   a.animations,
@@ -355,6 +363,7 @@ for (const [name, row] of Object.entries(report.clips)) {
   assert(row.maxGazeSplit < 0.02, name + " eyes diverged");
   assert(row.joint < 0.0001 && row.feet < 0.001, name + " connection");
   assert(row.neutral < 0.001 && row.loop < 0.001, name + " boundary");
+  checkWrists(name, row.wristProfile);
   assert(row.wrists < 0.001 && row.shoulders < 0.001, name + " skin seams");
   assert(!row.release || row.release < 0.001, name + " release");
 }

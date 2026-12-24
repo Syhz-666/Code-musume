@@ -133,3 +133,4 @@ module.exports = async (page) => {
   }
   writeFileSync("checks/video-endpoints.json", JSON.stringify(result, null, 2));
 };
+module.exports.timeline = timeline;

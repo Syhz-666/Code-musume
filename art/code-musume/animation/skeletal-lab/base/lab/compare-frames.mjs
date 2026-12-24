@@ -1,30 +1,90 @@
-// Check every exposure of the labeled reel against the V18 take.
+// Check every exposure of the labeled reel against the V19 take.
 // Input motion timings and all hand drawings must survive the change.
+
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { createCharacter } from "../../build/helpers.mjs";
 
 const json = (p) => JSON.parse(readFileSync(p));
-const prior = json("../base-v18/checks/character.json");
+const prior = json("../base-v19/checks/character.json");
 const now = json("checks/character.json");
 const changed = (x, y) =>
   [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(
     (k) => !isDeepStrictEqual(x[k], y[k]),
   );
-for (const path of changed(prior.images, now.images))
-  assert(
-    [
-      "front",
-      "visage",
-      "iris-field",
-      "corner-ink",
-      "lash-ink",
-      "iris-glaze",
-      "throat-tone",
-    ].includes(path),
-    "unexpected texture change: " + path,
-  );
+assert.deepEqual(changed(prior.images, now.images), [], "texture change");
+assert.deepEqual(
+  prior.skeleton.bones,
+  now.skeleton.bones.filter((b) => !b.name.startsWith("carpus.")),
+);
+assert.deepEqual(prior.skeleton.slots, now.skeleton.slots);
+for (const name of changed(prior.skeleton.skins[0].attachments, now.skeleton.skins[0].attachments))
+  assert(/^(hand|fore)\.[rl](-|$)/.test(name), "unexpected mesh change: " + name);
+// Sample twice per exported frame, also checking the motion between
+// exposures. A local finger track alone cannot detect a moved hand.
+const [oldActor, newActor] = [prior, now].map(createCharacter);
+const delta = (a, b) => ((a - b + 540) % 360) - 180;
+const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+function sample(actor, k) {
+  const f = actor.bone("forearm" + k),
+    p = actor.bone("palm" + k);
+  const tips = ["little", "ring", "middle", "index", "thumb"].map((d) => {
+    const b = actor.bone(d + "3" + k),
+      r = (b.rotation * Math.PI) / 180;
+    return { x: b.x + b.length * Math.cos(r), y: b.y + b.length * Math.sin(r) };
+  });
+  return { elbow: f, wrist: actor.bone("wrist" + k), bend: delta(p.rotation, f.rotation), tips };
+}
+function checkMotion(spec) {
+  const both = [oldActor, newActor],
+    out = {};
+  for (const a of both) a.play(spec.id, { loop: false, mix: 0 });
+  for (let j = 0; j < Math.ceil(spec.total * 120); j++) {
+    for (const a of both) a.update(j ? 1 / 120 : 0);
+    for (const k of [".l", ".r"]) {
+      const [a, b] = both.map((actor) => sample(actor, k));
+      out[k] ??= {
+        oldBend: 0,
+        bend: 0,
+        oldStep: 0,
+        step: 0,
+        elbow: 0,
+        wrist: 0,
+        tips: 0,
+        contact: 0,
+      };
+      const w = out[k];
+      w.oldBend = Math.max(w.oldBend, Math.abs(a.bend));
+      w.bend = Math.max(w.bend, Math.abs(b.bend));
+      if (j) {
+        w.oldStep = Math.max(w.oldStep, Math.abs(a.bend - w.prevA));
+        w.step = Math.max(w.step, Math.abs(b.bend - w.prevB));
+      }
+      w.prevA = a.bend;
+      w.prevB = b.bend;
+      w.elbow = Math.max(w.elbow, distance(a.elbow, b.elbow));
+      w.wrist = Math.max(w.wrist, distance(a.wrist, b.wrist));
+      const drift = b.tips.map((p, i) => distance(p, a.tips[i]));
+      w.tips = Math.max(w.tips, ...drift);
+      if (spec.id === "thinking" && k === ".r" && j / 120 >= 1.134 && j / 120 <= 6.355)
+        w.contact = Math.max(w.contact, ...drift.slice(-2));
+    }
+  }
+  for (const [side, w] of Object.entries(out)) {
+    delete w.prevA;
+    delete w.prevB;
+    const label = spec.id + side;
+    if (w.oldBend < 10) assert(w.tips < 1e-6 && w.elbow < 1e-6, label + " passive arm moved");
+    else assert(w.bend < 0.84 * w.oldBend, label + " bend not reduced");
+    assert(w.step <= w.oldStep + 0.05, label + " faster wrist reversal");
+    assert(w.wrist < 4 && w.tips < 3.5 && w.elbow < 8, label + " hand pose lost");
+    assert(w.contact < 0.1, label + " jaw contact moved");
+  }
+  return out;
+}
+
 const record = { frames: 0, clips: {} };
 const w = 112,
   h = 202,
@@ -55,57 +115,38 @@ for (const [i, s] of now.catalog.entries()) {
   assert.deepEqual(s, prior.catalog[i], s.id + " timing or release map changed");
   const a = prior.skeleton.animations[i],
     b = now.skeleton.animations[i];
-  // Preserve the gaze/eyelid cues, including the low point of the
-  // half-blink, even when the new iris motion adds intermediate drawings.
-  for (const side of [".r", ".l"])
-    for (const part of ["iris", "lid"]) {
-      const id = part + side,
-        times = new Set(b.bones[id].translate.map((p) => p.time));
-      for (const { time } of a.bones[id].translate) {
-        assert(times.has(time), s.id + " missing " + id + " cue at " + time);
-      }
-    }
+  // Allow the two new bisectors, the arm solve and its elbow surfaces.
+  // This includes the shoulder cover but never the clavicle, hand pose,
+  // digits, neck, face, expression, gaze, hair, spine or leg animation.
   const bones = changed(a.bones, b.bones),
     slots = changed(a.slots, b.slots),
     skin = changed(a.deform.base, b.deform.base);
-  // Only the face and the skin under the jaw can change. The actual neck
-  // bone, tilt, hair, mouth opening schedule, limbs and hand tracks must
-  // still agree exactly, including every authored key and release path.
-  const smile = s.id === "done";
-  const eyes = s.id === "thinking" || smile;
-  for (const k of bones)
+  for (const k of bones) {
     assert(
-      (eyes && /^(arc-(out|crest|in)|lid|lower|lash-depth|wing|glint|iris)\.[lr]$/.test(k)) ||
-        (s.id === "thinking" && /^pigment\.[lr]$/.test(k)) ||
-        (smile &&
-          [
-            "bridge",
-            "jawline",
-            "malar.r",
-            "malar.l",
-            "throat",
-            "smile",
-            "corners",
-            "brow.r",
-            "brow.l",
-          ].includes(k)),
+      /^(arm|forearm|elbowRim|wrist|bend|inside|upperDepth|depth|fold|deltoid|carpus)\.[lr]$/.test(
+        k,
+      ),
       s.id + " changed " + k,
     );
+    if (/^(arm|forearm|wrist)\./.test(k)) {
+      const cues = (track) => track.bones[k].rotate.map((p) => p.time);
+      assert.deepEqual(cues(a), cues(b), s.id + " lost arm keys");
+    }
+  }
   for (const k of slots)
-    assert(
-      /^reflection\.[lr]$/.test(k) ||
-        (eyes && /^(canthus|fan|flick|crease|crease-glow|cheek)\.[lr]$/.test(k)),
-      s.id + " changed slot " + k,
-    );
-  assert.deepEqual(a.deform, b.deform, s.id + " changed deform track");
-  for (const k of changed(a, b)) assert(["bones", "slots"].includes(k), s.id + " changed " + k);
+    assert(/^(upper|fore)\.[lr]-(bend|unfold|wave)$/.test(k), s.id + " changed slot " + k);
+  for (const k of skin) assert(/^(upper|fore)\.[lr]$/.test(k), s.id + " changed skin " + k);
+  for (const k of changed(a, b))
+    assert(["bones", "slots", "deform"].includes(k), s.id + " changed " + k);
+  const motion = checkMotion(s);
   const count = Math.round(s.total * 60);
-  const from = pixels("../base-v18/review/reel/" + s.id + ".mp4"),
+  const from = pixels("../base-v19/review/reel/" + s.id + ".mp4"),
     to = pixels("review/reel/" + s.id + ".mp4");
   assert.equal(from.length, count * stride);
   assert.equal(to.length, count * stride);
   const stats = {
     count,
+    motion,
     bones,
     slots,
     skin,

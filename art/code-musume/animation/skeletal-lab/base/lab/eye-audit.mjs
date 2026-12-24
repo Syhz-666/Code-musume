@@ -8,7 +8,7 @@ const load = (v) => JSON.parse(readFileSync("lab/features-" + v + ".json"));
 // Older runs can still be compared with --prior=13 --current=14.
 const version = (key, fallback) =>
   Number(process.argv.find((s) => s.startsWith("--" + key + "="))?.split("=")[1] ?? fallback);
-const currentVersion = version("current", 19),
+const currentVersion = version("current", 20),
   priorVersion = version("prior", 0);
 const ref = load("reference"),
   now = load(currentVersion),

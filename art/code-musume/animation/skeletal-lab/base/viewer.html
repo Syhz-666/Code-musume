@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>代码娘 · 八态动作室 19</title>
+<title>代码娘 · 八态动作室 20</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#20344c;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}
 main{width:min(1120px,96vw);margin:auto;padding:24px 0}
@@ -61,7 +61,7 @@ details{font-size:12px}summary{cursor:pointer}#zones{margin-top:9px}#zones butto
 @media(max-width:735px){.work{grid-template-columns:1fr}#stage{height:clamp(355px,56vh,540px);min-height:0}main{max-width:530px;padding:12px 0}h1{font-size:20px}.tag{font-size:11px;padding:4px 9px}#active{left:14px;top:13px;font-size:15px}footer{font-size:11px}#states button{padding:8px;gap:5px;font-size:13px}aside{gap:13px}.line{flex-wrap:wrap;gap:6px}.line button{font-size:12px}#pause{min-width:58px}#time{font-size:11px}}
 </style>
 <main>
-<header><div><div class="brand">CODE-MUSUME &nbsp; / &nbsp; 19</div><h1>代码娘 · 八态动作室</h1></div><div class="tag">基础形象 · 正在载入</div></header>
+<header><div><div class="brand">CODE-MUSUME &nbsp; / &nbsp; 20</div><h1>代码娘 · 八态动作室</h1></div><div class="tag">基础形象 · 正在载入</div></header>
 <div class="work">
 <section id="stage">
  <canvas id="pet" aria-label="代码娘实时动作"></canvas><canvas id="bonesLayer"></canvas>
@@ -174,7 +174,7 @@ const draw=()=>{
  if(bones.width!==canvas.width||bones.height!==canvas.height){bones.width=canvas.width;bones.height=canvas.height}
  g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);g.clearRect(0,0,w,h);
  if(xray)for(const {name} of data.skeleton.bones){
-   if(/^(root|inside|bend|elbowRim|deltoid|fold|depth|upperDepth|lid|lower|arc-|socket|glint|corners)/.test(name))continue;
+   if(/^(root|inside|bend|carpus|elbowRim|deltoid|fold|depth|upperDepth|lid|lower|arc-|socket|glint|corners)/.test(name))continue;
    if(isTorso&&!/^(hips|waist|chest|neck|head|clavicle|arm\.|forearm\.)/.test(name))continue;
    const p=pt(name);if(!p.length)continue;
    const a=p.rotation*Math.PI/180,x=w/2+(p.x-cx)*z,y=h/2+(cy-p.y)*z;

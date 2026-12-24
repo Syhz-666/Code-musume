@@ -52,7 +52,7 @@ async function row(page, version) {
       const frames = Array.from({ length: 84 }, () =>
         canvas(1280, 480).getContext("2d", { alpha: false, willReadFrequently: true }),
       );
-      const prior = version === 18,
+      const prior = version === 19,
         ink = prior ? "#8b492b" : "#10665b";
       const font = (size, weight = 500) =>
         weight + " " + size + 'px "Microsoft YaHei UI",sans-serif';
@@ -72,7 +72,7 @@ async function row(page, version) {
           g.textAlign = "left";
           g.fillStyle = ink;
           g.font = font(24, 700);
-          g.fillText(prior ? "V18   校正前" : "V19   校正后", 20, 29);
+          g.fillText(prior ? "V19   校正前" : "V20   校正后", 20, 29);
           g.fillStyle = "#213e5b";
           g.font = font(21, 600);
           g.fillText(
@@ -197,13 +197,13 @@ module.exports = async (current) => {
   await prev.route(/^https?:/, (r) => r.abort());
   let before;
   try {
-    await prev.goto(pathToFileURL(resolve("../base-v18/preview.html")).href + "#review");
+    await prev.goto(pathToFileURL(resolve("../base-v19/preview.html")).href + "#review");
     await prev.waitForFunction(() => window.ready);
-    before = await row(prev, 18);
+    before = await row(prev, 19);
   } finally {
     await prev.close();
   }
-  const after = await row(current, 19),
+  const after = await row(current, 20),
     out = "review/turns.mp4",
     slow = "review/turns-quarter.mp4";
   ff([
@@ -258,5 +258,5 @@ module.exports = async (current) => {
     assert.equal(+meta.nb_frames, 252);
   }
   ff(["-i", out, "-vf", "select='eq(n,25)'", "-frames:v", "1", "review/turns.png"]);
-  console.log("V18 and V19, 252 frames. Decoded 60 and 15 fps versions match.");
+  console.log("V19 and V20, 252 frames. Decoded 60 and 15 fps versions match.");
 };
