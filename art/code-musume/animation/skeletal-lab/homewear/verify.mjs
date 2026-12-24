@@ -25,14 +25,18 @@ const model = dress(createCharacter(rig)),
 const costume = model.skeleton.slots.filter((v) => v.data.id.startsWith("pj."));
 assert.ok(costume.length > 0);
 const slots = new Map(model.skeleton.slots.map((v) => [v.data.id, v]));
-// Only the central skin swatch is safe to show inside the open lapels.
-// The straps sit to either side and the base fabric starts below it.
-const inset = model.skeleton.slotAttachment(slots.get("top"));
-assert.ok(inset.triangles.length);
-for (const vertex of new Set(inset.triangles)) {
-  const x = inset.uvs[vertex * 2] * inset.width;
-  const y = inset.uvs[vertex * 2 + 1] * inset.height;
-  assert.ok(x >= 380 && x <= 517 && y >= 313.99 && y <= 392.01, "Exposed base garment");
+// The whole torso survives a wardrobe change, with all its original bone
+// influences. Neither side of the neck joint may sample the old outfit.
+const torso = Buffer.from(rig.images.torso.split(",")[1], "base64");
+assert.deepEqual([torso.readUInt32BE(16), torso.readUInt32BE(20), torso[25]], [1061, 1482, 6]);
+for (const id of ["neck", "top"]) {
+  const mesh = rig.skeleton.skins[0].attachments[id][id];
+  const base = source.skeleton.skins[0].attachments[id][id];
+  assert.equal(mesh.path, "torso");
+  assert.deepEqual(mesh.weights, base.weights);
+  assert.deepEqual(mesh.triangles, base.triangles);
+  assert.equal(mesh.uvs.length, base.uvs.length);
+  assert.ok(mesh.uvs.every((v) => v >= 0 && v <= 1));
 }
 const stable = control.skeleton.slots.filter(
   (v) => !/^(shorts|thigh|shin|upper|fore)\b/.test(v.data.id),
@@ -47,6 +51,10 @@ const result = {
   interruptions: [],
 };
 function checkPose() {
+  for (const slot of model.skeleton.drawOrder) {
+    if (slot.attachmentName && model.skeleton.slotAttachment(slot)?.path === "body")
+      assert.match(slot.data.id, /^(instep|toe)\.[rl]$/, "Only the feet use the old body atlas");
+  }
   for (const [i, b] of model.skeleton.bones.entries()) {
     const other = control.skeleton.bones[i];
     for (const k of ["worldX", "worldY", "a", "b", "c", "d"])
@@ -64,6 +72,21 @@ function checkPose() {
   for (const side of [".r", ".l"]) {
     let transmission = 1;
     const order = model.skeleton.drawOrder;
+    const panel = slots.get("pj.blouse" + side);
+    const shade = slots.get("pj.shade" + side);
+    assert.ok(
+      order.indexOf(slots.get("top")) < order.indexOf(shade) &&
+        order.indexOf(shade) < order.indexOf(panel),
+      "Lapel shadow must be between torso and blouse",
+    );
+    // In each rectangular grid the first quad's last index starts row two.
+    const shadeStride = 2 * model.skeleton.slotAttachment(shade).triangles[5];
+    const panelStride = 2 * model.skeleton.slotAttachment(panel).triangles[5];
+    assert.ok(shadeStride > 0 && panelStride > 0);
+    for (let i = 0, p = 0; i < shade.deform.length; i += shadeStride, p += panelStride) {
+      assert.equal(shade.deform[i], panel.deform[p], "Shadow drifted away from collar");
+      assert.equal(shade.deform[i + 1], panel.deform[p + 1], "Shadow shifted vertically");
+    }
     const lock = order.indexOf(slots.get("temple" + side));
     for (let i = 0; i < 4; i++) {
       const id = "pj.sleeve" + side + i;
@@ -104,6 +127,22 @@ function sample(id, t) {
   return snapshot();
 }
 const start = sample("idle", 0);
+// At rest the V and first button must keep their painted vertical spacing.
+// Use the UV rows bracketing the button too, so a local lift cannot hide
+// beneath the first visible button or change the pocket height.
+for (const side of [".r", ".l"]) {
+  const panel = slots.get("pj.blouse" + side);
+  const { uvs, height } = model.skeleton.slotAttachment(panel);
+  for (const row of [252, 280, 310]) {
+    const index = uvs.findIndex((v, i) => i % 2 === 1 && Math.abs(v * height - row) < 0.01);
+    assert.ok(index > 0);
+    const expected = 294 + (row - 104) * 0.431;
+    assert.ok(
+      Math.abs(729 - panel.deform[index] - expected) < 0.01,
+      "Raised pajama front at row " + row,
+    );
+  }
+}
 for (const spec of rig.catalog) {
   const { id, total, enter, hold } = spec;
   const first = sample(id, 0);

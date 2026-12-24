@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { out } from "./build.mjs";
+import { baseRig, out } from "./build.mjs";
 import { film } from "./film.mjs";
 
 const { chromium } = createRequire(import.meta.url)(
@@ -39,7 +39,7 @@ try {
     const poses = [
       ["idle", 0],
       ["idle", 2.5],
-      ["working", 1.4],
+      ["working", 208 / 60],
       ["thinking", 1.06],
       ["thinking", 2.3],
       ["thinking", 6.4],
@@ -58,6 +58,74 @@ try {
     return board.toDataURL();
   });
   save("seams.png", seams);
+  // Load the base outfit only for this comparison, not in the shipped
+  // homewear preview. Use the same pose, lens and crop for both meshes.
+  const reference = baseRig();
+  reference.images = {
+    body: reference.images.body,
+    "throat-tone": reference.images["throat-tone"],
+  };
+  const { skeleton } = reference;
+  skeleton.animations = skeleton.animations.filter((a) => a.name === "idle");
+  const { neck, top } = skeleton.skins[0].attachments;
+  skeleton.skins[0].attachments = { neck, top };
+  const layers = await page.evaluate(async (source) => {
+    const { actor } = studio;
+    const base = await RigPlayer.loadCharacter(JSON.parse(source));
+    base.play("idle", { loop: false, mix: 0 });
+    base.update(0);
+    actor.play("idle", { loop: false, mix: 0 });
+    actor.update(0);
+    const canvas = (width, height) =>
+      Object.assign(document.createElement("canvas"), { width, height });
+    function sheet(width, height, center, zoom, columns) {
+      const panel = canvas(width, height),
+        board = canvas(width * columns.length, height + 48);
+      const view = poseView(panel),
+        g = board.getContext("2d");
+      try {
+        for (const [i, [title, model, visible]] of columns.entries()) {
+          const sk = model.skeleton,
+            order = sk.drawOrder;
+          try {
+            sk.drawOrder = order.filter((slot) => visible(slot.data.id));
+            view.draw(model, { x: 0, y: 729 - center, zoom });
+          } finally {
+            sk.drawOrder = order;
+          }
+          const x = i * width;
+          g.fillStyle = i === 1 ? "#e9eff7" : "#dbe6f2";
+          g.fillRect(x, 0, width, height);
+          g.drawImage(panel, x, 0);
+          g.fillStyle = "#f6f4f5";
+          g.fillRect(x, height, width, 48);
+          g.fillStyle = "#743950";
+          g.font = "600 20px Microsoft YaHei UI";
+          g.textAlign = "center";
+          g.fillText(title, x + width / 2, height + 31);
+        }
+        return board.toDataURL();
+      } finally {
+        view.dispose();
+      }
+    }
+    const torso = (id) => id === "neck" || id === "top";
+    const core = ["独立躯干底图", actor, torso];
+    return [
+      sheet(460, 384, 379, 1.38, [
+        core,
+        ["睡衣上装", actor, (id) => id.startsWith("pj.blouse.") || id.startsWith("pj.sleeve.")],
+        ["穿着效果", actor, () => true],
+      ]),
+      sheet(430, 504, 360, 2.55, [
+        ["基础服装", base, torso],
+        core,
+        ["居家睡衣", actor, () => true],
+      ]),
+    ];
+  }, JSON.stringify(reference));
+  save("layers.png", layers[0]);
+  save("fit.png", layers[1]);
   const sheets = await page.evaluate(() => {
     const { pair } = studio;
     const sheet = (w, h, states, cols, focus) => {

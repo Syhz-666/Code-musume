@@ -92,6 +92,9 @@ test("offline homewear sources select the rig check without launching the deskto
   assert.deepEqual(plan.suites, []);
   assert.deepEqual(plan.checks, ["homewear", "syntax"]);
   assert.deepEqual(plan.syntaxFiles, [dir + "garment.mjs"]);
+  const base = "art/code-musume/animation/skeletal-lab/base/";
+  assert.deepEqual(select([base + "art/torso.png"], { local: true }).checks, ["homewear"]);
+  assert.deepEqual(select([base + "torso.mjs"], { local: true }).checks, ["syntax", "homewear"]);
   assert.equal(select([dir + "art/unknown.png"], { local: true }).mode, "review");
   assert.equal(select(paths).mode, "full");
 });

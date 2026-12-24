@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import pngPair from "../base/lab/png-pair.cjs";
+import { installTorso } from "../base/torso.mjs";
 import { installGarment } from "./garment.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -12,8 +13,11 @@ export const out = join(root, "artifacts/design/preprocessed/skeletal-lab/homewe
 const builtin = join(root, "apps/pet/assets/builtin");
 const text = (name) => read(join(here, name), "utf8");
 const image = (file) => "data:image/png;base64," + read(file).toString("base64");
+export function baseRig() {
+  return JSON.parse(gunzipSync(read(join(builtin, "base.rig"))));
+}
 export function example() {
-  const rig = JSON.parse(gunzipSync(read(join(builtin, "base.rig"))));
+  const rig = baseRig();
   const form = JSON.parse(read(join(builtin, "musume.json"))).forms.find((f) => f.id === "default");
   const ids = ["idle", "thinking", "working"];
   const clips = Object.fromEntries(
@@ -27,6 +31,7 @@ export function example() {
     files[src] ??= image(join(builtin, src));
   }
   rig.catalog = ids.map((id) => rig.catalog.find((s) => s.id === id));
+  installTorso(rig, image(join(here, "../base/art/torso.png")));
   installGarment(rig, image(join(here, "art/pink.png")));
   return { rig, original: { ...form, clips, files } };
 }

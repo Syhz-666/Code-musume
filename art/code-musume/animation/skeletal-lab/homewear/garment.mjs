@@ -91,6 +91,12 @@ function shirtX(s, u, j) {
 function panels(add) {
   add("pj.trousers", 32, 36, (u, t) => [698 + 370 * u, 32 + 600 * t]);
   for (const [side, sign] of sides) {
+    // Borrow the rig's soft radial falloff as a warm, transparent contact
+    // shadow. It is a separate garment piece, never baked into skin.
+    add("pj.shade" + side, 6, neckline.length - 1, (u, _t, j) => [
+      172 * (0.5 + 0.5 * u),
+      112 * (0.5 + 0.5 * (1 - smooth(117, 145, shirtRows[j]))),
+    ]);
     add("pj.blouse" + side, 18, shirtRows.length - 1, (u, _t, j) => [
       shirtX(sign, u, j),
       shirtRows[j],
@@ -121,34 +127,6 @@ export function installGarment(rig, png) {
   const { skeleton: s } = rig,
     skin = s.skins[0].attachments;
   rig.images[pink] = png;
-  // Clip both sides of the original neck join at the *same* UV boundary.
-  // Below it, map the visible inset only to the bare collarbone swatch.
-  // No fabric from the base outfit is sampled, even at the bottom of the V.
-  for (const mesh of [skin.neck.neck, skin.top.top]) {
-    const triangles = [];
-    for (let i = 0; i < mesh.triangles.length; i += 3) {
-      const tri = mesh.triangles.slice(i, i + 3);
-      if (
-        tri.every((j) => {
-          const x = mesh.uvs[2 * j] * mesh.width,
-            y = mesh.uvs[2 * j + 1] * mesh.height;
-          return Math.abs(x - 448.5) < 68 + Math.min(37, Math.max(0, y - 314) * 1.25) && y <= 500;
-        })
-      )
-        triangles.push(...tri);
-    }
-    mesh.triangles = triangles;
-  }
-  const top = skin.top.top;
-  for (let i = 1; i < top.uvs.length; i += 2) {
-    const y = top.uvs[i] * top.height;
-    const x = top.uvs[i - 1] * top.width;
-    const center = 448.5;
-    const local = x - center;
-    const inset = Math.max(-68, Math.min(68, local));
-    top.uvs[i - 1] = (center + inset) / top.width;
-    top.uvs[i] = (314 + Math.min(78, Math.max(0, y - 314) * 0.93)) / top.height;
-  }
   for (const slot of s.slots) {
     if (/^(shorts$|thigh\.|shin\.|upper\.|fore\.)/.test(slot.id)) slot.attachment = null;
   }
@@ -157,13 +135,16 @@ export function installGarment(rig, png) {
     arms = [],
     cuffs = [];
   panels((id, w, h, uv) => {
+    const shade = id.startsWith("pj.shade");
+    const width = shade ? 172 : 1254,
+      height = shade ? 112 : 1254;
     const vertices = [],
       triangles = [],
       uvs = [];
     for (let j = 0; j <= h; j++)
       for (let i = 0; i <= w; i++) {
         const [x, y] = uv(i / w, j / h, j);
-        uvs.push(x / 1254, y / 1254);
+        uvs.push(x / width, y / height);
         vertices.push(0, 0);
         const q = j * (w + 1) + i;
         if (i < w && j < h) triangles.push(q, q + 1, q + w + 2, q, q + w + 2, q + w + 1);
@@ -173,15 +154,15 @@ export function installGarment(rig, png) {
         [name]: {
           type: "mesh",
           name,
-          path: pink,
-          width: 1254,
-          height: 1254,
+          path: shade ? "blush" : pink,
+          width,
+          height,
           vertices,
           triangles: triangles.slice(start * w * 6, stop * w * 6),
           uvs,
           hull: 0,
           edges: [],
-          color: [1, 1, 1, 1],
+          color: shade ? [0.74, 0.8, 0.83, 0.22] : [1, 1, 1, 1],
         },
       };
       list.push({
@@ -252,7 +233,11 @@ export function dress(actor) {
       waist = bone("waist"),
       neck = bone("neck");
     const spine = [hips, waist, bone("chest"), neck];
-    const tuck = 0.26 * (bone("head")[0] - neck[0]);
+    const head = bone("head");
+    const tuck = 0.26 * (head[0] - neck[0]);
+    // The projected throat shortens as the head dips. Let just the rear
+    // corners of the collar follow it, leaving the button placket alone.
+    const nod = smooth(45, 38.5, neck[1] - head[1]);
     const legs = sides.map(([k]) => [bone("thigh" + k), bone("shin" + k), bone("ankle" + k)]);
     grid("pj.trousers", (u, t) => {
       const d = (698 + 370 * u - 888) * 0.469;
@@ -268,11 +253,10 @@ export function dress(actor) {
     });
     for (const [k, s] of sides) {
       const arm = bone("arm" + k);
-      grid("pj.blouse" + k, (u, _t, j) => {
+      const blouse = grid("pj.blouse" + k, (u, _t, j) => {
         const dx = s * (shirtX(s, u, j) - 367) * 0.413;
         const row = shirtRows[j];
-        const y =
-          294 + (row - 104) * 0.431 - 8 * smooth(128, 245, row) * (1 - smooth(245, 345, row));
+        const y = 294 + (row - 104) * 0.431;
         const level = Math.min(3, Math.max(0, y < 380 ? 2 + (380 - y) / 68 : (474 - y) / 47));
         const [x0, y0] = interpolate(spine, level);
         const lift = y0 - interpolate([[474], [427], [380], [312]], level)[0];
@@ -280,9 +264,18 @@ export function dress(actor) {
         const flare = 1 + 0.15 * smooth(120, 173, row) * (1 - smooth(350, 525, row));
         const collar = (1 - smooth(137, 206, row)) * (1 - smooth(20, 45, dx));
         return [
-          s * dx * flare + mix(x0, arm[0] - 59 * s, shoulder * 0.78) + collar * (tuck - 2.25 * s),
-          y + mix(lift, arm[1] - 325, shoulder) + 1.7 * collar,
+          s * dx * flare +
+            mix(x0, arm[0] - 59 * s, shoulder * 0.78) +
+            collar * (tuck - (2.25 + nod) * s),
+          y + mix(lift, arm[1] - 325, shoulder) + (1.7 + 0.85 * nod) * collar,
         ];
+      });
+      const stride = 2 * (grids.get("pj.blouse" + k).w + 1);
+      grid("pj.shade" + k, (u, _t, j) => {
+        const x = blouse[j * stride],
+          y = 729 - blouse[j * stride + 1];
+        const falloff = smooth(118, 148, shirtRows[j]) * (1 - smooth(204, 252, shirtRows[j]));
+        return [x - s * u * 4.3 * falloff, y];
       });
       const wrist = bone("wrist" + k),
         elbow = bone("forearm" + k);

@@ -159,12 +159,12 @@ const rules = [
 // workspace build, an installer check or a desktop run. Keep CI rules intact.
 const localRules = [
   [
-    /^art\/code-musume\/animation\/skeletal-lab\/homewear\/art\/(pink\.png|prompt\.txt)$/,
+    /^art\/code-musume\/animation\/skeletal-lab\/(homewear\/art\/(pink\.png|prompt\.txt)|base\/art\/torso\.png)$/,
     "睡衣分层原画与生成记录，需对照样片复核",
     "homewear",
   ],
   [
-    /^art\/code-musume\/animation\/skeletal-lab\/homewear\/(build|garment|verify)\.mjs$/,
+    /^art\/code-musume\/animation\/skeletal-lab\/(homewear\/(build|garment|verify)|base\/torso)\.mjs$/,
     "睡衣网格与共用骨架",
     "syntax homewear",
   ],

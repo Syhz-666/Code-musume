@@ -55,7 +55,17 @@ export async function film(page, out) {
         (id) => id === "neck" || id === "top" || id.startsWith("pj.blouse.") || id.endsWith(".cap"),
       );
       sample(joins, "throat", "neck", -14, 14, -9, 6);
-      sample(joins, "collar", "neck", -28, 28, 0, 40);
+      sample(joins, "collar", "neck", -28, 28, 0, 48);
+      // Follow the sloping upper edge too. Once a column meets the opaque
+      // collar, it must stay filled all the way down to the chest.
+      const neck = actor.bone("neck");
+      const cx = Math.round(192 + neck.x),
+        cy = Math.round(751 - neck.y);
+      for (let dx = -28; dx <= 28; dx++) {
+        let dy = -14;
+        while (dy < 0 && joins[(cx + dx + 384 * (cy + dy)) * 4 + 3] < 230) dy++;
+        sample(joins, "lapel", "neck", dx, dx, dy, 0);
+      }
       for (const side of [".r", ".l"]) sample(joins, "shoulder" + side, "arm" + side, -8, 8, 1, 24);
     }
     function draw(i, t, verify) {
