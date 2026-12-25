@@ -2,7 +2,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const base = "../../../../../apps/pet/assets/builtin/";
+const archive = "../../../../../apps/pet/assets/homewear-original/";
 const { forms } = JSON.parse(readFileSync(base + "musume.json"));
+const original = JSON.parse(readFileSync(archive + "musume.json")).forms[0];
 const states = [
   "idle",
   "thinking",
@@ -21,7 +23,9 @@ const w = 192,
   h = 208,
   n = 6;
 const record = {};
-for (const form of forms) {
+for (const item of forms) {
+  const form = item.id === "default" ? original : item;
+  const dir = item.id === "default" ? archive : base;
   // Rig posters are derived output, not a reference animation.
   if (form.id === "base-rig") continue;
   const cache = new Map();
@@ -30,7 +34,7 @@ for (const form of forms) {
       path = c.image || form.image;
     const i = c.row * form.columns + c.column + Math.round((c.frames - 1) * t);
     if (!cache.has(path))
-      cache.set(path, ff(["-i", base + path, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]));
+      cache.set(path, ff(["-i", dir + path, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]));
     const pixels = cache.get(path),
       f = Buffer.alloc(w * h * 4);
     for (let y = 0; y < h; y++) {

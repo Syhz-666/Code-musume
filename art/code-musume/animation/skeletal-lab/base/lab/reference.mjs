@@ -2,7 +2,7 @@
 import { execFileSync as ff } from "node:child_process";
 import { readFileSync as read, writeFileSync as write } from "node:fs";
 
-const root = "../../../../../apps/pet/assets/builtin/";
+const root = "../../../../../apps/pet/assets/homewear-original/";
 const form = JSON.parse(read(root + "musume.json")).forms[0];
 const { cellWidth: W, cellHeight: H, columns: C } = form;
 const states = [

@@ -23,7 +23,7 @@ import {
   watchGuide,
   watchProjection,
 } from "./bridge";
-import { builtinAssetUrl, builtinManifest, isBaseRig } from "./builtin-character";
+import { builtinAssetUrl, builtinManifest, rigOutfit } from "./builtin-character";
 import { spriteFramePosition } from "./sprite-layout";
 import { SpritePlayback } from "./sprite-playback";
 import { SpriteTransition } from "./sprite-transition";
@@ -398,7 +398,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     m?.forms.find((f) => f.id === m?.defaultForm) ??
     null;
   let selectedForm = target;
-  const wantsRig = isBaseRig(p.characterId, target?.id ?? null);
+  const wantsRig = rigOutfit(p.characterId, target?.id ?? null);
   const changeKey = `form-to-${target?.id ?? ""}`;
   const changeClip = canPlayChange && previous?.id !== target?.id && previous?.clips[changeKey];
   // Built-in forms share large atlas pages. Decode the incoming pose first.
@@ -459,7 +459,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     try {
       const runtime = await import("./rig-runtime");
       if (controller.signal.aborted) return;
-      nextRig = await runtime.loadRig(controller.signal);
+      nextRig = await runtime.loadRig(wantsRig, controller.signal);
     } catch (error) {
       if (controller.signal.aborted) return;
       console.warn("骨骼加载失败，使用对应状态的静帧", error);
@@ -470,9 +470,14 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     }
     rigLoad = undefined;
   }
-  if (rig || wantsRig) transition.reset();
-  rig?.dispose();
-  rig = nextRig;
+  const changing = Boolean(previous && changeClip && selectedForm && visible && !reduced());
+  // Keep the outgoing actor until the last change frame. The user can
+  // reverse a costume change at any time without loading the rig again.
+  if (!changing && (rig || wantsRig)) transition.reset();
+  if (!changing || !rig || rig.outfit !== previous?.id) {
+    rig?.dispose();
+    rig = nextRig;
+  }
   clearFrames();
   loadedForm = formKey(p);
   loadingForm = null;
@@ -481,7 +486,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     poseReady = false;
   }
   form = selectedForm;
-  if (previous && changeClip && form && visible && !reduced()) {
+  if (previous && changeClip && changing) {
     costumeChange = {
       from: previous,
       key: changeKey,
@@ -491,6 +496,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
   }
   showFallback(!form?.image);
   if (rig) {
+    rig.canvas.hidden = !!costumeChange;
     if (sprite) sprite.visible = false;
     const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
     if (ds) ds.style.display = "none";
@@ -604,7 +610,7 @@ function updateBubble() {
 function apply(p: Projection, immediate = false) {
   current = p;
   if (immediate || reduced()) {
-    costumeChange = null;
+    if (costumeChange) finishCostume();
     transition.reset();
     if (immediate) {
       playback.reset();
@@ -658,6 +664,66 @@ function applyAnimationPreview(next: AnimationPreview) {
   touchUntil = 0;
   apply(current, !!rig && wasManual && !manualPreviewActive());
 }
+function reportFrame(
+  index: number,
+  frames: number,
+  fps: number,
+  state: string,
+  segment: string,
+  phase: string,
+) {
+  if (import.meta.env.VITE_E2E === "1") {
+    // Synchronous evidence cannot coalesce multiple draws like a MutationObserver.
+    // Both the fields and event are removed from production builds.
+    Object.assign(hostNode.dataset, {
+      frameSampledAtMs: String(elapsed),
+      frameFps: String(fps),
+    });
+    window.dispatchEvent(
+      new CustomEvent("code-musume:e2e-frame", {
+        detail: {
+          frame: index,
+          frames,
+          fps,
+          atMs: elapsed,
+          state,
+          segment,
+          phase,
+          ready: visualReady(),
+        },
+      }),
+    );
+  }
+}
+function scheduleCostume() {
+  if (!transition.active && !switchScheduled) {
+    const target = formKey(visualTarget);
+    switchScheduled = true;
+    requestAnimationFrame(() => {
+      switchScheduled = false;
+      if (
+        visible &&
+        characterReady &&
+        !loadingForm &&
+        !reduced() &&
+        target === formKey(visualTarget) &&
+        formPending() &&
+        costumeClip()
+      ) {
+        characterLoad = loadCharacter(visualTarget, true);
+      }
+    });
+  }
+}
+function finishCostume() {
+  costumeChange = null;
+  // An interrupted change may have returned to its source outfit.
+  if (rig && rig.outfit !== form?.id) {
+    rig.dispose();
+    rig = null;
+  }
+  rig?.reset();
+}
 function draw() {
   if (!visible) return;
   // Event-driven draws use the event's own time. A long sleeping-frame interval
@@ -696,10 +762,36 @@ function draw() {
   if (pet)
     pet.style.transform = `translateY(${animate ? Math.sin(elapsed / 1300) * 2 - jump : 0}px)`;
   if (!form?.image || !characterReady) return;
-  if (rig) {
+  const returning = costumeChange?.from.id === visualTarget.formId;
+  const changeSample = costumeChange?.playback.sample(elapsed, returning);
+  if (costumeChange && (!animate || changeSample?.done)) {
+    if (returning) {
+      form = costumeChange.from;
+      loadedForm = formKey(visualTarget);
+      playback.reset();
+    }
+    finishCostume();
+    syncCharacter(!animate);
+    if (!characterReady) return;
+  }
+  const preparingCostume = animate && !costumeChange && formPending() && !!costumeClip();
+  if (rig && !costumeChange) {
     try {
+      rig.canvas.hidden = false;
       rig.canvas.style.top = `${(app ? 5 : 7) - jump}px`;
-      const sample = rig.paint(state, elapsed, animate, manualPreviewActive());
+      const sample = rig.paint(
+        preparingCostume ? "idle" : state,
+        elapsed,
+        animate,
+        manualPreviewActive(),
+      );
+      const atNeutral = preparingCostume && sample.ready;
+      transition.bridgeRig(rig.canvas, form, elapsed, config.renderer, atNeutral);
+      rig.canvas.style.visibility = transition.active ? "hidden" : "visible";
+      if (sprite) sprite.visible = false;
+      const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
+      if (ds) ds.style.display = "none";
+      if (atNeutral) scheduleCostume();
       poseReady = sample.ready;
       playbackMoving = !sample.ready;
       Object.assign(hostNode.dataset, {
@@ -716,9 +808,10 @@ function draw() {
         visualState: sample.state,
         visualForm: form.id,
         visualReady: String(visualReady()),
-        blending: String(!sample.ready),
+        blending: String(!sample.ready || transition.active),
         atlas: "base.rig",
       });
+      reportFrame(sample.frame, sample.frames, 60, state, sample.state, sample.phase);
       if (app) app.ticker.maxFPS = displayFPS();
       submitReceipt();
       return;
@@ -726,24 +819,12 @@ function draw() {
       console.warn("骨骼绘制失败，使用对应状态的静帧", error);
       rig.dispose();
       rig = null;
+      transition.reset();
       showFallback(false);
     }
   }
   const action =
     animate && !manualPreviewActive() && elapsed < touchUntil && state === "idle" ? "touch" : state;
-  const returning = costumeChange?.from.id === visualTarget.formId;
-  const changeSample = costumeChange?.playback.sample(elapsed, returning);
-  if (costumeChange && (!animate || changeSample?.done)) {
-    if (returning) {
-      form = costumeChange.from;
-      loadedForm = formKey(visualTarget);
-      playback.reset();
-    }
-    costumeChange = null;
-    syncCharacter(!animate);
-    if (!characterReady) return;
-  }
-  const preparingCostume = animate && formPending() && costumeClip();
   const sequenced =
     loadedCharacter === "builtin" &&
     (form.id === "codex" || form.id === "claude" || Boolean(preparingCostume));
@@ -851,46 +932,8 @@ function draw() {
   }
   if (costumeChange) costumeChange.playback.markPresented(index);
   else playback.markPresented({ token: sample.token, index });
-  if (atNeutral && !transition.active && !switchScheduled) {
-    const target = formKey(visualTarget);
-    switchScheduled = true;
-    requestAnimationFrame(() => {
-      switchScheduled = false;
-      if (
-        visible &&
-        characterReady &&
-        !loadingForm &&
-        !reduced() &&
-        target === formKey(visualTarget) &&
-        formPending() &&
-        costumeClip()
-      ) {
-        characterLoad = loadCharacter(visualTarget, true);
-      }
-    });
-  }
-  if (import.meta.env.VITE_E2E === "1") {
-    // Synchronous evidence cannot coalesce multiple draws like a MutationObserver.
-    // Both the fields and event are removed from production builds.
-    Object.assign(hostNode.dataset, {
-      frameSampledAtMs: String(elapsed),
-      frameFps: String(clip.fps),
-    });
-    window.dispatchEvent(
-      new CustomEvent("code-musume:e2e-frame", {
-        detail: {
-          frame: index,
-          frames: clip.frames,
-          fps: clip.fps,
-          atMs: elapsed,
-          state,
-          segment: sample.key,
-          phase: sample.phase,
-          ready: visualReady(),
-        },
-      }),
-    );
-  }
+  if (atNeutral) scheduleCostume();
+  reportFrame(index, clip.frames, clip.fps, state, sample.key, sample.phase);
   if (app) app.ticker.maxFPS = displayFPS();
   submitReceipt();
 }

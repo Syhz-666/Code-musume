@@ -2,11 +2,15 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>居家睡衣 · 首轮动作对照</title>
+<title>居家睡衣 · 八态动作对照</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f4f3;color:#2f3341;font:14px/1.5 "Microsoft YaHei UI",sans-serif}
 main{max-width:1080px;margin:auto;padding:22px}header,nav,footer,.controls,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-header,footer,.controls{justify-content:space-between}header{margin-bottom:20px}
+header,footer,.controls{justify-content:space-between}header{margin-bottom:12px}
+nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin-bottom:14px}
+nav button{padding:8px 2px;white-space:nowrap}
+@media(max-width:930px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:510px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 h1{font-size:23px;letter-spacing:.06em;margin:0 0 2px}small,output,footer{font-size:13px;color:#656575;font-variant-numeric:tabular-nums}
 button{font:inherit;font-weight:500;color:#424657;background:white;border:1px solid #dedce2;border-radius:10px;padding:7px 15px;cursor:pointer}
 button:hover{background:#fce5eb}button[aria-pressed=true],#toggle{background:#813b57;color:white;border-color:#813b57}
@@ -19,7 +23,8 @@ section{padding:12px 18px 16px}#seek{display:block;width:100%;accent-color:#8636
 #status{padding:20px}footer{line-height:2}button:focus-visible{outline:3px solid #ec91af;outline-offset:2px}
 </style>
 <main>
-<header><div><h1>居家睡衣 · 动作对照</h1><small>代码娘　／　共用骨架 v1.20.0</small></div><nav id="states"></nav><button type="button" id="mode" aria-pressed="false">试穿与连续切换</button></header>
+<header><div><h1>居家睡衣 · 八态动作对照</h1><small>代码娘　／　共用骨架 v1.20.0</small></div><div class="row"><button type="button" id="reel" aria-pressed="false">八态连播</button><button type="button" id="mode" aria-pressed="false">试穿与连续切换</button></div></header>
+<nav id="states" aria-label="选择动作"></nav>
 <article>
 <div class="labels"><div id="left">原版睡衣 · PNG</div><div>新版睡衣 · 实时骨架</div></div>
 <div id="status">正在准备原片与骨架…</div>
@@ -32,25 +37,32 @@ section{padding:12px 18px 16px}#seek{display:block;width:100%;accent-color:#8636
 <div class="row"><button type="button" id="slow">¼ 速</button><button type="button" id="hold">持续循环</button><button type="button" id="detail">衣袖特写</button><button type="button" id="dark">深色背景</button></div>
 </div></section></article>
 <div class="row" id="marks"></div>
-<footer><span>空格播放或暂停　·　左右键逐帧　·　数字键 1–3 切换动作</span><span id="source"></span></footer>
+<footer><span>空格播放或暂停　·　左右键逐帧　·　数字键 1–8 切换动作</span><span id="source"></span></footer>
 </main>
 <script>/*LIB*/</script>
 <script>
 (async()=>{
 const data="__DATA__";
 const actor=dress(await RigPlayer.loadCharacter(data));
-const pair=await pngPair(actor,data,"__ORIGINAL__");
+// Include the fingertips at the widest point of the outward wave.
+const sleeveWidth=476;
+const pair=await pngPair(actor,data,"__ORIGINAL__",sleeveWidth);
 const $=id=>document.getElementById(id),canvas=$("pair"),g=canvas.getContext("2d");
 const seek=$("seek"), btn=(text,click)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.onclick=click;return b};
-const marks=[
- [["起始站姿",0],["呼吸",2.5],["第一次眨眼",3.63],["第二次眨眼",7.67]],
- [["提肩",.84],["弯肘",1],["托腮",1.25],["抬眼",2.3],["眨眼",5.08],["放手",6.42]],
- [["起手",.42],["双袖前伸",.65],["交替敲击",1.33],["收手",4.63]]
-];
+const marks={
+ idle:[["呼吸",2.5],["第一次眨眼",3.63],["第二次眨眼",7.67]],
+ thinking:[["提肩",.84],["弯肘",1],["托腮",1.25],["抬眼",2.3],["眨眼",5.08],["放手",6.42]],
+ working:[["起手",.42],["双袖前伸",.65],["交替敲击",1.33],["收手",4.63]],
+ "waiting-permission":[["抬臂",.46],["举掌",.84],["等候",1.86],["眨眼",2.29],["放手",4.65]],
+ notification:[["抬手",.45],["第一次挥手",.84],["回摆",1.16],["第二次挥手",1.62],["放手",2.16]],
+ done:[["点头",.56],["笑容",1.44],["回正",2.18]],
+ error:[["屈肘",.76],["手放胸前",1.375],["担心",2.48],["收手",5.16]],
+ sleeping:[["低头",.45],["浅眠",2.42],["醒来",4.71]]
+};
 const active=(el,v)=>el.setAttribute("aria-pressed",String(v));
 let i=0,t=0,last,playing=false;
 const opts={slow:false,hold:false,dark:false,detail:false};
-let live=false;
+let live=false,reel=false;
 const model=dress(RigPlayer.createCharacter(data));
 model.images=actor.images;
 const player=makePlayer(model);
@@ -60,12 +72,13 @@ function pose(clothes){
   const order=model.skeleton.drawOrder;
   if(clothes)model.skeleton.drawOrder=order.filter(slot=>slot.data.id.startsWith("pj."));
   try {
-    const camera=opts.detail?{x:0,y:347,zoom:810/396}:{x:0,y:351,zoom:1040/795};
+    const camera=opts.detail?{x:0,y:347,zoom:810/sleeveWidth}:{x:0,y:351,zoom:1040/795};
     liveView.draw(model,camera);
     g.drawImage(surface,clothes?0:810,0);
   }finally{model.skeleton.drawOrder=order}
 }
 function draw(){
+  if(live&&pair.catalog[i].id!==player.target.id) markState(pair.catalog.findIndex(s=>s.id===player.target.id));
   const s=live?player.state:pair.catalog[i];
   g.fillStyle=opts.dark?"#242735":"#e4ebf4";canvas.style.background=g.fillStyle;
   g.fillRect(0,0,canvas.width,canvas.height);
@@ -76,19 +89,32 @@ function draw(){
     $("source").textContent=s.label+" · "+player.phase()+"　→　"+player.target.label;
   }else{
     const f=pair.draw(g,i,t,0,0,canvas.width/2,canvas.height,opts.detail?"sleeves":"full");
-    $("source").textContent=f.source+"　"+f.name+"　#"+f.j;
+    $("source").textContent=s.label+"　"+f.source+"　"+f.name+"　#"+f.j;
   }
   g.fillStyle="#ffffffcc";g.fillRect(canvas.width/2-1,0,2,canvas.height);
   $("time").textContent=t.toFixed(3)+" / "+s.total.toFixed(3)+" s";
   seek.value=t;
 }
 function play(v){playing=v;last=performance.now();$("toggle").textContent=v?"暂停":"播放"}
+function setReel(v){
+  reel=v;active($("reel"),v);
+  $("reel").textContent=v?"结束连播":"八态连播";
+  if(v){opts.hold=false;active($("hold"),false)}
+}
 function jump(v){play(false);t=v;if(live)player.seek(pair.catalog[i].id,t);draw()}
-function select(n) {
+function markState(n) {
   i=n;const s=pair.catalog[i];seek.max=s.total;
-  if(live){player.change(s.id);play(true)}else t=0;
   for(const [j,b] of [...$("states").children].entries())active(b,j===i);
-  $("marks").replaceChildren(...[...marks[i],["循环起点",s.enter],["循环终点",s.enter+s.hold],["尾帧",s.total]].map(([name,x])=>btn(name,()=>jump(x))));
+  $("hold").hidden=live||s.once;
+  const cues=[["起始站姿",0],...marks[s.id]];
+  if(!s.once&&s.exit)cues.push(["循环起点",s.enter],["循环终点",s.enter+s.hold]);
+  cues.push(["尾帧",s.total]);
+  $("marks").replaceChildren(...cues.sort((a,b)=>a[1]-b[1]).map(([name,x])=>btn(name,()=>jump(x))));
+}
+function select(n) {
+  setReel(false);
+  markState(n);
+  if(live){player.change(pair.catalog[i].id);play(true)}else t=0;
   draw();
 }
 function step(d){
@@ -97,24 +123,30 @@ function step(d){
  jump(Math.max(0,Math.min(pair.catalog[i].total,t+d/60)));
 }
 $("mode").onclick=()=>{
+ setReel(false);
  live=!live;
  active($("mode"),live);
  $("left").textContent=live?"服装分层 · 同步姿势":"原版睡衣 · PNG";
  $("mode").textContent=live?"返回原片对照":"试穿与连续切换";
- $("hold").hidden=live;
+ $("hold").hidden=live||pair.catalog[i].once;
+ $("reel").hidden=live;
  if(live){player.seek(pair.catalog[i].id,t);play(true)}
  else{play(false);select(i)}
  draw();
 };
-for(const [n,s] of pair.catalog.entries())$("states").append(btn(s.label,()=>select(n)));
+$("reel").onclick=()=>{
+ if(reel){setReel(false);play(false);return}
+ select(0);setReel(true);play(true);
+};
+for(const [n,s] of pair.catalog.entries())$("states").append(btn((n+1)+"  "+s.label,()=>select(n)));
 $("toggle").onclick=()=>play(!playing);$("back").onclick=()=>step(-1);$("next").onclick=()=>step(1);
 seek.oninput=()=>jump(Number(seek.value));
-for(const id in opts)$(id).onclick=()=>{opts[id]=!opts[id];active($(id),opts[id]);draw()};
+for(const id in opts)$(id).onclick=()=>{if(id==="hold")setReel(false);opts[id]=!opts[id];active($(id),opts[id]);draw()};
 document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.code==="Space"){e.preventDefault();play(!playing)}
   if(e.code==="ArrowLeft"||e.code==="ArrowRight"){e.preventDefault();step(e.code==="ArrowLeft"?-1:1)}
-  if(["1","2","3"].includes(e.key)) select(Number(e.key)-1);
+  if(/^[1-8]$/.test(e.key)) select(Number(e.key)-1);
 });
 function tick(now){
   if(playing){
@@ -123,8 +155,15 @@ function tick(now){
     if(live)player.advance(dt);
     else{
       t+=dt;
-      if(opts.hold&&t>=s.enter+s.hold)t=s.enter+((t-s.enter)%s.hold);
-      if(t>=s.total)t%=s.total;
+      if(opts.hold&&!s.once&&t>=s.enter+s.hold)t=s.enter+((t-s.enter)%s.hold);
+      if(t>=s.total){
+        if(reel&&i===pair.catalog.length-1){
+          t=s.total;setReel(false);play(false);
+        }else{
+          t%=s.total;
+          if(reel)markState(i+1);
+        }
+      }
     }
     draw();
   }

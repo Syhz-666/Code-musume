@@ -9,7 +9,7 @@ declare module "virtual:rig-player" {
     poster: number;
     once: boolean;
   }
-  interface Actor {
+  export interface Actor {
     data: { catalog: Motion[]; rigVersion: string };
   }
   export const RigPlayer: { loadCharacter(data: unknown): Promise<Actor> };
@@ -26,4 +26,15 @@ declare module "virtual:rig-player" {
     advance(seconds: number, holdOnce?: boolean): void;
     repeat(enabled: boolean): void;
   };
+}
+
+declare module "*/base/torso.mjs" {
+  export function installTorso(data: unknown, url: string): void;
+}
+
+declare module "*/homewear/garment.mjs" {
+  import type { Actor } from "virtual:rig-player";
+  export function installGarment(data: unknown, url: string): void;
+  export function dress(actor: Actor): Actor;
+  export function homewearCamera(height: number): { x: number; y: number; zoom: number };
 }

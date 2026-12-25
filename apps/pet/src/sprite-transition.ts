@@ -33,6 +33,35 @@ export class SpriteTransition {
     renderer: string,
     duration = 180,
   ) {
+    const position = spriteFramePosition(form.columns, clip, index);
+    this.mix(image, form, key, now, animate, renderer, duration, position.column, position.row);
+  }
+
+  // Read the WebGL surface only on the handoff to/from a recorded costume clip.
+  // Capture it in the same draw call, before the WebGL drawing buffer is cleared.
+  bridgeRig(
+    canvas: HTMLCanvasElement,
+    form: CharacterForm,
+    now: number,
+    renderer: string,
+    leaving: boolean,
+  ) {
+    if (!leaving && !this.key) return;
+    this.mix(canvas, form, "rig", now, !leaving, renderer, 120, 0, 0);
+    if (!leaving && !this.active) this.reset();
+  }
+
+  private mix(
+    image: HTMLImageElement | HTMLCanvasElement,
+    form: CharacterForm,
+    key: string,
+    now: number,
+    animate: boolean,
+    renderer: string,
+    duration: number,
+    column: number,
+    row: number,
+  ) {
     if (this.canvas.width !== form.cellWidth || this.canvas.height !== form.cellHeight) {
       this.canvas.width = this.snapshot.width = form.cellWidth;
       this.canvas.height = this.snapshot.height = form.cellHeight;
@@ -51,7 +80,6 @@ export class SpriteTransition {
     this.key = key;
     const context = this.canvas.getContext("2d");
     if (!context) return;
-    const position = spriteFramePosition(form.columns, clip, index);
     const progress = Math.min(1, Math.max(0, (now - this.since) / this.duration));
     const weight = this.active ? progress * progress * (3 - 2 * progress) : 1;
     context.clearRect(0, 0, form.cellWidth, form.cellHeight);
@@ -62,10 +90,10 @@ export class SpriteTransition {
     context.globalAlpha = weight;
     context.drawImage(
       image,
-      position.column * form.cellWidth,
-      position.row * form.cellHeight,
-      form.cellWidth,
-      form.cellHeight,
+      column * form.cellWidth,
+      row * form.cellHeight,
+      image instanceof HTMLCanvasElement ? image.width : form.cellWidth,
+      image instanceof HTMLCanvasElement ? image.height : form.cellHeight,
       0,
       0,
       form.cellWidth,

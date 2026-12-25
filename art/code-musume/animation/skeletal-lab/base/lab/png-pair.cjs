@@ -1,6 +1,6 @@
 // Registered default costume. Use the packed sprite cells, never a previous
 // skeleton render. This function is shared by the offline viewer and proof.
-async function pngPair(actor, data, form) {
+async function pngPair(actor, data, form, sleeveWidth = 396) {
   const { cellWidth: W, cellHeight: H, columns: C, clips } = form;
   const canv = (width, height) =>
     Object.assign(document.createElement("canvas"), { width, height });
@@ -56,7 +56,7 @@ async function pngPair(actor, data, form) {
     actor.update(Math.max(0, t - actor.time));
     const [cx, cy, width, height] =
       lens === "sleeves"
-        ? [0, 347, 396, 337]
+        ? [0, 347, sleeveWidth, 337]
         : lens === "face"
           ? [0, 505, 284, 222]
           : lens === "head"

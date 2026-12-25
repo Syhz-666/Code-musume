@@ -234,11 +234,8 @@ pub fn asset_page(id: &str, form: &str, image: Option<&str>) -> Result<String, S
     };
     let bytes = if id == "builtin" {
         let bytes: &[u8] = match name {
+            "homewear-rig.png" => include_bytes!("../../assets/builtin/homewear-rig.png"),
             "base-rig.png" => include_bytes!("../../assets/builtin/base-rig.png"),
-            "spritesheet.png" => include_bytes!("../../assets/builtin/spritesheet.png"),
-            "thinking.png" => include_bytes!("../../assets/builtin/thinking.png"),
-            "working.png" => include_bytes!("../../assets/builtin/working.png"),
-            "attention.png" => include_bytes!("../../assets/builtin/attention.png"),
             "claude-codex-change.webp" => {
                 include_bytes!("../../assets/builtin/claude-codex-change.webp")
             }
@@ -257,8 +254,6 @@ pub fn asset_page(id: &str, form: &str, image: Option<&str>) -> Result<String, S
             "codex-thinking.webp" => include_bytes!("../../assets/builtin/codex-thinking.webp"),
             "codex-work.webp" => include_bytes!("../../assets/builtin/codex-work.webp"),
             "costume-change.webp" => include_bytes!("../../assets/builtin/costume-change.webp"),
-            "sleeping.png" => include_bytes!("../../assets/builtin/sleeping.png"),
-            "error.png" => include_bytes!("../../assets/builtin/error.png"),
             _ => return Err("找不到角色图集".into()),
         };
         STANDARD.encode(bytes)
@@ -452,27 +447,12 @@ mod tests {
         let manifest = builtin();
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/builtin");
         validate(&manifest, &dir, None).unwrap();
-        let bytes = include_bytes!("../../assets/builtin/spritesheet.png");
+        let bytes = include_bytes!("../../assets/builtin/homewear-rig.png");
         let image = decode(bytes).unwrap().to_rgba8();
-        assert_eq!(image.dimensions(), (3072, 3536));
+        assert_eq!(image.dimensions(), (3072, 208));
         let codex_idle_bytes = include_bytes!("../../assets/builtin/codex-idle.png");
         let codex_idle = decode(codex_idle_bytes).unwrap().to_rgba8();
         assert_eq!(codex_idle.dimensions(), (3072, 3328));
-        let thinking_bytes = include_bytes!("../../assets/builtin/thinking.png");
-        let thinking = decode(thinking_bytes).unwrap().to_rgba8();
-        assert_eq!(thinking.dimensions(), (3072, 3328));
-        let working_bytes = include_bytes!("../../assets/builtin/working.png");
-        let working = decode(working_bytes).unwrap().to_rgba8();
-        assert_eq!(working.dimensions(), (3072, 2080));
-        let attention_bytes = include_bytes!("../../assets/builtin/attention.png");
-        let attention = decode(attention_bytes).unwrap().to_rgba8();
-        assert_eq!(attention.dimensions(), (3072, 2912));
-        let sleeping_bytes = include_bytes!("../../assets/builtin/sleeping.png");
-        let sleeping = decode(sleeping_bytes).unwrap().to_rgba8();
-        assert_eq!(sleeping.dimensions(), (3072, 1664));
-        let error_bytes = include_bytes!("../../assets/builtin/error.png");
-        let error = decode(error_bytes).unwrap().to_rgba8();
-        assert_eq!(error.dimensions(), (3072, 1040));
         let states = [
             "idle",
             "thinking",
@@ -483,135 +463,31 @@ mod tests {
             "error",
             "sleeping",
         ];
-        for form in manifest.forms.iter().filter(|form| form.id == "default") {
-            assert_eq!(form.clips.len(), states.len() + 14);
-            for state in &states {
-                let clip = &form.clips[*state];
-                if *state == "thinking" {
-                    assert_eq!(clip.image.as_deref(), Some("thinking.png"));
-                    assert_eq!(clip.frames, 120);
-                    assert_eq!(clip.row * form.columns + clip.column, 60);
-                    continue;
-                }
-                if *state == "working" {
-                    assert_eq!(clip.image.as_deref(), Some("working.png"));
-                    assert_eq!(clip.frames, 88);
-                    assert_eq!(clip.row * form.columns + clip.column, 36);
-                    continue;
-                }
-                if *state == "waiting-permission" {
-                    assert_eq!(clip.image.as_deref(), Some("attention.png"));
-                    assert_eq!(clip.frames, 85);
-                    assert_eq!(clip.row * form.columns + clip.column, 37);
-                    assert!(clip.looping);
-                    continue;
-                }
-                if *state == "notification" {
-                    assert_eq!(clip.image.as_deref(), Some("attention.png"));
-                    assert_eq!(clip.frames, 43);
-                    assert_eq!(clip.row * form.columns + clip.column, 169);
-                    assert!(!clip.looping);
-                    continue;
-                }
-                if *state == "done" {
-                    assert_eq!(clip.image.as_deref(), Some("thinking.png"));
-                    assert_eq!(clip.frames, 36);
-                    assert_eq!(clip.row * form.columns + clip.column, 210);
-                    assert!(!clip.looping);
-                    continue;
-                }
-                if *state == "sleeping" {
-                    assert_eq!(clip.image.as_deref(), Some("sleeping.png"));
-                    assert_eq!(clip.frames, 91);
-                    assert_eq!(clip.fps, 24.0);
-                    assert_eq!(clip.row * form.columns + clip.column, 17);
-                    assert!(clip.looping);
-                    continue;
-                }
-                if *state == "error" {
-                    assert_eq!(clip.image.as_deref(), Some("error.png"));
-                    assert_eq!(clip.frames, 1);
-                    assert_eq!(clip.row * form.columns + clip.column, 33);
-                    assert!(!clip.looping);
-                    continue;
-                }
-                assert_eq!(*state, "idle");
-                assert_eq!(clip.row * form.columns + clip.column, 0);
-                assert_eq!(clip.frames, 243);
-            }
-            assert_eq!(form.clips["idle"].fps, 24.0);
-            assert!(form.clips["idle"].looping);
-            assert!(form.clips["idle"].image.is_none());
-            assert!(asset_page("builtin", &form.id, Some("codex-idle.png")).is_err());
-            assert_eq!(form.clips["thinking-enter"].frames, 60);
-            assert_eq!(form.clips["thinking-exit"].frames, 30);
-            assert_eq!(form.clips["working-enter"].frames, 36);
-            assert_eq!(form.clips["working-exit"].frames, 30);
-            assert_eq!(form.clips["waiting-permission-enter"].frames, 37);
-            assert_eq!(form.clips["waiting-permission-exit"].frames, 24);
-            let notification_enter = &form.clips["notification-enter"];
-            assert_eq!(notification_enter.image.as_deref(), Some("attention.png"));
-            assert_eq!(notification_enter.frames, 23);
-            assert_eq!(
-                notification_enter.row * form.columns + notification_enter.column,
-                146
-            );
-            assert!(!notification_enter.looping);
-            let done_enter = &form.clips["done-enter"];
-            assert!(done_enter.image.is_none());
-            assert_eq!(done_enter.frames, 25);
-            assert_eq!(done_enter.row * form.columns + done_enter.column, 245);
-            assert!(!done_enter.looping);
-            for (key, slot, fps) in [("sleeping-enter", 0, 24.0), ("sleeping-exit", 108, 48.0)] {
-                let clip = &form.clips[key];
-                assert_eq!(clip.image.as_deref(), Some("sleeping.png"));
-                assert_eq!(clip.row * form.columns + clip.column, slot);
-                assert_eq!(clip.frames, 17);
-                assert_eq!(clip.fps, fps);
-                assert!(!clip.looping);
-            }
-            for (key, slot, fps) in [("error-enter", 0, 24.0), ("error-exit", 34, 60.0)] {
-                let clip = &form.clips[key];
-                assert_eq!(clip.image.as_deref(), Some("error.png"));
-                assert_eq!(clip.row * form.columns + clip.column, slot);
-                assert_eq!(clip.frames, 33);
-                assert_eq!(clip.fps, fps);
-                assert!(!clip.looping);
-            }
-            assert_eq!(
-                asset_page("builtin", &form.id, Some("error.png")).unwrap(),
-                format!("data:image/png;base64,{}", STANDARD.encode(error_bytes))
-            );
-            assert_eq!(
-                asset_page("builtin", &form.id, Some("sleeping.png")).unwrap(),
-                format!("data:image/png;base64,{}", STANDARD.encode(sleeping_bytes))
-            );
-            assert_eq!(
-                asset_page("builtin", &form.id, Some("attention.png")).unwrap(),
-                format!("data:image/png;base64,{}", STANDARD.encode(attention_bytes))
-            );
-            assert_eq!(
-                asset_page("builtin", &form.id, Some("working.png")).unwrap(),
-                format!("data:image/png;base64,{}", STANDARD.encode(working_bytes))
-            );
-            assert_eq!(
-                asset_page("builtin", &form.id, Some("thinking.png")).unwrap(),
-                format!("data:image/png;base64,{}", STANDARD.encode(thinking_bytes))
-            );
-            assert_eq!(
-                asset("builtin", &form.id).unwrap(),
-                format!("data:image/png;base64,{}", STANDARD.encode(bytes))
-            );
+        let homewear = manifest.forms.iter().find(|f| f.id == "default").unwrap();
+        assert_eq!(homewear.image, "homewear-rig.png");
+        assert_eq!(homewear.clips.len(), states.len() + 2);
+        for (i, state) in states.iter().enumerate() {
+            let clip = &homewear.clips[*state];
+            assert_eq!(clip.row * homewear.columns + clip.column, i as u32);
+            assert_eq!(clip.frames, 1);
+            assert!(!clip.looping && clip.image.is_none());
         }
-        for (page, count) in [
-            (&image, 270),
-            (&codex_idle, 243),
-            (&thinking, 246),
-            (&working, 154),
-            (&attention, 212),
-            (&sleeping, 125),
-            (&error, 67),
+        assert_eq!(
+            asset("builtin", "default").unwrap(),
+            format!("data:image/png;base64,{}", STANDARD.encode(bytes))
+        );
+        for name in [
+            "codex-idle.png",
+            "spritesheet.png",
+            "thinking.png",
+            "working.png",
+            "attention.png",
+            "sleeping.png",
+            "error.png",
         ] {
+            assert!(asset_page("builtin", "default", Some(name)).is_err());
+        }
+        for (page, count) in [(&image, 8), (&codex_idle, 243)] {
             for slot in 0..count {
                 let mut last_solid_y = None;
                 for y in 0..208 {
@@ -639,7 +515,9 @@ mod tests {
         let cell = |page: &image::RgbaImage, slot: u32| {
             image::imageops::crop_imm(page, slot % 16 * 192, slot / 16 * 208, 192, 208).to_image()
         };
-        assert_eq!(cell(&image, 0), cell(&image, 242));
+        for slot in 1..8 {
+            assert!(cell(&image, 0) != cell(&image, slot));
+        }
         let codex = manifest
             .forms
             .iter()
@@ -680,7 +558,8 @@ mod tests {
             })
             .collect();
         let poses = BTreeMap::from([
-            ("default", visible_cell(&image, 0)),
+            // Recorded changes still share their original homewear endpoint.
+            ("default", visible_cell(&pages["costume-change.webp"], 0)),
             ("codex", visible_cell(&codex_idle, 0)),
             ("claude", visible_cell(&pages[claude.image.as_str()], 0)),
         ]);
@@ -811,82 +690,7 @@ mod tests {
                 .unwrap()
                 .starts_with("data:image/webp;base64,")
         );
-        assert_eq!(cell(&image, 0), cell(&thinking, 0));
-        assert_eq!(cell(&image, 0), cell(&thinking, 209));
-        assert_eq!(cell(&thinking, 60), cell(&thinking, 179));
-        assert_eq!(cell(&image, 0), cell(&image, 245));
-        assert_eq!(cell(&image, 269), cell(&thinking, 210));
-        assert_eq!(cell(&image, 0), cell(&thinking, 245));
-        for slot in [0, 124] {
-            assert_eq!(cell(&image, 0), cell(&sleeping, slot));
-        }
-        for slot in [16, 107, 108] {
-            assert_eq!(cell(&sleeping, 17), cell(&sleeping, slot));
-        }
-        for slot in [0, 66] {
-            assert_eq!(cell(&image, 0), cell(&error, slot));
-        }
-        for slot in [32, 34] {
-            assert_eq!(cell(&error, 33), cell(&error, slot));
-        }
-        let lower_body = |page: &image::RgbaImage, slot, top| {
-            image::imageops::crop_imm(&cell(page, slot), 0, top, 192, 208 - top).to_image()
-        };
-        for (page, slots, top) in [
-            (&image, 245..270, 136),
-            (&thinking, 210..246, 136),
-            (&sleeping, 0..125, 136),
-            (&error, 0..67, 156),
-        ] {
-            let planted = lower_body(&image, 0, top);
-            for slot in slots {
-                assert_eq!(lower_body(page, slot, top), planted);
-            }
-        }
-        assert_eq!(cell(&image, 0), cell(&working, 0));
-        assert_eq!(cell(&image, 0), cell(&working, 153));
-        assert_eq!(cell(&working, 36), cell(&working, 123));
-        for slot in [0, 145, 146, 211] {
-            assert_eq!(cell(&image, 0), cell(&attention, slot));
-        }
-        for slot in [36, 121, 122] {
-            assert_eq!(cell(&attention, 37), cell(&attention, slot));
-        }
-        assert_eq!(cell(&attention, 168), cell(&attention, 169));
-        let row_width = |frame: &image::RgbaImage, y| {
-            let mut opaque = (0..frame.width()).filter(|&x| frame.get_pixel(x, y).0[3] >= 128);
-            let first = opaque.next().expect("width calibration row is empty");
-            opaque.next_back().unwrap_or(first) - first + 1
-        };
-        let neutral = cell(&image, 0);
-        // Head and trouser rows avoid the moving sleeves and hands.
-        for (state, page, slots, rows) in [
-            ("working", &working, 0..154, [45, 150, 157, 169, 178, 181]),
-            (
-                "notification",
-                &attention,
-                146..212,
-                [40, 45, 70, 150, 178, 181],
-            ),
-        ] {
-            for slot in slots {
-                let frame = cell(page, slot);
-                for y in rows {
-                    assert!(
-                        row_width(&frame, y).abs_diff(row_width(&neutral, y)) <= 1,
-                        "{state} slot {slot} changes the neutral width at row {y}"
-                    );
-                }
-            }
-        }
-        for (page, padding) in [
-            (&image, 270..272),
-            (&codex_idle, 243..256),
-            (&thinking, 246..256),
-            (&attention, 212..224),
-            (&sleeping, 125..128),
-            (&error, 67..80),
-        ] {
+        for (page, padding) in [(&image, 8..16), (&codex_idle, 243..256)] {
             for slot in padding {
                 assert!(cell(page, slot).pixels().all(|pixel| pixel.0 == [0; 4]));
             }

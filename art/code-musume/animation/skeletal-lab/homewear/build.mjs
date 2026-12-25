@@ -10,7 +10,8 @@ import { installGarment } from "./garment.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../../../..");
 export const out = join(root, "artifacts/design/preprocessed/skeletal-lab/homewear-v1");
-const builtin = join(root, "apps/pet/assets/builtin");
+const archive = join(root, "apps/pet/assets/homewear-original");
+export const builtin = join(root, "apps/pet/assets/builtin");
 const text = (name) => read(join(here, name), "utf8");
 const image = (file) => "data:image/png;base64," + read(file).toString("base64");
 export function baseRig() {
@@ -18,19 +19,19 @@ export function baseRig() {
 }
 export function example() {
   const rig = baseRig();
-  const form = JSON.parse(read(join(builtin, "musume.json"))).forms.find((f) => f.id === "default");
-  const ids = ["idle", "thinking", "working"];
-  const clips = Object.fromEntries(
-    Object.entries(form.clips).filter(([id]) =>
-      ids.some((name) => id === name || id === name + "-enter" || id === name + "-exit"),
-    ),
-  );
+  const form = JSON.parse(read(join(archive, "musume.json"))).forms.find((f) => f.id === "default");
+  const clips = {};
+  for (const { id } of rig.catalog) {
+    if (!form.clips[id]) throw Error("Missing original homewear clip " + id);
+    for (const name of [id + "-enter", id, id + "-exit"]) {
+      if (form.clips[name]) clips[name] = form.clips[name];
+    }
+  }
   const files = {};
   for (const clip of Object.values(clips)) {
     const src = clip.image || form.image;
-    files[src] ??= image(join(builtin, src));
+    files[src] ??= image(join(archive, src));
   }
-  rig.catalog = ids.map((id) => rig.catalog.find((s) => s.id === id));
   installTorso(rig, image(join(here, "../base/art/torso.png")));
   installGarment(rig, image(join(here, "art/pink.png")));
   return { rig, original: { ...form, clips, files } };

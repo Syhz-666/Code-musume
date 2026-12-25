@@ -142,12 +142,12 @@ export async function film(page, out) {
         return { changed, max };
       }
       const first = still(0, 0);
-      const boundaries = pair.catalog.map(({ id, enter, hold, total }, i) => ({
+      const boundaries = pair.catalog.map(({ id, enter, hold, total, once }, i) => ({
         id,
         seen: seen[i].size,
         first: diff(first, still(i, 0)),
         last: diff(first, still(i, total)),
-        loop: diff(still(i, enter), still(i, enter + hold)),
+        loop: once ? null : diff(still(i, enter), still(i, enter + hold)),
       }));
       return { coverage: Object.fromEntries(coverage), collar, boundaries };
     };
@@ -227,7 +227,8 @@ export async function film(page, out) {
   assert.ok(report.collar.maxExcess <= 1, JSON.stringify(report.collar));
   for (const [i, b] of report.boundaries.entries()) {
     assert.equal(b.seen, clips[i].frames);
-    for (const diff of [b.first, b.last, b.loop]) assert.equal(diff.changed, 0, JSON.stringify(b));
+    for (const diff of [b.first, b.last, b.loop].filter(Boolean))
+      assert.equal(diff.changed, 0, JSON.stringify(b));
   }
   for (const [name, worst] of Object.entries(report.coverage))
     assert.ok(worst.alpha > 180, name + " " + JSON.stringify(worst));

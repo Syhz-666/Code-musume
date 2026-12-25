@@ -57,7 +57,10 @@ export function register() {
       await nativeInvoke("reset_sessions");
       await setRendererConfig({ ...config, renderer });
       await pet({ renderer, form: "default", state: "idle" });
-      assert.equal(await browser.execute(() => !!document.querySelector(".rig-pet")), false);
+      assert.equal(
+        await browser.execute(() => document.querySelector(".rig-pet")?.dataset.outfit),
+        "default",
+      );
       await refreshWindow("settings");
       await tab("角色与形态");
       await choose('[data-testid="form-select"]', "base-rig");
@@ -69,6 +72,10 @@ export function register() {
         visualReady: true,
       };
       await pet({ ...live, renderer, visualState: "idle" });
+      assert.equal(
+        await browser.execute(() => document.querySelector(".rig-pet")?.dataset.outfit),
+        "base-rig",
+      );
       await hook(cx, "UserPromptSubmit");
       await pet({ ...live, agent: cx, visualState: "thinking", animationPhase: "loop" });
       await browser.waitUntil(() =>

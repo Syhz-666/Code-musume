@@ -49,10 +49,16 @@ export function register() {
       );
       await hook(cc, "PostToolUse", { tool_use_id: "first-claude-work" });
       await pet({ state: "thinking", visualForm: "claude", atlas: "claude-thinking.webp" });
-      // Reviewed screenshots depict the homewear skin; Claude has its own eight-state suite.
+      // Exercise the live homewear rig at its reduced-motion poses.
       const config = await nativeInvoke("get_config");
       await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });
-      await pet({ state: "thinking", agent: cc, visualForm: "default", atlas: "thinking.png" });
+      await pet({
+        state: "thinking",
+        agent: cc,
+        visualForm: "default",
+        atlas: "base.rig",
+        animationPhase: "still",
+      });
       await screenshot(`${renderer}-thinking`);
       await hook(cc, "PreToolUse", { tool_use_id: "one", tool_name: "Read" });
       await pet({ state: "working" }, { latency: true });

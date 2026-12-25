@@ -95,6 +95,13 @@ test("offline homewear sources select the rig check without launching the deskto
   const base = "art/code-musume/animation/skeletal-lab/base/";
   assert.deepEqual(select([base + "art/torso.png"], { local: true }).checks, ["homewear"]);
   assert.deepEqual(select([base + "torso.mjs"], { local: true }).checks, ["syntax", "homewear"]);
+  const archive = select(["apps/pet/assets/homewear-original/spritesheet.png"], { local: true });
+  assert.deepEqual(archive.checks, ["homewear"]);
+  assert.deepEqual(archive.localCases, []);
+  assert.deepEqual(
+    select(["apps/pet/assets/builtin/homewear-rig.png"], { local: true }).localCases,
+    ["animation/idle"],
+  );
   assert.equal(select([dir + "art/unknown.png"], { local: true }).mode, "review");
   assert.equal(select(paths).mode, "full");
 });

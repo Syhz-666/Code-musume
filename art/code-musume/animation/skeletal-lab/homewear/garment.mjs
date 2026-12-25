@@ -62,9 +62,11 @@ const collarJoin = shirtRows.indexOf(125);
 // Follow the ink on each lapel individually. The V is asymmetric in the
 // drawing. Treating it as a mirrored cut used to clip the viewer-left line.
 const neckline = [
-  [326, 408],
-  [326, 408],
-  [323, 411],
+  // Leave a wider overlap behind the neck. During the deep nod the throat
+  // shifts sideways while the shoulders stay put. The front starts at 125.
+  [337, 397],
+  [337, 397],
+  [331, 403],
   [320, 415],
   [318, 417],
   [314, 421],
@@ -124,6 +126,11 @@ function panels(add) {
       });
     }
   }
+}
+
+// Match the planted feet and centre of the existing 192 x 208 change clips.
+export function homewearCamera(height) {
+  return { x: -4, y: 365, zoom: height / 790 };
 }
 
 export function installGarment(rig, png) {
@@ -329,11 +336,15 @@ export function dress(actor) {
       const sleeve = sleevePose(arm, elbow, wrist, bone("palm" + k), s);
       const id = "pj.sleeve" + k;
       const points = grid(id + 0, sleeve.point);
+      // The outward wave bends on the opposite side of the painted elbow.
+      // Reverse only the bent sleeve drawings, leaving the wrist and hand in
+      // the shared pose. Both drawings fade to zero before the bend changes side.
+      const folds = sleeve.outward ? grid(id + 1, (u, t) => sleeve.point(1 - u, t)) : points;
       for (let i = 0; i < 4; i++) {
         for (const part of ["", ".cap", ".rim", ".inside"]) {
           const slot = slots.get(id + i + part);
           if (!slot) continue;
-          slot.deform = points;
+          slot.deform = i === 1 || i === 2 ? folds : points;
           slot.color[3] = sleeve.opacity[i];
         }
       }
@@ -358,10 +369,14 @@ function sleevePose(S, E, W, P, s) {
   const flex = (turn * 180) / Math.PI;
   const fore = length(E, W),
     upper = length(S, E);
-  const reach = smooth(68, 49, fore);
+  // A raised palm also foreshortens the forearm. Finish opening the cuff
+  // before the hold so a flat stripe cannot show through its lining.
+  const reach = Math.max(smooth(68, 49, fore), smooth(146, 162, flex) * smooth(64, 54, fore));
   const hand = axis(W, P) - b;
   const roll = 0.23 * Math.atan2(Math.sin(hand), Math.cos(hand));
-  const opacity = [1, smooth(10, 58, flex), smooth(54, 112, flex), reach];
+  const outward = flex < -12;
+  const bend = outward ? -flex : flex;
+  const opacity = [1, smooth(outward ? 12 : 10, 58, bend), smooth(54, 112, bend), reach];
   // Once the incoming painting covers the surface, its predecessor must
   // contribute neither the old ink edge nor a second stripe outside the cuff.
   for (let i = 0; i < 3; i++) opacity[i] *= 1 - smooth(0.86, 1, Math.max(...opacity.slice(i + 1)));
@@ -423,5 +438,5 @@ function sleevePose(S, E, W, P, s) {
     const end = along(E, b, normalized + inner * (1 - 0.77 * smooth(3.18, 4, v)), d);
     return outer.map((x, i) => mix(x, mix(start[i], end[i], q), inward));
   }
-  return { point, opacity };
+  return { point, opacity, outward };
 }

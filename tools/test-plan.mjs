@@ -159,6 +159,11 @@ const rules = [
 // workspace build, an installer check or a desktop run. Keep CI rules intact.
 const localRules = [
   [
+    /^apps\/pet\/assets\/homewear-original\/(musume\.json|[\w-]+\.png)$/,
+    "旧睡衣对照素材",
+    "homewear",
+  ],
+  [
     /^art\/code-musume\/animation\/skeletal-lab\/(homewear\/art\/(pink\.png|prompt\.txt)|base\/art\/torso\.png)$/,
     "睡衣分层原画与生成记录，需对照样片复核",
     "homewear",
@@ -200,13 +205,8 @@ const windowTargets = [
   ],
   [/^apps\/pet\/assets\/builtin\/(codex-.*\.(png|webp)|costume-change\.webp)$/, "animation/codex"],
   [/^apps\/pet\/assets\/builtin\/claude-.*\.(png|webp)$/, "animation/claude"],
-  [/^apps\/pet\/assets\/builtin\/spritesheet\.png$/, "animation/idle"],
-  [/^apps\/pet\/assets\/builtin\/(thinking|sleeping)\.png$/, "animation/thinking"],
-  [/^apps\/pet\/assets\/builtin\/working\.png$/, "animation/working"],
-  [
-    /^apps\/pet\/(assets\/builtin\/(attention|error)\.png|src\/waiting-presentation\.ts)$/,
-    "animation/waiting",
-  ],
+  [/^apps\/pet\/assets\/builtin\/homewear-rig\.png$/, "animation/idle"],
+  [/^apps\/pet\/src\/waiting-presentation\.ts$/, "animation/waiting"],
   [/^apps\/pet\/src\/(sprite-playback|sprite-transition)\.ts$/, "animation/interrupt"],
   [/^apps\/pet\/src\/settings-guide\.tsx$/, "settings/onboarding"],
   [/^apps\/pet\/src\/(settings-preferences|update-center|uninstall)\.tsx$/, "settings/navigation"],

@@ -9,6 +9,7 @@ import { example, out } from "./build.mjs";
 import { dress } from "./garment.mjs";
 
 const { rig } = example();
+assert.equal(rig.catalog.length, 8);
 // The cloth UVs use pixel coordinates in this RGBA atlas. Catch a resized
 // export or a flattened background before inspecting a new recording.
 const atlas = Buffer.from(rig.images["pink-pajamas"].split(",")[1], "base64");
@@ -20,6 +21,7 @@ const source = JSON.parse(
     readFileSync(new URL("../../../../../apps/pet/assets/builtin/base.rig", import.meta.url)),
   ),
 );
+assert.deepEqual(rig.catalog, source.catalog, "All eight original takes must keep their timing");
 const model = dress(createCharacter(rig)),
   control = createCharacter(source);
 const costume = model.skeleton.slots.filter((v) => v.data.id.startsWith("pj."));
@@ -157,6 +159,25 @@ function sample(id, t) {
   return snapshot();
 }
 const start = sample("idle", 0);
+// Both strokes of the outward wave use the creased sleeve, with the
+// inside of the fold facing the elbow. The waiting palm shows only the
+// foreshortened cuff at its hold, never a straight stripe over the lining.
+for (const t of [0.84, 1.62]) {
+  sample("notification", t);
+  const bent = slots.get("pj.sleeve.l2");
+  const flat = slots.get("pj.sleeve.l0");
+  assert.ok(bent.color[3] > 0.95 && flat.color[3] === 0);
+  const stride =
+    model.skeleton.slotAttachment(bent).triangles[5] -
+    model.skeleton.slotAttachment(bent).triangles[0];
+  const elbow = 2 * stride * 48;
+  for (const axis of [0, 1])
+    assert.equal(bent.deform[elbow + axis], flat.deform[elbow + 2 * (stride - 1) + axis]);
+}
+sample("waiting-permission", 1.86);
+assert.equal(slots.get("pj.sleeve.l3").color[3], 1);
+assert.equal(slots.get("pj.sleeve.l2").color[3], 0);
+sample("idle", 0);
 // At rest the V and first button must keep their painted vertical spacing.
 // Use the UV rows bracketing the button too, so a local lift cannot hide
 // beneath the first visible button or change the pocket height.
@@ -191,6 +212,19 @@ for (const spec of rig.catalog) {
     previous = current;
   }
   const endGap = Math.max(distance(first, start), distance(previous, start));
+  if (spec.once) {
+    // The wave and smile play to completion and naturally return to idle.
+    // Check them at playback speed too, without inventing a hold interval.
+    result.clips[id] = { count, endGap, peak, at, once: true };
+    assert.ok(endGap < 0.01, id + " did not end in neutral");
+    sample(id, 0);
+    for (const p of [a, b]) p.advance(total);
+    checkPose();
+    assert.equal(a.state.id, "idle");
+    assert.equal(a.laps, 0);
+    assert.ok(distance(snapshot(), start) < 0.01);
+    continue;
+  }
   const held = sample(id, enter);
   const loopGap = distance(held, sample(id, enter + hold));
   result.clips[id] = { count, endGap, loopGap, peak, at };
@@ -213,16 +247,34 @@ for (const [from, t, to] of [
   ["working", 0.57, "thinking"],
   ["working", 1.8, "idle"],
   ["idle", 2.4, "thinking"],
+  ["waiting-permission", 0.46, "working"],
+  ["waiting-permission", 2.28, "error"],
+  ["working", 2.1, "waiting-permission"],
+  ["error", 0.84, "sleeping"],
+  ["error", 2.4, "done"],
+  ["sleeping", 0.46, "notification"],
+  ["sleeping", 2.42, "thinking"],
+  ["notification", 0.5, "working"],
+  ["done", 0.56, "sleeping"],
 ]) {
   let last = sample(from, t);
+  const clip = a.state;
+  if (clip.once) {
+    for (const p of [a, b]) p.change("error");
+  }
   a.change(to);
   b.change(to);
   assert.equal(distance(last, snapshot()), 0);
   let peak = 0;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < Math.ceil((clip.total - t + 1) * 60); i++) {
     a.advance(1 / 60);
     b.advance(1 / 60);
     checkPose();
+    if (clip.once && t + (i + 1) / 60 < clip.total - 1e-6) {
+      assert.equal(a.state.id, from, "One-shot interrupted");
+      assert.ok(Math.abs(a.clock - t - (i + 1) / 60) < 1e-5);
+      assert.equal(a.target.id, to);
+    }
     const next = snapshot();
     peak = Math.max(peak, distance(last, next));
     last = next;

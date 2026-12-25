@@ -360,7 +360,9 @@ def main():
     neutral = neutral_cell()
     poses = {"claude": neutral}
     for form_id in ("default", "codex"):
-        with Image.open(BUILTIN / forms[form_id]["image"]) as atlas:
+        page = (BUILTIN.parent / "homewear-original/spritesheet.png"
+                if form_id == "default" else BUILTIN / forms[form_id]["image"])
+        with Image.open(page) as atlas:
             poses[form_id] = atlas.crop((0, 0, *CELL)).convert("RGBA")
 
     report = {}

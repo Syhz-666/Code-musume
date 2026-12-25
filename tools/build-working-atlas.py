@@ -17,7 +17,7 @@ from video_runtime import ffmpeg
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "artifacts/design/preprocessed/frames/workbuddy-working-cutout-v4"
 OUTPUT = ROOT / "artifacts/design/preprocessed/frames/runtime-working-v3"
-BUILTIN = ROOT / "apps/pet/assets/builtin"
+BUILTIN = ROOT / "apps/pet/assets/homewear-original"
 CELL = (192, 208)
 COLUMNS = 16
 spec = importlib.util.spec_from_file_location("thinking_atlas_helpers", ROOT / "tools/build-thinking-atlas.py")

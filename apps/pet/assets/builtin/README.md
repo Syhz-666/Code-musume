@@ -2,11 +2,15 @@
 
 `musume.json` 指定内置角色「代码娘」的形态。在「设置 → 角色与形态 → 形态」可直接选「基础服装」。选择「自动切换」时，也可分别为 Claude Code 和 Codex 桌面指定「基础服装」。选择「角色包默认」即可恢复各自的原有服装。
 
-「基础服装」的内部标识为 `base-rig`，八态动作跟随工作状态或手动预览。桌宠按需加载 `base.rig`（gzip 压缩的完整骨架数据），用与[骨架预览](../../../../art/code-musume/animation/skeletal-lab/README.md)相同的播放器实时绘制。`base-rig.png` 提供设置页预览和 WebGL 2 不可用时的八态静帧。基础服装没有单独的换装动画。
+「居家睡衣」沿用 `default`，与「基础服装」`base-rig` 共用 `base.rig` 的八态动作和[骨架播放器](../../../../art/code-musume/animation/skeletal-lab/README.md)。桌宠按当前形态装配衣物，实时绘制工作状态或手动预览动作。设置页和 WebGL 2 不可用时分别读取 `homewear-rig.png`、`base-rig.png` 的八态静帧。「减少动画」使用同一组定姿时间。
+
+睡衣与 Codex、Claude 的换装沿用 `costume-change.webp`、`claude-homewear-change.webp`。桌宠先收势，再从待机衔接换装。基础服装没有单独的换装动画。睡衣静帧和换装共用 192 × 208、16 列的布局，前八格依次对应动作目录。见[睡衣重建说明](../../../../art/code-musume/animation/skeletal-lab/homewear/README.md)。
 
 Claude Code 的八态使用 `claude-idle.webp`、`claude-thinking.webp`、`claude-work.webp`、`claude-reactions.webp`、`claude-rest.webp` 和 `claude-sleeping.webp`。与睡衣、Codex 的四个换装方向分别取自独立原片，打包于 `claude-homewear-change.webp` 和 `claude-codex-change.webp`。持有设计母图和原片时，可用 `python tools/build-claude-atlas.py --install` 重建。
 
-## 居家睡衣制作记录
+## 旧版睡衣 PNG 制作记录
+
+以下记录对应 [homewear-original](../homewear-original/musume.json) 的离线对照素材。六张旧图集和取帧清单保留在仓库，桌宠不加载这些文件。
 
 - 基础图集：3072 × 3328，16 列 × 16 行；思考图集：3072 × 2912，16 列 × 14 行。单格保持 192 × 208，透明 RGBA。
 - 待机：243 帧，24fps，10.125 秒一轮，按行跨列连续存放在编号 0–242 的格子中。
@@ -18,7 +22,7 @@ Claude Code 的八态使用 `claude-idle.webp`、`claude-thinking.webp`、`claud
 - `Clip.image` 可选，缺省使用形态的 `image`；有值时使用该页。所有页采用同一帧格与列数；旧单页角色包保持兼容。
 - “减少动画”直接显示对应持续段首帧。思考为手靠下巴，工作为双手在腰前，等待为抬手定姿。
 
-## 制作记录
+## 旧版原片来源
 
 角色来源：项目确认的白色浅蓝长发、粉白睡衣角色，由内置 imagegen 生成。
 待机动画：WorkBuddy 生成，经本地逐帧抠图和黑边修正后由用户确认可替换。确认的透明源帧保存在

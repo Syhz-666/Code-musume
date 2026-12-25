@@ -131,7 +131,7 @@ def main():
     manifest = json.loads((BUILTIN / "musume.json").read_text(encoding="utf-8"))
     codex = next(form for form in manifest["forms"] if form["id"] == "codex")
     neutral = first_cell("codex-idle.png")
-    homewear = first_cell("spritesheet.png")
+    homewear = first_cell(BUILTIN.parent / "homewear-original/spritesheet.png")
     clips = {"idle": {**codex["clips"]["idle"], "image": "codex-idle.png"}}
     pages = []
 

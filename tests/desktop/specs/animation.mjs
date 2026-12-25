@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
-import { assertEntryTiming, observePreviewEntry } from "../animation-observation.mjs";
 import {
   health,
   hook,
@@ -15,530 +14,212 @@ import {
 } from "../helpers.mjs";
 
 const cc = "claude-code";
+const view = () => browser.execute(() => ({ ...document.querySelector("#app").dataset }));
+const shot = () => browser.takeScreenshot().then((value) => Buffer.from(value, "base64"));
+const request = (state) => nativeInvoke("set_animation_preview_state", { state });
+const live = { form: "default", atlas: "base.rig", animationRunning: true, visualReady: true };
+
+async function homewear(renderer, auto = false) {
+  await selectWindow("settings");
+  await nativeInvoke("set_animation_preview_enabled", { enabled: false });
+  await nativeInvoke("reset_sessions");
+  const config = {
+    ...(await nativeInvoke("get_config")),
+    formLock: auto ? null : "default",
+    agentForms: auto ? { [cc]: "default" } : {},
+    reducedMotion: false,
+    renderer,
+  };
+  await setRendererConfig(config);
+  await pet({ ...live, renderer, visualState: "idle" });
+  await browser.execute(() => {
+    const rig = document.querySelector('canvas.rig-pet[data-outfit="default"]');
+    if (!rig?.clientWidth || rig.hidden) throw Error("Homewear rig not visible");
+    window.homewearTrace = [];
+    window.addEventListener("code-musume:e2e-frame", ({ detail }) => {
+      const trace = window.homewearTrace;
+      trace.push(detail);
+      if (trace.length > 1800) trace.shift();
+    });
+  });
+  return config;
+}
+
+async function pose(state, phase, frame = 0) {
+  await browser.waitUntil(
+    async () => {
+      const d = await view();
+      return (
+        d.atlas === "base.rig" &&
+        d.visualState === state &&
+        d.visualForm === "default" &&
+        d.animationPhase === phase &&
+        d.visualReady === "true" &&
+        Number(d.frame) >= frame
+      );
+    },
+    { interval: 40, timeoutMsg: `Missing ${state} ${phase} after frame ${frame}` },
+  );
+}
+
+async function loop(state, enter, end) {
+  // Observe the actual 60 Hz rig clock. A loop must wrap to the hold range,
+  // never replaying the entrance or dropping the hand on the way out.
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        (id, first, stop) => {
+          const frames = window.homewearTrace.filter((s) => s.segment === id && s.phase === "loop");
+          return frames.some(
+            (f, i) =>
+              i &&
+              frames[i - 1].frame >= stop - 8 &&
+              f.frame >= first &&
+              f.frame <= first + 7 &&
+              f.frame < frames[i - 1].frame,
+          );
+        },
+        state,
+        enter,
+        end,
+      ),
+    { timeout: 18000, timeoutMsg: `Missing ${state} loop` },
+  );
+}
+
+async function frozen(renderer, state) {
+  await pose(state, "still");
+  const frame = await shot();
+  const { data, width, height } = PNG.sync.read(frame);
+  let pink = 0;
+  for (let y = Math.floor(height * 0.48); y < height * 0.72; y++)
+    for (let x = Math.floor(width * 0.3); x < width * 0.7; x++) {
+      const i = (y * width + x) * 4;
+      if (
+        data[i + 3] > 60 &&
+        data[i] > 180 &&
+        data[i] - data[i + 1] > 25 &&
+        data[i + 2] > data[i + 1]
+      )
+        pink++;
+    }
+  assert(pink > 80, `${renderer}: missing pink shirt for ${state}`);
+  writeFileSync(join(runDir, `homewear-${renderer}-${state}.png`), frame);
+  await browser.pause(250);
+  assert.deepEqual(await shot(), frame);
+  return frame;
+}
+
 export function register(initialConfig) {
-  it("[animation/idle] plays the approved idle atlas across rows and loops, including manual preview and reduced motion", async () => {
+  it("[animation/idle] loops homewear, follows preview and freezes at the idle poster", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      await selectWindow("settings");
-      await nativeInvoke("reset_sessions");
-      const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
-      await setRendererConfig({ ...config, renderer, reducedMotion: false });
-      await pet({ renderer, state: "idle", frameCount: 243, animationRunning: true });
-      const initial = Number(
-        await browser.execute(() => document.querySelector("#app").dataset.frame),
-      );
-      await browser.waitUntil(async () => {
-        const data = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return Number(data.frame) > initial + 16 && Number(data.spriteRow) >= 1;
-      });
-      const first = Buffer.from(await browser.takeScreenshot(), "base64");
-      writeFileSync(join(runDir, `animated-${renderer}-first.png`), first);
-      await browser.waitUntil(
-        async () =>
-          Number(await browser.execute(() => document.querySelector("#app").dataset.frame)) >= 230,
-        { timeout: 15000 },
-      );
-      const end = Number(await browser.execute(() => document.querySelector("#app").dataset.frame));
-      await browser.waitUntil(
-        async () =>
-          Number(await browser.execute(() => document.querySelector("#app").dataset.frame)) < end,
-        { timeout: 10000 },
-      );
-      const second = Buffer.from(await browser.takeScreenshot(), "base64");
-      writeFileSync(join(runDir, `animated-${renderer}-wrapped.png`), second);
-      assert.notDeepEqual(first, second, "Native sprite pixels should change during playback");
-      await selectWindow("settings");
+      const config = await homewear(renderer);
+      const first = await shot();
+      await pose("idle", "loop", 100);
+      assert.notDeepEqual(await shot(), first);
+      await loop("idle", 0, 608);
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
-      await nativeInvoke("set_animation_preview_state", { state: "idle" });
-      await hook(cc, "PreToolUse", { tool_use_id: `animated-${renderer}` });
+      await request("idle");
+      await hook(cc, "PreToolUse", { tool_use_id: `idle-${renderer}` });
       await manualPet("idle", "working");
-      assert.equal(
-        await browser.execute(() => document.querySelector("#app").dataset.frameCount),
-        "243",
-      );
-      await browser.waitUntil(
-        async () =>
-          Number(await browser.execute(() => document.querySelector("#app").dataset.frame)) >= 16,
-      );
-      await nativeInvoke("set_animation_preview_state", { state: null });
-      await pet({ state: "working", frameCount: 88, animationRunning: true });
-      await selectWindow("settings");
-      await nativeInvoke("set_animation_preview_enabled", { enabled: false });
+      await pose("idle", "loop");
+      await request(null);
+      await pet({ ...live, state: "working", visualState: "working" });
+      await nativeInvoke("set_config", { config: { ...config, reducedMotion: true } });
       await nativeInvoke("reset_sessions");
-      await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: true } });
-      await pet({ state: "idle", frame: 0, animationRunning: false });
-      const frozen = Buffer.from(await browser.takeScreenshot(), "base64");
-      await browser.pause(500);
-      assert.equal(await browser.execute(() => document.querySelector("#app").dataset.frame), "0");
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), frozen);
+      await pet({ renderer, state: "idle", frame: 0, animationRunning: false });
+      await frozen(renderer, "idle");
     }
   });
-  it("[animation/thinking] plays thinking entry/loop/exit smoothly and interrupts it without acknowledging a hidden real state", async () => {
+  it("[animation/thinking] holds the chin pose, exits to work, and freezes distinct thinking and sleeping poses", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      await selectWindow("settings");
-      await nativeInvoke("reset_sessions");
-      const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
-      await setRendererConfig({ ...config, renderer, reducedMotion: false });
-      await pet({ state: "idle", renderer, visualReady: true });
+      const config = await homewear(renderer);
       await hook(cc, "UserPromptSubmit");
-      await pet({ state: "thinking", segment: "thinking-enter", visualReady: true });
-      writeFileSync(
-        join(runDir, `thinking-${renderer}-entry.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await pet({
-        state: "thinking",
-        segment: "thinking",
-        frameCount: 120,
-        atlas: "thinking.png",
-        visualReady: true,
-      });
-      writeFileSync(
-        join(runDir, `thinking-${renderer}-held.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await browser.waitUntil(
-        async () =>
-          Number(await browser.execute(() => document.querySelector("#app").dataset.frame)) >= 110,
-        { timeout: 10000 },
-      );
-      await browser.waitUntil(
-        async () =>
-          Number(await browser.execute(() => document.querySelector("#app").dataset.frame)) < 15,
-        { timeout: 3000, interval: 30 },
-      );
-      assert.equal(
-        await browser.execute(() => document.querySelector("#app").dataset.segment),
-        "thinking",
-      );
-      writeFileSync(
-        join(runDir, `thinking-${renderer}-loop.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-
+      await pet({ ...live, state: "thinking", visualState: "thinking" });
+      await pose("thinking", "loop", 125);
+      await loop("thinking", 75, 375);
+      await hook(cc, "PreToolUse", { tool_use_id: `think-${renderer}` });
+      await pet({ ...live, state: "working", visualState: "working" });
+      const trace = await browser.execute(() => window.homewearTrace);
+      assert(trace.some((f) => f.segment === "thinking" && f.phase === "enter"));
+      assert(trace.some((f) => f.segment === "thinking" && f.phase === "exit" && !f.ready));
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
-      await nativeInvoke("set_animation_preview_state", { state: "thinking" });
-      await hook(cc, "PreToolUse", { tool_use_id: `thinking-${renderer}` });
-      await manualPet("thinking", "working");
-      assert.equal(
-        await browser.execute(() => document.querySelector("#app").dataset.segment),
-        "thinking",
-      );
-      const hidden = await health();
-      assert.notEqual(hidden.renderReceipt?.revision, hidden.projection.revision);
-      await nativeInvoke("set_animation_preview_state", { state: null });
-      await browser.waitUntil(
-        async () =>
-          (await browser.execute(() => document.querySelector("#app").dataset.animationPhase)) ===
-          "exit",
-        { timeout: 1500, interval: 20 },
-      );
-      const exit = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-      assert.equal(exit.visualState, "thinking");
-      assert.equal(exit.displayState, "working");
-      assert.notEqual(
-        exit.renderedRevision,
-        exit.revision,
-        "Do not acknowledge working while the old lowering gesture is still on screen",
-      );
-      writeFileSync(
-        join(runDir, `thinking-${renderer}-exit.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await pet({ state: "working", segment: "working", visualReady: true });
-
-      await nativeInvoke("set_animation_preview_state", { state: "thinking" });
-      await browser.waitUntil(
-        async () =>
-          (await browser.execute(() => document.querySelector("#app").dataset.segment)) ===
-          "thinking",
-        { timeout: 5000 },
-      );
-      await nativeInvoke("set_animation_preview_state", { state: "idle" });
-      await browser.waitUntil(async () => {
-        const value = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return (
-          value.displayState === "idle" && value.segment === "idle" && value.visualReady === "true"
-        );
-      });
-      writeFileSync(
-        join(runDir, `thinking-${renderer}-returned.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await nativeInvoke("set_animation_preview_state", { state: "thinking" });
-      await browser.waitUntil(
-        async () => {
-          const value = await browser.execute(() => ({
-            ...document.querySelector("#app").dataset,
-          }));
-          return value.segment === "thinking-enter" && Number(value.frame) >= 10;
-        },
-        { interval: 20 },
-      );
-      for (const state of ["working", "sleeping", "idle"])
-        await nativeInvoke("set_animation_preview_state", { state });
-      await browser.waitUntil(async () => {
-        const value = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return (
-          value.displayState === "idle" && value.segment === "idle" && value.visualReady === "true"
-        );
-      });
-      assertEntryTiming(await observePreviewEntry("sleeping", "sleeping-enter"));
-      await browser.waitUntil(async () => {
-        const value = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return (
-          value.segment === "sleeping" && value.frameFps === "24" && value.visualReady === "true"
-        );
-      });
-      const sleepingFrames = await browser.execute(
-        () =>
-          new Promise((resolve) => {
-            const frames = new Set();
-            const onFrame = ({ detail }) => {
-              if (detail.segment === "sleeping") frames.add(detail.frame);
-            };
-            window.addEventListener("code-musume:e2e-frame", onFrame);
-            setTimeout(() => {
-              window.removeEventListener("code-musume:e2e-frame", onFrame);
-              resolve(frames.size);
-            }, 650);
-          }),
-      );
-      assert(sleepingFrames >= 8, "The sleeping loop must advance regularly, not render at 1 FPS");
-      const sleepFrame = () =>
-        browser.execute(() => Number(document.querySelector("#app").dataset.frame));
-      await browser.waitUntil(async () => (await sleepFrame()) >= 78, { timeout: 5500 });
-      await browser.waitUntil(async () => (await sleepFrame()) < 12, { timeout: 1500 });
-      const wake = await observePreviewEntry("thinking", "thinking-enter", {
-        exitSegment: "sleeping-exit",
-      });
-      // Deliberately read late: the recorded beginning must survive slow driver replies.
-      await browser.pause(450);
-      const lateView = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-      writeFileSync(
-        join(runDir, `thinking-${renderer}-wake.json`),
-        JSON.stringify({ renderer, ...wake, lateView }, null, 2),
-      );
-      console.log(
-        `[animation-entry] ${JSON.stringify({ renderer, firstFrame: wake.samples[0]?.frame, firstReadyFrame: wake.firstReady?.frame, lateFrame: lateView.frame })}`,
-      );
-      assertEntryTiming(wake);
-      writeFileSync(
-        join(runDir, `thinking-${renderer}-wake.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await nativeInvoke("set_config", {
-        config: { ...config, renderer, reducedMotion: true, manualAnimationEnabled: true },
-      });
-      await manualPet("thinking", "working");
-      await browser.waitUntil(async () => {
-        const value = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return value.segment === "thinking" && value.frame === "0" && value.blending === "false";
-      });
-      const frozen = Buffer.from(await browser.takeScreenshot(), "base64");
-      writeFileSync(join(runDir, `thinking-${renderer}-reduced.png`), frozen);
-      const image = PNG.sync.read(frozen);
-      let characterPixels = 0;
-      for (let y = 70; y < 190; y++)
-        for (let x = 40; x < 120; x++) {
-          const offset = (y * image.width + x) * 4;
-          const [r, g, b, a] = image.data.subarray(offset, offset + 4);
-          if (a > 32 && Math.max(r, g, b) - Math.min(r, g, b) > 20) characterPixels++;
-        }
-      assert(
-        characterPixels > 150,
-        "Reduced motion must show the thinking pose, not a blank frozen frame",
-      );
-      await browser.pause(500);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), frozen);
-      await nativeInvoke("set_animation_preview_state", { state: "sleeping" });
+      await request("sleeping");
       await manualPet("sleeping", "working");
-      await browser.waitUntil(async () => {
-        const value = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return value.segment === "sleeping" && value.frame === "0" && value.visualReady === "true";
+      await pose("sleeping", "loop");
+      await loop("sleeping", 42, 270);
+      await nativeInvoke("set_config", {
+        config: { ...config, manualAnimationEnabled: true, reducedMotion: true },
       });
-      const sleepPoster = Buffer.from(await browser.takeScreenshot(), "base64");
-      assert.notDeepEqual(sleepPoster, frozen);
-      await browser.pause(500);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), sleepPoster);
-      await nativeInvoke("set_animation_preview_enabled", { enabled: false });
-      await nativeInvoke("reset_sessions");
-      await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: true } });
-      await pet({ state: "idle", visualReady: true });
+      const asleep = await frozen(renderer, "sleeping");
+      await request("thinking");
+      assert.notDeepEqual(await frozen(renderer, "thinking"), asleep);
+      await request(null);
+      await pet({ renderer, state: "working", visualState: "working", animationPhase: "still" });
     }
   });
-  it("[animation/working] loops working and crosses thinking in both directions with a reversible interrupted entry", async () => {
+  it("[animation/working] uses the homewear agent override and keeps only the latest interrupted request", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      await selectWindow("settings");
-      await nativeInvoke("reset_sessions");
-      const config = { ...(await nativeInvoke("get_config")), formLock: "default" };
-      await setRendererConfig({ ...config, renderer, reducedMotion: false });
-      await nativeInvoke("set_animation_preview_enabled", { enabled: true });
+      const config = await homewear(renderer, true);
       await hook(cc, "UserPromptSubmit");
-      await pet({ state: "thinking", segment: "thinking", renderer });
-      await nativeInvoke("set_animation_preview_state", { state: "working" });
-      await browser.waitUntil(
-        async () => {
-          const d = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-          return d.segment === "working-enter" && d.visualReady === "true";
-        },
-        { interval: 20 },
-      );
-      writeFileSync(
-        join(runDir, `working-${renderer}-entry.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
+      await pet({ ...live, agent: cc, state: "thinking", visualState: "thinking" });
+      await nativeInvoke("set_animation_preview_enabled", { enabled: true });
+      await request("working");
       await manualPet("working", "thinking");
-      await browser.waitUntil(async () => {
-        const d = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return (
-          d.segment === "working" &&
-          d.frameCount === "88" &&
-          d.atlas === "working.png" &&
-          d.blending === "false"
-        );
-      });
-      writeFileSync(
-        join(runDir, `working-${renderer}-held.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await browser.waitUntil(
-        async () =>
-          Number(await browser.execute(() => document.querySelector("#app").dataset.frame)) >= 80,
-        { timeout: 6000 },
-      );
-      await browser.waitUntil(
-        async () =>
-          Number(await browser.execute(() => document.querySelector("#app").dataset.frame)) < 10,
-        { timeout: 2000, interval: 20 },
-      );
-      assert.equal(
-        await browser.execute(() => document.querySelector("#app").dataset.segment),
-        "working",
-      );
-      writeFileSync(
-        join(runDir, `working-${renderer}-loop.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await hook(cc, "PreToolUse", { tool_use_id: `working-preview-${renderer}` });
+      await pose("working", "loop", 75);
+      await loop("working", 45, 265);
+      await hook(cc, "PreToolUse", { tool_use_id: `working-${renderer}` });
       await manualPet("working", "working");
       const hidden = await health();
       assert.notEqual(hidden.renderReceipt?.revision, hidden.projection.revision);
-      await nativeInvoke("set_animation_preview_state", { state: "thinking" });
-      await browser.waitUntil(
-        async () =>
-          (await browser.execute(() => document.querySelector("#app").dataset.segment)) ===
-          "working-exit",
-        { interval: 20 },
-      );
-      writeFileSync(
-        join(runDir, `working-${renderer}-exit.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-      await browser.waitUntil(
-        async () =>
-          (await browser.execute(() => document.querySelector("#app").dataset.segment)) ===
-          "thinking",
-      );
-      await nativeInvoke("set_animation_preview_state", { state: "working" });
-      await browser.waitUntil(
-        async () => {
-          const d = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-          return d.segment === "working-enter" && Number(d.frame) >= 8;
-        },
-        { interval: 20 },
-      );
-      for (const state of ["sleeping", "thinking", "idle"])
-        await nativeInvoke("set_animation_preview_state", { state });
-      await browser.waitUntil(async () => {
-        const d = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return d.segment === "idle" && d.visualReady === "true";
-      });
-      await nativeInvoke("set_config", {
-        config: { ...config, renderer, reducedMotion: true, manualAnimationEnabled: true },
-      });
-      await nativeInvoke("set_animation_preview_state", { state: "working" });
-      await browser.waitUntil(async () => {
-        const d = await browser.execute(() => ({ ...document.querySelector("#app").dataset }));
-        return d.segment === "working" && d.frame === "0" && d.blending === "false";
-      });
-      const frozen = Buffer.from(await browser.takeScreenshot(), "base64");
-      writeFileSync(join(runDir, `working-${renderer}-reduced.png`), frozen);
-      const image = PNG.sync.read(frozen);
-      let pixels = 0;
-      for (let i = 0; i < image.data.length; i += 4) {
-        const [r, g, b, a] = image.data.subarray(i, i + 4);
-        if (a > 32 && Math.max(r, g, b) - Math.min(r, g, b) > 20) pixels++;
-      }
-      assert(pixels > 150, "Working reduced-motion poster must be visible");
-      await browser.pause(400);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), frozen);
+      await request("thinking");
+      await pose("thinking", "enter", 24);
+      await request("sleeping");
+      await request("working");
+      await pose("working", "loop");
+      const trace = await browser.execute(() => window.homewearTrace);
+      const exit = trace.findLastIndex((f) => f.segment === "thinking" && f.phase === "exit");
+      assert(exit >= 0 && !trace[exit].ready);
+      assert(!trace.slice(exit).some((f) => f.segment === "sleeping"));
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
-      await nativeInvoke("reset_sessions");
-      await nativeInvoke("set_config", { config: { ...config, renderer, reducedMotion: true } });
-      await pet({ state: "idle", visualReady: true });
+      await pet({ ...live, animationMode: "real", state: "working", visualState: "working" });
+      await nativeInvoke("set_config", { config: { ...config, reducedMotion: true } });
+      await frozen(renderer, "working");
     }
   });
-  it("[animation/waiting] loops waiting, plays brief gestures once and holds the error pose in either renderer", async () => {
-    const view = () => browser.execute(() => ({ ...document.querySelector("#app").dataset }));
+  it("[animation/waiting] loops approval, finishes both gestures, and keeps the error pose moving", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      await selectWindow("settings");
-      const config = { ...initialConfig, renderer, reducedMotion: false };
-      await setRendererConfig(config);
+      const config = await homewear(renderer);
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
-      await nativeInvoke("set_animation_preview_state", { state: null });
-      await pet({ renderer, state: "idle", animationMode: "real", visualReady: true });
-      await browser.execute(() => {
-        const host = document.querySelector("#app");
-        delete host.dataset.waitingWrapped;
-        let previous = -1;
-        const onFrame = ({ detail }) => {
-          if (detail.segment !== "waiting-permission") return;
-          if (detail.frame < previous) {
-            host.dataset.waitingWrapped = "true";
-            window.removeEventListener("code-musume:e2e-frame", onFrame);
-          }
-          previous = detail.frame;
-        };
-        window.addEventListener("code-musume:e2e-frame", onFrame);
-      });
-      assertEntryTiming(
-        await observePreviewEntry("waiting-permission", "waiting-permission-enter"),
-      );
-      await browser.waitUntil(
-        async () => {
-          const data = await view();
-          return data.waitingWrapped === "true" && data.atlas === "attention.png";
-        },
-        { timeout: 6500 },
-      );
-      writeFileSync(
-        join(runDir, `attention-${renderer}-waiting-loop.png`),
-        Buffer.from(await browser.takeScreenshot(), "base64"),
-      );
-
-      const notification = await observePreviewEntry("notification", "notification-enter", {
-        exitSegment: "waiting-permission-exit",
-      });
-      writeFileSync(
-        join(runDir, `attention-${renderer}-notification-entry.json`),
-        JSON.stringify({ renderer, ...notification }, null, 2),
-      );
-      assertEntryTiming(notification);
-      await browser.waitUntil(async () => {
-        const data = await view();
-        return (
-          data.segment === "notification" &&
-          data.atlas === "attention.png" &&
-          data.frame === "42" &&
-          data.frameFps === "24" &&
-          data.visualReady === "true"
-        );
-      });
-      const rest = Buffer.from(await browser.takeScreenshot(), "base64");
-      writeFileSync(join(runDir, `attention-${renderer}-notification-rest.png`), rest);
-      await browser.pause(500);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), rest);
-
-      assertEntryTiming(await observePreviewEntry("done", "done-enter"));
-      await browser.waitUntil(async () => {
-        const data = await view();
-        return (
-          data.segment === "done" &&
-          data.atlas === "thinking.png" &&
-          data.frame === "35" &&
-          data.frameFps === "24" &&
-          data.visualReady === "true"
-        );
-      });
-      for (const moment of ["rest", "held"]) {
-        if (moment === "held") await browser.pause(350);
-        const done = Buffer.from(await browser.takeScreenshot(), "base64");
-        const file = `attention-${renderer}-done-${moment}.png`;
-        writeFileSync(join(runDir, file), done);
-        assert(done.equals(rest), `${file} differs from the notification resting pose`);
+      await request("waiting-permission");
+      await manualPet("waiting-permission", "idle");
+      await pose("waiting-permission", "loop");
+      await loop("waiting-permission", 50, 263);
+      await request("notification");
+      await pose("notification", "once", 50);
+      await request("thinking");
+      await request("done");
+      await pose("done", "once", 60);
+      await request("error");
+      await pose("error", "loop");
+      const trace = await browser.execute(() => window.homewearTrace);
+      assert(!trace.some((f) => f.segment === "thinking"));
+      for (const state of ["notification", "done"]) {
+        const last = trace.findLast((f) => f.segment === state);
+        assert(last && last.frame >= last.frames - 7, `Truncated ${state}`);
       }
-
-      assertEntryTiming(await observePreviewEntry("error", "error-enter"));
-      await browser.waitUntil(async () => {
-        const data = await view();
-        return (
-          data.segment === "error" &&
-          data.atlas === "error.png" &&
-          data.frame === "0" &&
-          data.visualReady === "true"
-        );
-      });
-      const concerned = Buffer.from(await browser.takeScreenshot(), "base64");
-      assert.notDeepEqual(concerned, rest);
-      await browser.pause(400);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), concerned);
-      assertEntryTiming(
-        await observePreviewEntry("notification", "notification-enter", {
-          exitSegment: "error-exit",
-        }),
-      );
-
-      await selectWindow("settings");
+      await loop("error", 82, 293);
       await nativeInvoke("set_config", {
-        config: { ...config, reducedMotion: true, manualAnimationEnabled: true },
+        config: { ...config, manualAnimationEnabled: true, reducedMotion: true },
       });
-      await nativeInvoke("set_animation_preview_state", { state: "waiting-permission" });
-      await selectWindow("pet");
-      await browser.waitUntil(async () => {
-        const data = await view();
-        return (
-          data.segment === "waiting-permission" &&
-          data.atlas === "attention.png" &&
-          data.frame === "0" &&
-          data.animationRunning === "false" &&
-          data.visualReady === "true"
-        );
-      });
-      const raised = Buffer.from(await browser.takeScreenshot(), "base64");
-      assert.notDeepEqual(raised, rest, "Reduced motion should show the waiting pose");
-      writeFileSync(join(runDir, `attention-${renderer}-waiting-poster.png`), raised);
-
-      await nativeInvoke("set_animation_preview_state", { state: "notification" });
-      await browser.waitUntil(async () => {
-        const data = await view();
-        return (
-          data.segment === "notification" &&
-          data.frame === "0" &&
-          data.animationRunning === "false" &&
-          data.visualReady === "true"
-        );
-      });
-      const poster = Buffer.from(await browser.takeScreenshot(), "base64");
-      assert.notDeepEqual(poster, rest, "Reduced motion should show the raised reminder pose");
-      await browser.pause(300);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), poster);
-
-      await nativeInvoke("set_animation_preview_state", { state: "done" });
-      await browser.waitUntil(async () => {
-        const data = await view();
-        return (
-          data.segment === "done" &&
-          data.frame === "0" &&
-          data.animationRunning === "false" &&
-          data.visualReady === "true"
-        );
-      });
-      const nod = Buffer.from(await browser.takeScreenshot(), "base64");
-      assert.notDeepEqual(nod, rest, "Reduced motion should show the nod pose");
-      await browser.pause(300);
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), nod);
-
-      await nativeInvoke("set_animation_preview_state", { state: "error" });
-      await browser.waitUntil(async () => {
-        const data = await view();
-        return (
-          data.segment === "error" &&
-          data.frame === "0" &&
-          data.animationRunning === "false" &&
-          data.visualReady === "true"
-        );
-      });
-      assert.deepEqual(Buffer.from(await browser.takeScreenshot(), "base64"), concerned);
+      const poses = new Set();
+      for (const state of ["waiting-permission", "notification", "done", "error"]) {
+        await request(state);
+        poses.add((await frozen(renderer, state)).toString("base64"));
+      }
+      assert.equal(poses.size, 4);
+      await nativeInvoke("set_animation_preview_enabled", { enabled: false });
+      await pet({ renderer, state: "idle", animationMode: "real", visualReady: true });
     }
   });
   it("[animation/codex] plays both Codex costume changes and renders the eight Codex states", async () => {
@@ -565,7 +246,7 @@ export function register(initialConfig) {
         formLock: "default",
         reducedMotion: false,
       });
-      await pet({ renderer, form: "default", atlas: "spritesheet.png" });
+      await pet({ renderer, form: "default", atlas: "base.rig" });
       const config = await nativeInvoke("get_config");
       await browser.execute(() => {
         window.costumeInterruption = [];
@@ -579,7 +260,7 @@ export function register(initialConfig) {
       await nativeInvoke("set_config", { config: { ...config, formLock: "codex" } });
       await waitForChange("form-to-codex");
       await nativeInvoke("set_config", { config });
-      await pet({ renderer, form: "default", atlas: "spritesheet.png" });
+      await pet({ renderer, form: "default", atlas: "base.rig" });
       const interrupted = await browser.execute(() => window.costumeInterruption);
       assert(interrupted.every((frame) => frame.segment === "form-to-codex"));
       assert(
@@ -619,7 +300,7 @@ export function register(initialConfig) {
       await pet({ renderer, form: "codex", atlas: "codex-idle.png" });
       await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });
       await waitForChange("form-to-default");
-      await pet({ renderer, form: "default", atlas: "spritesheet.png" });
+      await pet({ renderer, form: "default", atlas: "base.rig" });
       await nativeInvoke("set_config", {
         config: { ...config, formLock: "codex", reducedMotion: true },
       });
@@ -632,12 +313,12 @@ export function register(initialConfig) {
       const config = { ...initialConfig, renderer, reducedMotion: false, formLock: "default" };
       await selectWindow("settings");
       await setRendererConfig(config);
-      await pet({ renderer, form: "default", atlas: "spritesheet.png" });
+      await pet({ renderer, form: "default", atlas: "base.rig" });
       for (const [source, target, page, idle] of [
         ["default", "claude", "claude-homewear-change.webp", "claude-idle.webp"],
         ["claude", "codex", "claude-codex-change.webp", "codex-idle.png"],
         ["codex", "claude", "claude-codex-change.webp", "claude-idle.webp"],
-        ["claude", "default", "claude-homewear-change.webp", "spritesheet.png"],
+        ["claude", "default", "claude-homewear-change.webp", "base.rig"],
       ]) {
         await nativeInvoke("set_config", { config: { ...config, formLock: target } });
         await browser.waitUntil(
@@ -787,7 +468,7 @@ export function register(initialConfig) {
       assert.equal((await frames()).findLast((frame) => frame.segment === "done")?.frame, 90);
       await requestState("working");
       await waitFor(
-        (trace) => trace.some((frame) => frame.segment === "working-enter"),
+        (trace) => trace.some((frame) => frame.segment === "working" && frame.phase === "enter"),
         "Costume did not hand off to the latest state",
       );
       assert.equal(
@@ -795,7 +476,7 @@ export function register(initialConfig) {
         75,
       );
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
-      await pet({ renderer, form: "default", state: "idle", atlas: "spritesheet.png" });
+      await pet({ renderer, form: "default", state: "idle", atlas: "base.rig" });
     }
   });
 }

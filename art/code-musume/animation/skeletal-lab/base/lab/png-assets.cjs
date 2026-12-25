@@ -1,6 +1,6 @@
 const { readFileSync } = require("node:fs");
 module.exports = () => {
-  const root = "../../../../../apps/pet/assets/builtin/";
+  const root = "../../../../../apps/pet/assets/homewear-original/";
   const form = JSON.parse(readFileSync(root + "musume.json", "utf8")).forms.find(
     (f) => f.id === "default",
   );

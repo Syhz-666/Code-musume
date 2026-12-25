@@ -2,7 +2,7 @@
 // sprite cells. Show the actual 144x156 output on light and dark fields.
 module.exports = async (p) => {
   const fs = require("node:fs"),
-    root = "../../../../../apps/pet/assets/builtin/";
+    root = "../../../../../apps/pet/assets/homewear-original/";
   const form = JSON.parse(fs.readFileSync(root + "musume.json")).forms[0];
   const clock = JSON.parse(fs.readFileSync("source/measurements.json"));
   const catalog = await p.evaluate(() => rig.data.catalog);

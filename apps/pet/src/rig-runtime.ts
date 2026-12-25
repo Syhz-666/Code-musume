@@ -1,29 +1,44 @@
 import { makePlayer, poseView, RigPlayer } from "virtual:rig-player";
 import type { DisplayState } from "@code-musume/protocol";
+import torsoUrl from "../../../art/code-musume/animation/skeletal-lab/base/art/torso.png?url";
+import { installTorso } from "../../../art/code-musume/animation/skeletal-lab/base/torso.mjs";
+import pajamasUrl from "../../../art/code-musume/animation/skeletal-lab/homewear/art/pink.png?url";
+import {
+  dress,
+  homewearCamera,
+  installGarment,
+} from "../../../art/code-musume/animation/skeletal-lab/homewear/garment.mjs";
 import rigUrl from "../assets/builtin/base.rig?url";
-import { RIG_VERSION } from "./builtin-character";
+import { RIG_VERSION, type RigOutfit } from "./builtin-character";
 
-// This module and the rig are loaded only for the explicitly selected built-in form.
-export async function loadRig(signal: AbortSignal) {
+// Each actor owns its mutable slots and attachments. Both outfits use the same motion data.
+export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
   const response = await fetch(rigUrl, { signal });
   if (!response.ok || !response.body) throw new Error("Unavailable rig");
   const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
   const data = await new Response(stream).json();
   signal.throwIfAborted();
   if (data.rigVersion !== RIG_VERSION) throw new Error("Incompatible rig");
+  if (outfit === "default") {
+    installTorso(data, torsoUrl);
+    installGarment(data, pajamasUrl);
+  }
   const actor = await RigPlayer.loadCharacter(data);
   signal.throwIfAborted();
+  if (outfit === "default") dress(actor);
   const player = makePlayer(actor);
   const canvas = document.createElement("canvas");
   canvas.className = "rig-pet";
+  canvas.dataset.outfit = outfit;
   canvas.setAttribute("aria-hidden", "true");
   const view = poseView(canvas);
   const gl = canvas.getContext("webgl2");
-  const camera = { x: 0, y: 351, zoom: 312 / 800 };
+  const camera = outfit === "default" ? homewearCamera(312) : { x: 0, y: 351, zoom: 312 / 800 };
   let requested: DisplayState | undefined;
   let wasAnimated = false;
   let last = 0;
   return {
+    outfit,
     canvas,
     reset() {
       requested = undefined;
@@ -47,7 +62,7 @@ export async function loadRig(signal: AbortSignal) {
       wasAnimated = animate;
       view.draw(actor, camera);
       const clip = player.state;
-      const frames = Math.ceil(clip.total * 60);
+      const frames = animate ? Math.ceil(clip.total * 60) : 1;
       const ready = clip.id === state && !player.transitioning;
       return {
         state: clip.id,
