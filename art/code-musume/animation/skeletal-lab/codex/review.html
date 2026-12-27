@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>代码娘 · Codex 礼服第一轮对照</title>
+  <style>
+  * {
+    box-sizing: border-box;
+  }
+  :root {
+    font:
+      15px / 1.55 "Microsoft YaHei UI",
+      system-ui,
+      sans-serif;
+    color: #292838;
+    background: #f5f5fa;
+    accent-color: #6a5598;
+  }
+  body {
+    margin: auto;
+    width: min(1280px, 100%);
+    padding: 20px 24px 30px;
+  }
+  header,
+  footer,
+  .bar,
+  .marks {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  h1 {
+    font-size: 23px;
+    letter-spacing: 0.02em;
+    margin: 0;
+    margin-right: auto;
+  }
+  a {
+    color: #58418c;
+    text-underline-offset: 4px;
+  }
+  header a {
+    font-size: 14px;
+    margin-left: 10px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 264px;
+    align-items: start;
+    gap: 18px;
+    margin: 15px 0;
+  }
+  article,
+  aside {
+    background: white;
+    border-radius: 15px;
+    overflow: hidden;
+    border: 1px solid #dfdfe9;
+  }
+  #screen {
+    position: relative;
+    width: min(100%, calc((100vh - 209px) * 1.2766));
+    aspect-ratio: 1080 / 846;
+    min-width: min(390px, 100%);
+    margin: auto;
+  }
+  #stage {
+    background: #e3e8f0;
+  }
+  video,
+  #frame {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  #frame {
+    z-index: 1;
+  }
+  button {
+    font: inherit;
+    border: 1px solid #d9d8e5;
+    color: inherit;
+    background: white;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:enabled:hover {
+    background: #eeecf7;
+  }
+  button:disabled {
+    opacity: 0.48;
+    cursor: default;
+  }
+  button.chosen,
+  button.chosen:hover,
+  button#play {
+    color: white;
+    background: #5c498b;
+    border-color: #5c498b;
+  }
+  aside {
+    padding: 5px 17px 16px;
+  }
+  h2 {
+    margin: 13px 0 5px;
+    color: #69647e;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+  nav {
+    display: grid;
+    gap: 4px;
+  }
+  nav button {
+    padding: 6px 10px;
+    text-align: left;
+    border-color: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  nav span {
+    font-size: 12px;
+    opacity: 0.8;
+  }
+  section {
+    padding: 8px 15px 14px;
+  }
+  #range {
+    width: 100%;
+    margin: 5px 0 10px;
+    cursor: pointer;
+  }
+  #counter {
+    font-variant-numeric: tabular-nums;
+    margin-left: auto;
+    font-size: 14px;
+    color: #5a566e;
+  }
+  aside p {
+    font-size: 14px;
+    color: #35324e;
+    min-height: 64px;
+    margin: 0 0 10px;
+  }
+  hr {
+    border: 0;
+    border-top: 1px solid #eceaf3;
+    margin: 15px 0;
+  }
+  .marks {
+    gap: 6px;
+  }
+  .marks button {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  footer {
+    font-size: 14px;
+    color: #56546b;
+  }
+  footer span {
+    margin-right: auto;
+  }
+  #raw {
+    font-size: 14px;
+  }
+  @media (max-width: 875px) {
+    body {
+      padding: 12px;
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    article,
+    aside {
+      width: 100%;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    nav button {
+      border-color: #dfdfe9;
+    }
+    nav span {
+      display: none;
+    }
+    #screen {
+      min-width: 0;
+    }
+    aside p {
+      min-height: auto;
+    }
+    header a {
+      margin-left: 0;
+    }
+    #counter {
+      margin-left: 0;
+    }
+  }
+  </style>
+  <header>
+    <h1>代码娘 · Codex 礼服第一轮</h1>
+    <a href="compare.mp4">完整对照</a><a href="compare-half.mp4">半速对照</a
+    ><a href="loops.mp4">三圈连播</a><a href="preview.html" target="_blank">打开骨架试穿页 ↗</a>
+  </header>
+  <main>
+    <article>
+      <div id="stage">
+        <div id="screen">
+          <video
+            id="movie"
+            playsinline
+            muted
+            preload="metadata"
+            aria-label="两版动作同步播放"
+          ></video><img id="frame" src="standing.png" alt="左边原版 PNG，右边骨架礼服">
+        </div>
+      </div>
+      <section>
+        <input type="range" id="range" min="0" max="0" value="0" step="1" aria-label="定位对照帧">
+        <div class="bar">
+          <button type="button" id="play">播放</button
+          ><button type="button" id="back">上一帧</button
+          ><button type="button" id="next">下一帧</button
+          ><button type="button" id="rate">半速</button
+          ><a id="raw" href="standing.png" target="_blank">查看原图 ↗</a
+          ><output id="counter"></output>
+        </div>
+      </section>
+    </article>
+    <aside>
+      <h2>站姿与完整动作</h2>
+      <nav id="full"></nav>
+      <h2>中途切换</h2>
+      <nav id="switch"></nav>
+      <h2>连续三圈</h2>
+      <nav id="triple"></nav>
+      <hr>
+      <p id="note"></p>
+      <div class="marks" id="marks"></div>
+      <div id="detail"></div>
+    </aside>
+  </main>
+  <footer>
+    <span>空格播放或暂停，方向键前后逐帧。暂停时显示无损对照图。</span
+    ><a href="thinking-grip.png" target="_blank">睡衣与礼服托腮</a
+    ><a href="wrist-detail.png" target="_blank">腕带与袖口</a
+    ><a href="fitting.png" target="_blank">站姿局部特写</a
+    ><a href="motion-layers.png" target="_blank">区分人物和服装差异</a>
+  </footer>
+  <script>
+  const $ = (id) => document.getElementById(id),
+    v = $("movie"),
+    image = $("frame"),
+    range = $("range");
+  const { counts, fps } = "__FILM__";
+  const clips = [
+    ["标准站姿", "standing", "看领口、肩线、裙衩和鞋面。两边保持同一比例，站姿只看定格。", []],
+    [
+      "干活中",
+      "working",
+      "看两只手交替敲击时腕带的角度。第 87 帧在闭眼停留段，收手时注意袖口和翻边。",
+      [
+        ["抬手", 42],
+        ["闭眼停留", 87],
+        ["收袖", 295],
+        ["下一帧", 296],
+      ],
+      "working",
+    ],
+    [
+      "等你处理",
+      "waiting-permission",
+      "举掌时掌心转向前方，袖子向下翻开。看腕带是否贴着前臂，再看袖尖的外摆与回落。",
+      [
+        ["翻袖", 27],
+        ["外摆", 69],
+        ["回落", 120],
+        ["再外摆", 274],
+        ["收势", 304],
+      ],
+      "waiting",
+    ],
+    [
+      "思考中",
+      "thinking",
+      "托腮沿用居家睡衣的手势，食指比原版 PNG 更直。可打开下方的睡衣对照，比较抬手、接触和放手。",
+      [
+        ["抬手", 53],
+        ["托腮", 84],
+        ["抬眼", 120],
+        ["放手", 350],
+      ],
+      "thinking",
+    ],
+    [
+      "托腮中途 → 工作",
+      "thinking-to-work",
+      "第 57 帧切换。右边手腕先减速，随后从胸前放下，再进入打字动作。",
+      [
+        ["请求切换", 57],
+        ["收回", 73],
+        ["转入工作", 127],
+      ],
+    ],
+    [
+      "举掌等待 → 工作",
+      "waiting-permission-to-work",
+      "第 135 帧切换。注意手掌放低时袖口的翻转，以及第 171 帧附近的眨眼。",
+      [
+        ["请求切换", 135],
+        ["落袖", 163],
+        ["眨眼", 171],
+        ["转入工作", 194],
+      ],
+    ],
+    [
+      "干活中",
+      "working-loop",
+      "只看持续段。核对打字时手腕与两侧垂袖的衔接。",
+      [
+        ["第二圈起点", 190],
+        ["第三圈起点", 380],
+      ],
+    ],
+    [
+      "等你处理",
+      "waiting-permission-loop",
+      "只看持续段。举掌不动时，袖子仍有往复摆动。",
+      [
+        ["第二圈起点", 175],
+        ["第三圈起点", 350],
+      ],
+    ],
+    [
+      "思考中",
+      "thinking-loop",
+      "只看持续段。检查袖口、手指和下巴在接点处的相对位置。",
+      [
+        ["第二圈起点", 225],
+        ["第三圈起点", 450],
+      ],
+    ],
+  ];
+  let active = 0,
+    n = 0,
+    rate = 1,
+    callback = 0;
+  const buttons = [];
+  const max = () => (active ? counts[clips[active][1]] - 1 : 0);
+  function display(i) {
+    n = Math.max(0, Math.min(max(), i));
+    range.value = n;
+    $("counter").textContent = active
+      ? "#" + String(n).padStart(3, "0") + " / " + max() + "　片内 " + (n / fps).toFixed(3) + " s"
+      : "标准站姿";
+    $("raw").href = active
+      ? "frames/" + clips[active][1] + "/" + String(n).padStart(4, "0") + ".png"
+      : "standing.png";
+    $("back").disabled = n === 0;
+    $("next").disabled = n === max();
+  }
+  function pause(i = n) {
+    v.pause();
+    if (callback) {
+      if (v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(callback);
+      else cancelAnimationFrame(callback);
+      callback = 0;
+    }
+    display(i);
+    image.src = $("raw").href;
+    // Keep the current still visible while the next one decodes. Otherwise
+    // stepping through PNGs briefly reveals the video at its last playhead.
+    if (image.complete) image.hidden = false;
+    $("play").textContent = "播放";
+  }
+  image.onload = () => {
+    if (v.paused) image.hidden = false;
+  };
+  function tick(_, frame) {
+    if (v.paused || v.ended) return;
+    // Keep the selected PNG tied to the frame on screen, even during slow playback.
+    if (frame) display(Math.round(frame.mediaTime * fps));
+    if (v.requestVideoFrameCallback) callback = v.requestVideoFrameCallback(tick);
+    else {
+      display(Math.floor(v.currentTime * fps + 0.0001));
+      callback = requestAnimationFrame(tick);
+    }
+  }
+  async function toggle() {
+    if (!active) return;
+    if (!v.paused) {
+      pause();
+      return;
+    }
+    if (n === max()) display(0);
+    v.playbackRate = rate;
+    v.currentTime = n / fps;
+    try {
+      await v.play();
+      if (v.paused) return;
+      image.hidden = true;
+      $("play").textContent = "暂停";
+      tick();
+    } catch (e) {
+      if (e.name !== "AbortError") {
+        $("note").textContent = "当前浏览器无法播放视频，可用方向键逐帧查看原图。";
+        pause();
+      }
+    }
+  }
+  function choose(i) {
+    active = i;
+    v.pause();
+    v.removeAttribute("src");
+    if (i) v.src = clips[i][1] + ".mp4";
+    v.load();
+    buttons.forEach((b, k) => {
+      b.classList.toggle("chosen", k === i);
+      b.setAttribute("aria-pressed", String(k === i));
+    });
+    range.max = max();
+    $("play").disabled = range.disabled = $("rate").disabled = !active;
+    pause(0);
+    const [, , note, marks, detail] = clips[i];
+    $("note").textContent = note;
+    $("marks").replaceChildren();
+    $("detail").replaceChildren();
+    for (const [label, j] of marks) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.title = "第 " + j + " 帧";
+      b.onclick = () => pause(j);
+      $("marks").append(b);
+    }
+    if (detail) {
+      const a = document.createElement("a");
+      a.href = detail + "-detail.png";
+      a.target = "_blank";
+      a.textContent = "查看同帧局部特写 ↗";
+      $("detail").append(document.createElement("hr"), a);
+    }
+  }
+  clips.forEach(([name, id], i) => {
+    const b = document.createElement("button"),
+      s = document.createElement("span");
+    b.textContent = name;
+    s.textContent = i ? (counts[id] / fps).toFixed(2) + " s" : "定格";
+    b.append(s);
+    b.onclick = () => choose(i);
+    buttons.push(b);
+    $(i < 4 ? "full" : i < 6 ? "switch" : "triple").append(b);
+  });
+  v.onended = () => {
+    if (v.ended) pause(max());
+  };
+  range.oninput = () => pause(+range.value);
+  $("play").onclick = toggle;
+  $("next").onclick = () => pause(n + 1);
+  $("back").onclick = () => pause(n - 1);
+  $("rate").onclick = () => {
+    rate = rate === 1 ? 0.5 : 1;
+    v.playbackRate = rate;
+    $("rate").classList.toggle("chosen", rate !== 1);
+    $("rate").setAttribute("aria-pressed", String(rate !== 1));
+  };
+  $("screen").onclick = toggle;
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat) toggle();
+    } else if (["ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+      pause(n + (e.code === "ArrowRight" ? 1 : -1));
+    }
+  });
+  choose(0);
+  </script>
+</html>

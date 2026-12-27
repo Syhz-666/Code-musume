@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>代码娘 · Codex 礼服试穿</title>
+  <style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #f6f5fb;
+    color: #38324c;
+    font:
+      14px / 1.5 "Microsoft YaHei UI",
+      sans-serif;
+  }
+  main {
+    max-width: 1024px;
+    margin: auto;
+    padding: 22px;
+  }
+  header,
+  footer,
+  nav,
+  .controls,
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  header,
+  footer,
+  .controls {
+    justify-content: space-between;
+  }
+  h1 {
+    font:
+      600 24px / 1.3 "Microsoft YaHei UI",
+      sans-serif;
+    margin: 0 0 4px;
+  }
+  small,
+  output,
+  footer {
+    font-size: 13px;
+    color: #665f80;
+    font-variant-numeric: tabular-nums;
+  }
+  button,
+  select {
+    font: inherit;
+    background: white;
+    color: #453d60;
+    border: 1px solid #dcd7ea;
+    border-radius: 10px;
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+  nav {
+    margin: 17px 0 12px;
+  }
+  nav button {
+    flex: 1;
+    white-space: nowrap;
+  }
+  button[aria-pressed="true"],
+  #play {
+    background: #584589;
+    border-color: #584589;
+    color: white;
+  }
+  button:hover {
+    box-shadow: 0 0 0 2px #c4b7e6;
+  }
+  article {
+    overflow: hidden;
+    border: 1px solid #dcd7ea;
+    border-radius: 18px;
+    background: white;
+    box-shadow: 0 10px 35px #30275b0c;
+  }
+  .labels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    text-align: center;
+    background: #dae1ef;
+    color: #413f5d;
+  }
+  .labels div {
+    padding: 9px 4px;
+    font-weight: 600;
+  }
+  .labels div + div {
+    color: white;
+    background: #61528b;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    max-height: 62vh;
+    object-fit: contain;
+    background: #e8ecf4;
+  }
+  article.desktop-size canvas {
+    width: 288px;
+    height: 156px;
+    max-height: none;
+    margin-inline: auto;
+  }
+  #stage-area {
+    background: #e8ecf4;
+  }
+  button:disabled {
+    opacity: 0.53;
+    cursor: default;
+  }
+  section {
+    padding: 16px;
+  }
+  input {
+    width: 100%;
+    margin: 0 0 14px;
+    accent-color: #584589;
+  }
+  footer {
+    margin-top: 14px;
+  }
+  p {
+    padding: 14px;
+  }
+  </style>
+  <main>
+    <header>
+      <div>
+        <h1>Codex · 白紫礼服</h1>
+        <small>代码娘　／　共用骨架 v1.20.0</small>
+      </div>
+      <div class="tools">
+        <select id="variant" hidden aria-label="对照版本">
+          <option value="fit">本轮礼服 · 按原版校准</option>
+          <option value="shared">本轮礼服 · 共用动作</option>
+          <option value="base">基础服装 · 共用动作</option>
+          <option value="previous">早期礼服 · 旧版动作</option>
+        </select>
+        <button type="button" id="pajamas" hidden aria-pressed="false">对照睡衣</button>
+        <button type="button" id="reel">八态连播</button
+        ><button type="button" id="live">分层试穿与切换</button>
+      </div>
+    </header>
+    <nav id="states" aria-label="动作"></nav>
+    <article>
+      <div class="labels">
+        <div id="left">原版 Codex · 动作分段对照</div>
+        <div id="variant-label">新版 Codex · 实时骨架</div>
+      </div>
+      <p id="status">正在准备礼服与骨架…</p>
+      <div id="stage-area"><canvas id="stage" width="1520" height="1040"></canvas></div>
+      <section>
+        <input id="seek" type="range" min="0" step=".0001" value="0" aria-label="定位动作">
+        <div class="controls">
+          <div class="tools">
+            <button type="button" id="play">播放</button
+            ><button type="button" id="prev">上一帧</button
+            ><button type="button" id="next">下一帧</button
+            ><button type="button" id="poster">代表姿势</button>
+          </div>
+          <output id="time"></output>
+          <div class="tools">
+            <button type="button" id="slow">¼ 速</button
+            ><button type="button" id="hold">持续循环</button
+            ><button type="button" id="close">衣袖特写</button
+            ><button type="button" id="dark">深色底</button>
+            <button type="button" id="actual" hidden>桌宠尺寸</button>
+          </div>
+        </div>
+      </section>
+    </article>
+    <footer>
+      <span>数字键 1–8 切换动作　·　空格播放　·　方向键逐帧</span><span id="source"></span>
+    </footer>
+  </main>
+  <script>
+  /*LIB*/
+  </script>
+  <script>
+  (async () => {
+    const fitting = "__FITTING__",
+      data = "__DATA__",
+      source = "__SOURCE__";
+    const $ = (id) => document.getElementById(id);
+    const catalog = codexTimeline(
+      fitting
+        ? data.catalog.filter((s) =>
+            ["idle", "thinking", "working", "waiting-permission"].includes(s.id),
+          )
+        : data.catalog,
+      source.clips,
+    );
+    const still = (i) => fitting && i === 0;
+    const variants = new Map();
+    let model, player;
+    async function useVariant(kind) {
+      if (!variants.has(kind)) {
+        const rig = fitting ? structuredClone(data) : data;
+        const baseline = kind === "base",
+          previous = kind === "previous";
+        if (fitting && !baseline) {
+          installTorso(rig, fitting.torso);
+          if (previous) installGarment(rig, fitting);
+          else installFitting(rig, fitting);
+        }
+        if (previous || kind === "fit") codexPerformance(rig, kind === "fit" ? catalog : null);
+        const subject = await RigPlayer.loadCharacter(rig);
+        const dressed = baseline
+          ? subject
+          : previous
+            ? dress(subject, catalog)
+            : fitGarment(subject, catalog);
+        variants.set(kind, dressed);
+      }
+      model = variants.get(kind);
+      player =
+        kind === "fit"
+          ? fittingPlayer(model, catalog, makePlayer)
+          : timedPlayer(makePlayer(model), catalog);
+    }
+    await useVariant(fitting ? "fit" : "previous");
+    // Keep the homewear comparison on its own unretouched copy. Its
+    // motion clock matches the same gesture, even when clip lengths differ.
+    let pajamas;
+    async function loadHomewear() {
+      if (pajamas) return;
+      const rig = structuredClone(data);
+      installTorso(rig, fitting.torso);
+      homewearPattern.installGarment(rig, fitting.pink);
+      pajamas = homewearPattern.dress(await RigPlayer.loadCharacter(rig));
+    }
+    function homewearAt(spec, time) {
+      pajamas.play(spec.id, { loop: false, mix: 0 });
+      pajamas.update(spec.rigTime(time));
+      return pajamas;
+    }
+    const images = {};
+    await Promise.all(
+      Object.entries(source.files).map(async ([file, url]) => {
+        const im = new Image();
+        im.src = url;
+        await im.decode();
+        images[file] = im;
+      }),
+    );
+    const stage = $("stage");
+    const fullSize = Object.assign(document.createElement("canvas"), { width: 1920, height: 1040 });
+    const screen = Object.assign(document.createElement("canvas"), { width: 760, height: 1040 }),
+      view = poseView(screen);
+    const options = {
+      live: false,
+      pajamas: false,
+      slow: false,
+      dark: false,
+      close: false,
+      hold: false,
+      reel: false,
+    };
+    let playing = false,
+      last = 0,
+      index = 0,
+      t = 0;
+    const mark = (id, v) => $(id).setAttribute("aria-pressed", String(v));
+    if (fitting) {
+      catalog[0].label = "标准站姿";
+      document.querySelector("h1").textContent = "Codex · 礼服试穿第一轮";
+      document.querySelector("footer span").textContent =
+        "数字键 1–4 选动作　·　空格暂停　·　方向键逐帧";
+      $("reel").textContent = "三段连播";
+      $("actual").hidden = false;
+      $("slow").textContent = "半速";
+      $("variant").hidden = false;
+      $("pajamas").hidden = false;
+      $("pajamas").onclick = async () => {
+        $("pajamas").disabled = true;
+        try {
+          await loadHomewear();
+          options.pajamas = !options.pajamas;
+          mark("pajamas", options.pajamas);
+          referenceLabel();
+          draw();
+        } finally {
+          $("pajamas").disabled = false;
+        }
+      };
+      const label = () =>
+        ($("variant-label").textContent = $("variant").selectedOptions[0].textContent);
+      label();
+      $("variant").onchange = async () => {
+        const resume = playing;
+        const moment = t;
+        play(false);
+        reel(false);
+        $("variant").disabled = true;
+        try {
+          await useVariant($("variant").value);
+          label();
+          jump(moment);
+          play(resume);
+        } finally {
+          $("variant").disabled = false;
+        }
+      };
+    }
+    function select(i) {
+      index = i;
+      const spec = catalog[i];
+      $("seek").max = spec.total;
+      [...$("states").children].forEach((el, j) => {
+        el.setAttribute("aria-pressed", String(i === j));
+      });
+      $("hold").hidden = spec.once || options.live || still(i);
+      if (still(i)) {
+        options.hold = false;
+        mark("hold", false);
+      }
+    }
+    function pose(i, time) {
+      player.seek(catalog[i].id, time);
+    }
+    function art(g, x, y, w, h, camera, only = false, subject = model) {
+      const sk = subject.skeleton,
+        order = sk.drawOrder;
+      try {
+        if (only) sk.drawOrder = order.filter((v) => /^cx\.(?!shoulder)/.test(v.data.id));
+        view.draw(subject, camera);
+        g.drawImage(screen, x, y, w, h);
+      } finally {
+        sk.drawOrder = order;
+      }
+    }
+    function original(g, x, y, w, h, s, clock, camera) {
+      // Both sides run in the reference clip's own seconds.
+      let key = s.id,
+        frac = clock / s.total;
+      if (s.enter && source.clips[key + "-enter"]) {
+        if (clock < s.enter) {
+          key += "-enter";
+          frac = clock / s.enter;
+        } else if (clock >= s.enter + s.hold && s.exit) {
+          key += "-exit";
+          frac = (clock - s.enter - s.hold) / s.exit;
+        } else frac = (clock - s.enter) / s.hold;
+      }
+      const clip = source.clips[key],
+        j = Math.min(clip.frames - 1, Math.max(0, Math.floor(frac * clip.frames + 1e-8)));
+      const slot = clip.row * source.columns + clip.column + j;
+      const zoom = (camera.zoom * h) / screen.height;
+      g.save();
+      g.beginPath();
+      g.rect(x, y, w, h);
+      g.clip();
+      g.imageSmoothingQuality = "high";
+      g.drawImage(
+        images[clip.image ?? source.image],
+        (slot % source.columns) * source.cellWidth,
+        Math.floor(slot / source.columns) * source.cellHeight,
+        source.cellWidth,
+        source.cellHeight,
+        x + w / 2 + (-camera.x - (96 * 790) / 208) * zoom,
+        y + h / 2 + (camera.y - 365 - 395) * zoom,
+        ((source.cellWidth * 790) / 208) * zoom,
+        790 * zoom,
+      );
+      g.restore();
+      return key + "　" + (j + 1) + " / " + clip.frames;
+    }
+    function draw() {
+      const s = options.live ? player.state : catalog[index];
+      if (!options.live) pose(index, t);
+      else t = player.clock;
+      const width = options.actual ? 288 : 1520;
+      if (stage.width !== width) {
+        stage.width = width;
+        stage.height = options.actual ? 156 : 1040;
+      }
+      const sheet = options.actual ? fullSize : stage;
+      const ctx = sheet.getContext("2d");
+      const half = sheet.width / 2,
+        pad = (half - 760) / 2;
+      let cam = { x: 0, y: 365, zoom: 1040 / 790 };
+      if (options.close) {
+        cam = { x: 0, y: 327, zoom: 760 / 425 };
+        if (options.pajamas && !options.live) {
+          const focus = { thinking: -55, "waiting-permission": 87 };
+          cam = { x: focus[s.id] ?? 0, y: 392, zoom: 760 / (s.id === "idle" ? 360 : 248) };
+        }
+      }
+      ctx.fillStyle = options.dark ? "#232638" : "#e8ecf4";
+      stage.style.background = $("stage-area").style.background = ctx.fillStyle;
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+      if (options.live) {
+        art(ctx, pad, 0, 760, 1040, cam, true);
+        $("source").textContent = player.phase();
+      } else if (options.pajamas) {
+        art(ctx, pad, 0, 760, 1040, cam, false, homewearAt(s, t));
+        $("source").textContent = "共用动作　" + s.rigTime(t).toFixed(3) + " s";
+      } else $("source").textContent = original(ctx, pad, 0, 760, 1040, s, t, cam);
+      art(ctx, half + pad, 0, 760, 1040, cam);
+      ctx.fillStyle = "#ffffffbb";
+      ctx.fillRect(half - 1, 0, 2, 1040);
+      if (options.actual) {
+        // Reduce the composited pair before handing it to the browser. A CSS
+        // scale of 15% can undersample the strands and thin sleeve piping.
+        const small = stage.getContext("2d");
+        small.imageSmoothingQuality = "high";
+        small.drawImage(sheet, 0, 0, stage.width, stage.height);
+      }
+      const switching = options.live && player.transitioning;
+      const frozen = still(index) && !switching;
+      $("variant").disabled = switching;
+      $("seek").max = s.total;
+      $("play").disabled = $("next").disabled = frozen;
+      $("seek").disabled = $("prev").disabled = $("poster").disabled = switching || frozen;
+      $("seek").value = t;
+      $("time").textContent = frozen
+        ? "标准站姿"
+        : s.label + "　" + t.toFixed(3) + " / " + s.total.toFixed(3) + " s";
+    }
+    function play(v) {
+      playing = v && (!still(index) || (options.live && player.transitioning));
+      last = performance.now();
+      $("play").textContent = playing ? "暂停" : "播放";
+    }
+    function jump(v) {
+      play(false);
+      t = still(index) ? 0 : Math.min(catalog[index].total, Math.max(0, v));
+      pose(index, t);
+      draw();
+    }
+    function reel(v) {
+      options.reel = v;
+      mark("reel", v);
+      if (v) {
+        options.hold = false;
+        mark("hold", false);
+      }
+    }
+    function choose(i) {
+      reel(false);
+      select(i);
+      if (options.live) {
+        player.change(catalog[i].id);
+        play(true);
+      } else {
+        t = 0;
+        if (still(i)) play(false);
+      }
+      draw();
+    }
+    function step(d) {
+      if (still(index) && !(options.live && player.transitioning)) return;
+      if (!options.live || !player.transitioning) jump(t + d / 60);
+      else if (d > 0) {
+        play(false);
+        player.advance(1 / 60);
+        draw();
+      }
+    }
+    catalog.forEach((s, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = s.label;
+      b.onclick = () => choose(i);
+      $("states").append(b);
+    });
+    $("reel").onclick = () => {
+      if (options.reel) {
+        reel(false);
+        play(false);
+      } else {
+        choose(fitting ? 1 : 0);
+        reel(true);
+        play(true);
+      }
+    };
+    function referenceLabel() {
+      const compare = options.pajamas && !options.live;
+      $("left").textContent = options.live
+        ? "服装分层 · 同步动作"
+        : compare
+          ? "居家睡衣 · 同步手势"
+          : "原版 Codex · 动作分段对照";
+      $("live").textContent = options.live ? "返回动作对照" : "分层试穿与切换";
+      $("pajamas").hidden = !fitting || options.live;
+      $("pajamas").textContent = compare ? "对照原版 PNG" : "对照睡衣";
+      $("close").textContent = compare ? "手部特写" : "衣袖特写";
+    }
+    $("live").onclick = () => {
+      reel(false);
+      options.live = !options.live;
+      mark("live", options.live);
+      referenceLabel();
+      $("reel").hidden = options.live;
+      if (options.live) {
+        select(index);
+        pose(index, t);
+        play(true);
+      } else {
+        select(catalog.indexOf(player.state));
+        play(false);
+      }
+      draw();
+    };
+    $("play").onclick = () => play(!playing);
+    $("poster").onclick = () => jump(catalog[index].poster);
+    $("prev").onclick = () => step(-1);
+    $("next").onclick = () => step(1);
+    $("seek").oninput = (e) => jump(Number(e.target.value));
+    for (const id of ["close", "dark", "slow", "hold", "actual"])
+      $(id).onclick = () => {
+        if (id === "hold") reel(false);
+        options[id] = !options[id];
+        if (options[id] && (id === "close" || id === "actual")) {
+          const other = id === "close" ? "actual" : "close";
+          options[other] = false;
+          mark(other, false);
+        }
+        document.querySelector("article").classList.toggle("desktop-size", !!options.actual);
+        mark(id, options[id]);
+        draw();
+      };
+    document.addEventListener("keydown", (e) => {
+      if (e.target instanceof HTMLSelectElement) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        play(!playing);
+      }
+      if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
+        e.preventDefault();
+        step(e.code === "ArrowRight" ? 1 : -1);
+      }
+      if (/^[1-8]$/.test(e.key) && +e.key <= catalog.length) choose(Number(e.key) - 1);
+    });
+    function tick(now) {
+      if (playing) {
+        const dt =
+          Math.max(0, Math.min(0.1, (now - last) / 1000)) *
+          (options.slow ? (fitting ? 0.5 : 0.25) : 1);
+        if (options.live) {
+          player.advance(dt);
+          if (player.target !== catalog[index]) select(catalog.indexOf(player.target));
+          if (still(index) && !player.transitioning) jump(0);
+        } else {
+          const s = catalog[index];
+          t += dt;
+          if (options.hold && !s.once && t >= s.enter + s.hold)
+            t = s.enter + ((t - s.enter) % s.hold);
+          if (t >= s.total) {
+            if (options.reel && index === catalog.length - 1) {
+              t = s.total;
+              play(false);
+              reel(false);
+            } else {
+              t -= s.total;
+              if (options.reel) select(index + 1);
+            }
+          }
+        }
+        draw();
+      }
+      last = now;
+      requestAnimationFrame(tick);
+    }
+    window.studio = {
+      get model() {
+        return model;
+      },
+      get player() {
+        return player;
+      },
+      source,
+      images,
+      useVariant,
+      loadHomewear,
+      homewearAt,
+      pose,
+      art,
+      original,
+      choose,
+      jump,
+      draw,
+      options,
+      catalog,
+      stage,
+      screen,
+      view,
+    };
+    $("status").hidden = true;
+    choose(0);
+    requestAnimationFrame(tick);
+  })().catch((e) => {
+    document.getElementById("status").textContent = e.message;
+    console.error(e);
+  });
+  </script>
+</html>
