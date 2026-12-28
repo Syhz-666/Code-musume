@@ -32,7 +32,7 @@ test("stale runtime fails readiness without publishing a capture", async () => {
   }
 });
 
-test("accepted forwarding is distinct from observation and external runtime edits survive cleanup", async () => {
+test("accepted forwarding is distinct from observation and external runtime edits survive cleanup", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "musume-accepted-"));
   let revision = 0;
   let state = "working";
@@ -45,11 +45,7 @@ test("accepted forwarding is distinct from observation and external runtime edit
     req.on("end", () => {
       if (req.method === "POST") {
         originalReachedNative = body.includes("SECRET input");
-        revision++;
-        setTimeout(() => {
-          revision = 2;
-          state = "idle";
-        }, 60);
+        revision = 1;
         res.writeHead(202);
         res.end('{"accepted":true}');
       } else
@@ -101,19 +97,23 @@ test("accepted forwarding is distinct from observation and external runtime edit
     );
     assert.equal(response.status, 202);
     writeFileSync(capture.publishedPath, "external edit that is not JSON");
-    const until = Date.now() + 3000;
-    while (
-      Date.now() < until &&
-      !readFileSync(join(root, "run/events.jsonl"), "utf8").includes('"stage":"display-snapshot"')
-    )
-      await new Promise((ok) => setTimeout(ok, 20));
+    const events = () => readFileSync(join(root, "run/events.jsonl"), "utf8");
+    const isRendered = (e) => e.stage === "display-snapshot" && e.projection.revision === 2;
+    // The periodic sampler can run before or during forwarding on a busy host.
+    // Publish the receipt only after the unrendered observation has been logged.
+    await t.waitFor(() => assert(events().includes('"stage":"observed"')), { timeout: 3000 });
+    revision = 2;
+    state = "idle";
+    await t.waitFor(() => assert(events().trim().split("\n").map(JSON.parse).some(isRendered)), {
+      timeout: 3000,
+    });
     await capture.close();
     assert.equal(readFileSync(capture.publishedPath, "utf8"), "external edit that is not JSON");
     assert(originalReachedNative);
-    const text = readFileSync(join(root, "run/events.jsonl"), "utf8");
+    const text = events();
     assert(!text.includes("SECRET"));
     const allRecords = text.trim().split("\n").map(JSON.parse);
-    const sampled = allRecords.find((e) => e.stage === "display-snapshot");
+    const sampled = allRecords.find(isRendered);
     assert.equal(sampled?.projection.state, "idle");
     assert.equal(sampled?.renderReceipt.revision, 2);
     const records = allRecords.filter((e) => e.captureId);
@@ -123,6 +123,7 @@ test("accepted forwarding is distinct from observation and external runtime edit
     );
     assert.equal(records[1].accepted, true);
     assert.equal(records[2].changed, true);
+    assert.equal(records[2].projection.revision, 1);
     assert.equal(records[2].renderReceipt, null);
   } finally {
     await capture?.close();
