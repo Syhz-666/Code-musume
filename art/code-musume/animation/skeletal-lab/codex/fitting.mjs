@@ -10,7 +10,7 @@ import {
   smooth,
 } from "./garment.mjs";
 
-// First fitting, in the common rig's unscaled model coordinates. Artwork
+// Fitting in the common rig's unscaled model coordinates. Artwork
 // coordinates are in the original atlases. Only costume slots receive poses.
 // Cubic interpolation through a handful of material landmarks. The
 // abscissae are rows of the original painting (or seconds for animation).
@@ -167,6 +167,19 @@ function liningUV(u, t) {
 }
 const fittingCuts = [
   ...cuts.filter(([name]) => /^(jewel|garter|heel\.|shoe\.)/.test(name)),
+  // A turned-out left-of-screen sleeve still shows its embroidered
+  // roundel in the wave. Follow the circular edge of the painted knot.
+  [
+    "knot.r",
+    "sleeves",
+    [1246, 782, 1304, 841],
+    32,
+    2,
+    (u, t) => [
+      1275.1 + 28.6 * t * Math.cos(u * 2 * Math.PI),
+      811.2 + 28.2 * t * Math.sin(u * 2 * Math.PI),
+    ],
+  ],
   ["lining", "gown", [967, 60, 1457, 459], 20, 32],
   ["train", "gown", [94, 850, 371, 1009], 24, 21],
   [
@@ -272,6 +285,7 @@ export function installFitting(rig, images) {
         piece("jewel"),
         piece("shoe.r"),
         ...backs,
+        piece("knot.r"),
         ...base.slice(base.indexOf(part("head-face"))).filter((v) => !v.id.startsWith("hand.")),
         ...sleeves,
       ];
@@ -295,6 +309,115 @@ function fittingSurface(panel, s, position) {
 // The two entries bracketing a loop use the same value AND tangent.
 const restSilk = [0, 0, 0, 0, 0];
 const silkPaths = {
+  idle: [
+    [0, ...restSilk],
+    [0.14, ...restSilk],
+    [0.93, 1.6, 1, -1, -0.8, 0.6],
+    [1.82, 4, 5.2, -1.7, -1.2, 1.5],
+    [2.67, 1.5, 4, -0.4, -0.6, 1],
+    [3.54, -3, -1, 1.3, 0.6, -0.4],
+    [4.19, -3.7, -6, 1.5, 1.5, -1.4],
+    [5.14, 1.4, -1.5, 0.1, -0.3, -0.1],
+    [5.94, 3.6, 4.7, -1.4, -1.1, 1.4],
+    [6.81, 0.5, 3.1, -0.5, 0, 0.6],
+    [7.61, -3.1, -3.6, 1.1, 1, -1],
+    [8.25, -1.8, -4.5, 0.8, 0.7, -1.3],
+    [9.08, 0.7, 0.4, -0.2, -0.2, 0.3],
+    [10, ...restSilk],
+    [243 / 24, ...restSilk],
+  ],
+  // The elbow leads the silk on the lift. On each return the tip is
+  // still moving outward after the fingers have turned toward the face.
+  notification: [
+    [0, ...restSilk],
+    [0.085, ...restSilk],
+    [0.2, -3, -5, -5, 3, -0.3],
+    [0.32, -5, -8, -19, 4, -0.9],
+    [0.47, 6, 1, -39, -2, 0.5],
+    [0.61, 14, 21, -58, -8, 2.8],
+    [0.73, 16, 34, -72, -14, 4.3],
+    [0.84, 9, 24, -69, -11, 3.9],
+    [1.02, -3, -9, -54, 1, 0.6],
+    [1.13, 0, -12, -50, 4, -1.4],
+    [1.29, 12, 8, -60, -4, 0.6],
+    [1.41, 13, 20, -64, -9, 2.2],
+    [1.62, -1, -6, -52, 2, 0.2],
+    [1.76, -2, -16, -49, 5, -1.3],
+    [1.91, 12, 8, -60, -4, 0.8],
+    [2.02, 13, 18, -63, -8, 2.2],
+    [2.22, -1, -6, -52, 2, 0.2],
+    [2.36, -2, -16, -49, 5, -1.3],
+    [2.51, 12, 8, -60, -4, 0.8],
+    [2.62, 13, 18, -63, -8, 2.2],
+    [2.82, -1, -5, -52, 2, 0.2],
+    [2.96, -2, -15, -49, 5, -1.3],
+    [3.15, 11, 6, -59, -3, 0.4],
+    [3.27, 14, 23, -65, -9, 2.6],
+    [3.41, 9, 19, -59, -8, 2.4],
+    [3.56, 1, 6, -36, -4, 1],
+    [3.65, -2, -4, -15, 1, -1],
+    [3.76, 0, -1, -1, 0, 0],
+    [3.815, ...restSilk],
+    [96 / 25, ...restSilk],
+  ],
+  done: [
+    [0, ...restSilk],
+    [0.035, ...restSilk],
+    [0.2, -4, -2, -8, 1, 0.5],
+    [0.36, -3, -8, -4, 2, -1.4],
+    [0.58, 4, -3, 4, -1, 0.6],
+    [0.86, 7, 11, -2, -3, 2.5],
+    [1.19, 3, 5, -3, -1, 1],
+    [1.57, 3, 3, -2, 0, 0.7],
+    [2.05, 1, 3, 0, -0.5, 0.5],
+    [2.49, -1, -2, 1, 0.8, -0.7],
+    [2.75, ...restSilk],
+    [91 / 32, ...restSilk],
+  ],
+  error: [
+    [0, ...restSilk],
+    [0.13, ...restSilk],
+    [0.9, -1, -1.5, 0.6, 0.4, -0.4],
+    [1.22, 0, 0, 0, 0, 0],
+    [1.39, 2, 5, -5, -4, 1.3],
+    [1.52, -10, 7, -15, -5, 2],
+    [1.64, -23, -7, -25, -2, 1.2],
+    [1.75, -36, -34, -41, 0, -1.7],
+    [1.86, -42, -65, -58, 3, -3.7],
+    [47 / 24, -44, -82, -69, 6, -4],
+    [2.09, -46, -88, -71, 7, -5],
+    [2.32, -42, -83, -68, 5, -3],
+    [2.94, -43, -82, -68, 6, -2],
+    [3.59, -42, -80, -67, 5, -2.4],
+    [4.03, -42, -83, -68, 5, -3],
+    [4.21, -46, -88, -71, 7, -5],
+    [103 / 24, -44, -82, -69, 6, -4],
+    [4.358, -43, -75, -63, 5, -3.5],
+    [4.435, -34, -48, -43, 1, -0.5],
+    [4.515, -17, -18, -17, -3, 1.2],
+    [4.64, 3, 7, -2, -2, 1.1],
+    [4.834, -0.5, -2, 0, 0.6, -0.5],
+    [5, ...restSilk],
+    [5.075, ...restSilk],
+  ],
+  sleeping: [
+    [0, ...restSilk],
+    [0.14, ...restSilk],
+    [0.62, -1, -0.5, -0.6, 0.2, -0.2],
+    [1.14, -2.6, -3, -2, 1, -0.7],
+    [36 / 24, -3.6, -5, -2.4, 1.1, -1],
+    [1.86, -4.8, -6.5, -3.2, 1.6, -1.3],
+    [2.36, -5.6, -8.1, -4, 2, -1.5],
+    [2.92, 2, -2, 0.2, 0.2, 0],
+    [3.44, 4.4, 6.6, 2.2, -1.6, 1.4],
+    [3.92, 1.7, 3.7, 0.3, -0.9, 0.7],
+    [4.3, -2.5, -3, -1.9, 0.6, -0.6],
+    [107 / 24, -3.6, -5, -2.4, 1.1, -1],
+    [4.56, -3.8, -5.4, -2.5, 1.3, -1],
+    [4.89, -0.5, -1, 0, 0.2, -0.3],
+    [5.13, ...restSilk],
+    [125 / 24, ...restSilk],
+  ],
   working: [
     [0, ...restSilk],
     [0.28, ...restSilk],
@@ -385,6 +508,8 @@ const silkPaths = {
 
 function fittingMotion(actor, catalog) {
   const clips = new Map(catalog.map((spec) => [spec.id, spec]));
+  const wave = actor.data.skeleton.animations.find((take) => take.name === "notification");
+  const sharedWave = Boolean(wave.slots["hand.l"]);
   const seam = new Map();
   for (const spec of catalog) {
     const keys = silkPaths[spec.id];
@@ -393,6 +518,7 @@ function fittingMotion(actor, catalog) {
     // the resting spans so the silk never winds up before the arm moves
     // or springs past its hanging position after the hand lands.
     for (const k of [keys[0], keys[1], keys.at(-2), keys.at(-1)]) seam.set(k, restSilk);
+    if (!spec.enter || spec.once) continue;
     const find = (t) => keys.findIndex((k) => Math.abs(k[0] - t) < 1e-6);
     const first = find(spec.enter),
       last = find(spec.enter + spec.hold);
@@ -417,8 +543,9 @@ function fittingMotion(actor, catalog) {
     const t = spec.seconds(actor.time);
     const offsets = through(path, t, seam);
     const follow = offsets.map((d, i) => d * (i === 4 ? 0.34 : 0.036));
-    if (spec.id === "working") return [offsets, offsets];
-    return spec.id === "thinking" ? [offsets, follow] : [follow, offsets];
+    if (["idle", "done", "working", "sleeping"].includes(spec.id)) return [offsets, offsets];
+    const right = spec.id === "waiting-permission" || (spec.id === "notification" && sharedWave);
+    return right ? [follow, offsets] : [offsets, follow];
   }
   return mixDrape(actor, sample);
 }
@@ -528,7 +655,7 @@ export function fitGarment(actor, catalog) {
           mix(bank, 0.32 * bank, weight),
         ];
       }
-      suspendedSleeve(panels, side, s, B, E, W, drape);
+      suspendedSleeve(panels, side, s, B, E, W, drape, actor.animation === "error" && s < 0);
     }
   }
   actor.update = (dt) => {
@@ -571,7 +698,7 @@ function wristband(panel, s, E, W, P) {
 // Unfold a single strip of silk. Coordinates follow the three landmarks
 // of the cut (embroidered arm ring, petal, lower knot). The visible side
 // of the arm passes in front of the back of the opening and under its lip.
-function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
+function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank], atChest) {
   const dx = W[0] - E[0],
     dy = W[1] - E[1],
     len = Math.hypot(dx, dy);
@@ -579,6 +706,7 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
   const inward = smooth(9, -57, angle);
   const palm = smooth(41, 128, angle);
   const chin = smooth(-56, -140, angle);
+  const gatheredAtChest = atChest ? smooth(-42, -109, angle) : 0;
   const curled = inward - chin;
   const rest = 1 - palm - inward;
   const short = smooth(68, 44, len) * smooth(-134, -90, angle);
@@ -588,7 +716,7 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     [wx, wy] = wrist;
   const tilt = Math.atan2(ex - ax, ey - ay) - 0.335;
   const kx = ax + 58 + tip;
-  const ky = ay + 268 + rise;
+  const ky = ay + 268 + rise * (s < 0 ? 1 - 0.38 * palm : 1) + gatheredAtChest * 20;
   const xmid = ex + 16 + fold + 8.5 * chin;
   const turn = (-bank * Math.PI) / 180;
   const midY = ey + 99 - 30 * chin - 8 * curled - 8 * palm;
@@ -624,6 +752,20 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     [791, 130, kx, ky, 0.42, turn],
     [943, 130, kx + 64 * Math.sin(turn), ky + 64 * Math.cos(turn), 0.42, turn],
   ];
+  // Across the chest the wrist covers the top of the vertical pleat.
+  // Pin its white edge to the elbow, let the lower two scallops tuck
+  // behind it, then release the full width before the embroidery.
+  const gatheredEdge = gatheredAtChest && [
+    [313, 182, ex - 12],
+    [406, 167, ex - 4],
+    [475, 159, ex - 1],
+    [540, 149, mix(ex, kx + 27, 0.34)],
+    [605, 137, mix(ex, kx + 27, 0.62)],
+    [670, 121, mix(ex, kx + 27, 0.82)],
+    [713, 106, kx + 30],
+    [752, 92, kx + 25],
+    [796, 78, kx + 22],
+  ];
   // The outer and inner faces share a travelling fold. Width transfers
   // between the faces as the forearm rolls, from the elbow down to the
   // hem. Neither piece flips through zero or changes texture in flight.
@@ -631,11 +773,12 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     return smooth(44 + 3 * v, 88 + 7 * v, angle);
   }
   function cloth() {
-    let row, span, roll;
+    let row, span, roll, pressedEdge;
     return (x, y) => {
       if (y !== row) {
         row = y;
         span = through(rows, y);
+        if (gatheredAtChest) pressedEdge = through(gatheredEdge, y);
         roll = smooth(203, 283, y) * winding(smooth(287, 879, y));
       }
       const [pivot, ox, oy, scale, incline] = span;
@@ -654,7 +797,14 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
       const u = mix(across * (1 - roll), tuck, body);
       const meet = mix(8, 9 - 36 * Math.sin(turn), end);
       const travel = mix(edge - end * roll * (6 + 64 * Math.sin(turn)), roll * meet, body);
-      return [ox + travel + u * Math.cos(incline), oy - u * Math.sin(incline)];
+      const px = ox + travel + u * Math.cos(incline);
+      const py = oy - u * Math.sin(incline);
+      if (!gatheredAtChest) return [px, py];
+      const [edgeX, sideX] = pressedEdge;
+      const d = x - edgeX;
+      const width = 0.52 - 0.16 * smooth(47, 125, d) * smooth(579, 747, y);
+      const weight = gatheredAtChest * smooth(325, 469, y) * smooth(793, 707, y);
+      return [mix(px, sideX - d * width, weight), py];
     };
   }
   // At the start of a turn, the reverse sits exactly on the inner
@@ -689,6 +839,13 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     const distance = (pivot - through(turnEdge, row)[0]) * width;
     return [ox + distance * Math.cos(slope), oy - distance * Math.sin(slope)];
   }
+  const centreline = winding(0) && [
+    [ey - 59, ex + 12],
+    [ey + 5, ex + 20 + fold * 0.29],
+    [midY, xmid],
+    [ky, kx],
+    [ky + 68, kx + 28 * Math.sin(turn)],
+  ];
   function under(tip) {
     const part = panels.get((tip ? "bias" : "reverse") + side);
     // Before the arm rolls the reverse has zero projected area.
@@ -699,23 +856,12 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
       return;
     }
     const length = tip ? 27 : 48;
-    const centreline = [
-      [ey - 59, ex + 12],
-      [ey + 5, ex + 20 + fold * 0.29],
-      [midY, xmid],
-      [ky, kx],
-      [ky + 68, kx + 28 * Math.sin(turn)],
-    ];
-    let crease;
-    fittingSurface(part, s, (_x, _y, i) => {
-      const u = ((i / 2) % 33) / 32,
-        t = Math.floor(i / 66) / length;
+    const edge = (across) => ky + 16 - 36 * across - 6 * smooth(0.63, 1, across) + (tip ? -2 : 2);
+    const start = ey + 8 - 21 * smooth(95, 133, angle);
+    const foldAt = (t) => innerFold(tip ? mix(759, 932, t) : mix(252, 759, t));
+    function project(u, t, crease) {
       const across = tip ? (u - 0.102) / 0.8 : (u - 0.048) / 0.743;
-      const edge = ky + 16 - 36 * across - 6 * smooth(0.63, 1, across) + (tip ? -2 : 2);
-      const start = ey + 8 - 21 * smooth(95, 133, angle),
-        last = ky + 77;
-      const measured = tip ? mix(edge, last, t) : mix(start, edge, t);
-      if (!u) crease = innerFold(tip ? mix(759, 932, t) : mix(252, 759, t));
+      const measured = tip ? mix(edge(across), ky + 77, t) : mix(start, edge(across), t);
       const guide = crease[1];
       const q = winding(smooth(ey, ky + 50, guide));
       const y0 = mix(guide, measured, q),
@@ -729,8 +875,25 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
       const ox = tip ? 0 : crest * (ex + 26 + fold * 0.63 - center);
       const over = center + ox + 3 - sewn - (tip ? 0 : 13 * smooth(0.33, 0.02, t));
       return [mix(crease[0], over, q), y0];
+    }
+    let crease;
+    fittingSurface(part, s, (_x, _y, i) => {
+      const u = ((i / 2) % 33) / 32,
+        t = Math.floor(i / 66) / length;
+      if (!u) crease = foldAt(t);
+      return project(u, t, crease);
     });
+    // Sew the embroidery to the moving cloth. At a grazing angle it
+    // must narrow with the fabric, never hang outside the turned edge.
+    if (!tip && s < 0 && flower.slot.color[3])
+      fittingSurface(flower, s, (x, y) => {
+        const across = 0.272 + ((x - 1275.1) * 0.375) / 53;
+        const t = (ky - 15 + 0.375 * (y - 811.2) - start) / (edge(across) - start);
+        return project(0.048 + 0.743 * across, t, foldAt(t));
+      });
   }
+  const flower = panels.get("knot.r");
+  if (s < 0) flower.slot.color[3] = smooth(0.47, 0.95, winding(0.9));
   under(false);
   under(true);
   const back = panels.get("inner" + side);
@@ -751,6 +914,12 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     [0.84, kx - 15 - curled * 17 - chin * 6, kx + 1 + rest * 23, mix(midY, ky, 0.55)],
     [1, kx - 6, kx + 5, ky + 6],
   ];
+  // On the chest the inside fold falls from the cuff in front of the
+  // bodice. Anchor its visible edge to the wrist, not the free elbow.
+  if (gatheredAtChest) {
+    const edge = [wx - 2, wx - 9, wx - 17, wx - 20, kx - 22, kx - 6];
+    for (const [i, row] of innerKeys.entries()) row[1] = mix(row[1], edge[i], gatheredAtChest);
+  }
   const reverseKeys = [
     [0, ex - 2, ex + 1, ey - 1],
     [0.16, ex + 1, wx + 6, mix(ey, wy, 0.62) + 5],
@@ -821,6 +990,22 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     return sameFront(...lerp(through(scallop, u), through(chinScallop, u), chin));
   }
   const joins = Array.from({ length: 29 }, (_, k) => pressed(k / 28));
+  // The supported wrist gathers the white silk into a diagonal pleat.
+  // This crease runs from the cuff to the first scallop. The purple
+  // underside opens up between the crease and the bodice.
+  const chestSeam = gatheredAtChest && [
+    [0, wx - 11, ey + 60],
+    [0.09, wx - 9, ey + 75],
+    [0.22, mix(wx, ex, 0.36), midY + 14],
+    [0.36, ex - 12, midY + 46],
+    [0.45, ex - 6, midY + 54],
+    [0.53, ex - 5, midY + 32],
+    [0.67, ex + 2, ey + 52],
+    [0.81, ex + 13, ey + 19],
+    [0.94, ex + 14, ey - 4],
+    [1, ex + 9, ey - 13],
+  ];
+  const chestEdge = chestSeam && joins.map((_, k) => through(chestSeam, k / 28));
   // At the chin the forearm is seen edge-on. Sew the two surfaces
   // through identical silk coordinates to avoid cutting across a pleat.
   function bell(u, t) {
@@ -843,7 +1028,10 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     ];
     const join = smooth(-18, -55, angle) * smooth(0.84, 0.48, u);
     const hem = join ? lerp(seam, joins[u * 28] ?? pressed(u), join) : seam;
-    const p = lerp(start, hem, t);
+    const end = chestEdge
+      ? lerp(hem, chestEdge[u * 28] ?? through(chestSeam, u), gatheredAtChest)
+      : hem;
+    const p = lerp(start, end, t);
     p[0] -= 3.6 * chin * smooth(0.58, 0.06, u) * smooth(0.48, 0.92, t);
     // Ease out the inflation at a sewn edge. An uncancelled tangent
     // here used to put a small notch on the outline of a bent elbow.
@@ -851,7 +1039,7 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     const push = bulge * (cross * 2.8 + 0.35 - 5 * chin) * (1 - stitched * t * t);
     p[0] += raised * bulge * (0.8 + 1.5 * u);
     p[1] += raised * bulge * (1.3 + 4.4 * u + 0.8 * palm);
-    const soften = stitched * t * t * (1 - t);
+    const soften = stitched * t * t * (1 - t) * (1 - gatheredAtChest);
     return p.map((v, i) => {
       const tangent = mix(3 * a[i] + b[i] - 4 * c[i], 3 * b[i] + a[i] - 4 * c[i], u);
       return v + push * (i ? oy : ox) + soften * (seam[i] - start[i] + tangent * 0.32);
@@ -876,9 +1064,9 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
   // When the palm turns out, the next face is exposed. It is a cut
   // across the same grain, so its pleats fall towards the lower corner.
   const pleat = panels.get("pleat" + side);
-  pleat.slot.color[3] = raised;
+  pleat.slot.color[3] = raised + 0.84 * gatheredAtChest;
   for (let i = 0; i < 3; i++) pleat.slot.color[i] = outside.slot.color[i];
-  if (raised) {
+  if (raised || gatheredAtChest) {
     pleat.points.set(outside.points);
     pleat.slot.deform = pleat.points;
   }
@@ -901,7 +1089,12 @@ function suspendedSleeve(panels, side, s, B, E, W, [fold, tip, rise, bank]) {
     const nx = a[1] - b[1],
       ny = b[0] - a[0];
     const join = smooth(2.35, 2.76, t) * smooth(3.18, 2.96, t);
-    const width = (0.525 * (1 - 0.5 * smooth(-18, -55, angle) * join)) / (Math.hypot(nx, ny) || 1);
+    const lineWeight = mix(
+      1 - 0.5 * smooth(-18, -55, angle) * join,
+      1 - 0.62 * smooth(2.28, 2.55, t) * smooth(3.25, 2.85, t),
+      gatheredAtChest,
+    );
+    const width = (0.525 * lineWeight) / (Math.hypot(nx, ny) || 1);
     for (let j = 0; j <= 1; j++) {
       const w = (j * 2 - 1) * width,
         idx = 2 * (i + j * 113);

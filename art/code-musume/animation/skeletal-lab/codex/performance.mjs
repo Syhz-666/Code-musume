@@ -16,7 +16,9 @@ function fittingEyes(clip, catalog) {
       for (const [id, track] of Object.entries(take[group])) {
         if (!lidChannel.test(id)) continue;
         for (const [prop, keys] of Object.entries(track))
-          track[prop] = update(keys, waiting[group][id][prop]).sort((a, b) => a.time - b.time);
+          track[prop] = update(keys, waiting[group][id][prop], group, id, prop).sort(
+            (a, b) => a.time - b.time,
+          );
       }
   }
 
@@ -119,6 +121,316 @@ function fittingEyes(clip, catalog) {
       const start = keep.find((k) => k.time === from);
       start.curve = [1 / 3, 0, 2 / 3, 1, 1 / 3, 0, 2 / 3, 1];
       eye.translate = keep;
+    }
+  }
+
+  if (!catalog.some((s) => s.id === "sleeping")) return;
+  const idle = clip("idle"),
+    sleep = clip("sleeping");
+  // The first blink closes onto a downturned arc. The second stops
+  // partway, showing the bottom of the iris. Reuse those exact poses
+  // from the lowering lids of the sleep take, before retiming sleep.
+  const rests = [
+    [164, 0.071],
+    [166, 0.201],
+    [166.85, 0.333],
+    [167.6, 0.475],
+    [168, 0.548],
+    [171.8, 0.548],
+    [173.1, 0.333],
+    [174.35, 0.292],
+    [176, 0.071],
+    [326, 0.071],
+    [328, 0.131],
+    [330.15, 0.328],
+    [333, 0.367],
+    [334, 0.367],
+    [335, 0.201],
+    [336, 0.071],
+  ];
+  lids(idle, (keys, _, group, id, prop) => {
+    const poses = sleep[group][id][prop];
+    return keys
+      .filter(({ time }) => time < 2.65 || time === 4.44 || time === 6.18 || time > 8.102)
+      .concat(
+        rests.map(([n, source]) => ({
+          time: frame(idle, n),
+          value: poses.find((k) => k.time === source).value,
+        })),
+      );
+  });
+
+  // Drowsiness settles more slowly than a blink. Keep the soft arc
+  // through the entire breath. The return uses the reverse eye poses.
+  const sleepTime = catalog.find((s) => s.id === sleep.name).seconds;
+  lids(sleep, (keys) =>
+    keys.map((k) => {
+      const n = sleepTime(k.time) * 60;
+      const delay = n < 90 ? 17 * Math.sin((Math.PI * n) / 90) ** 2 * (n / 90) : 0;
+      return delay ? { ...k, time: frame(sleep, n + delay) } : k;
+    }),
+  );
+  // In the Codex atlas the troubled look develops without blinking.
+  // Keep the half-lowered lids and remove only the two homewear dips.
+  lids(clip("error"), (keys) =>
+    keys.filter(({ time }) => time !== 0.418 && (time <= 5.177 || time >= 5.275)),
+  );
+  // The eyes follow the nod and brighten again when the smile opens.
+  const done = clip("done");
+  lids(done, (keys) =>
+    keys.map((k) => {
+      const u = Math.max(0, Math.min(1, (k.time - 0.43) / 0.38));
+      const weight = 0.8 - 0.72 * u * u * (3 - 2 * u);
+      return { ...k, value: k.value.map((v, j) => keys[0].value[j] * (1 - weight) + v * weight) };
+    }),
+  );
+}
+
+// Direction, depth of the nod and the recovery from it have different
+// beats in this take. Author the turn about the neck, keeping the chin
+// attached. Body keys use the same atlas clock as the face and dress.
+function fittingPoses(clip, catalog, bones) {
+  function gesture(take, bone, channel, keys, index = 0) {
+    const joint = take.bones[bone];
+    const track = joint[channel],
+      neutral = track[0].value;
+    const { rigTime } = catalog.find((s) => s.id === take.name);
+    const points = [
+      [0, neutral[index]],
+      ...keys.map(([n, v]) => [rigTime(n / 60), v]),
+      [take.duration, neutral[index]],
+    ];
+    // Monotone cubics stop at a reversal, not at every drawing.
+    const slopes = points.slice(1).map(([t, v], i) => (v - points[i][1]) / (t - points[i][0]));
+    const speed = points.map((_, i) => {
+      const a = slopes[i - 1],
+        b = slopes[i];
+      return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+    });
+    joint[channel] = points.map(([time, position], i) => {
+      const value = [...neutral];
+      value[index] = position;
+      if (!slopes[i]) return { time, value };
+      const curve = value.flatMap((_, j) =>
+        j === index
+          ? [1 / 3, speed[i] / (3 * slopes[i]), 2 / 3, 1 - speed[i + 1] / (3 * slopes[i])]
+          : [1 / 3, 0, 2 / 3, 1],
+      );
+      return { time, value, curve };
+    });
+  }
+  const idle = clip("idle"),
+    done = clip("done"),
+    error = clip("error");
+  // The smile disappears before she raises her hand. Hold the worried
+  // expression through the lowering gesture, then relax near the end.
+  const face = catalog.find((spec) => spec.id === error.name);
+  for (const tracks of [error.bones, error.slots])
+    for (const [id, track] of Object.entries(tracks)) {
+      if (!/^(smile|corners|jaw|lip-rim|lip-edge|lip-line|inner-lip)$/.test(id)) continue;
+      for (const keys of Object.values(track))
+        for (const k of keys) {
+          const n = face.seconds(k.time) * 60;
+          if (n > 0 && n < 96) k.time = face.rigTime((n * (n / 96) ** 2) / 60);
+          else if (n > 269 && n < 300)
+            k.time = face.rigTime((300 - 31 * ((300 - n) / 31) ** 3) / 60);
+        }
+    }
+  // A slightly lowered gaze travels with the hand toward the centre.
+  for (const side of [".l", ".r"]) {
+    const keys = error.bones["iris" + side].translate;
+    const settle = keys.find((k) => k.time === face.rigTime(face.enter));
+    const position = keys.findIndex((k) => k.time === face.rigTime(face.enter + face.hold));
+    const drift = (n, x, y) => ({
+      ...settle,
+      time: face.rigTime(n / 60),
+      value: [settle.value[0] + x, settle.value[1] + y],
+    });
+    keys.splice(
+      position,
+      0,
+      drift(147, -0.64, -1.4),
+      drift(192, -0.8, -1.5),
+      drift(226, -0.2, -0.32),
+    );
+  }
+  // Follow the two shallow breaths of the Codex standing take. Its
+  // first eyelid closure coincides with a high, relaxed shoulder.
+  gesture(
+    idle,
+    "hips",
+    "translate",
+    [
+      [46, 1.7],
+      [118, 7.9],
+      [148, 7.5],
+      [174, 5.8],
+      [217, 1.6],
+      [264, -2.4],
+      [301, 0],
+      [359, 5.6],
+      [386, 5.3],
+      [438, -0.5],
+      [478, -1.1],
+      [523, 2],
+      [564, 1.4],
+      [597, 0],
+    ],
+    1,
+  );
+  // A short bow to screen left, then a small counter-tilt as she
+  // straightens. The smile continues while the shoulders settle.
+  gesture(
+    done,
+    "hips",
+    "translate",
+    [
+      [2, 0],
+      [13, -18],
+      [21, -16.5],
+      [32, -9],
+      [51, 7],
+      [67, 8],
+      [92, -1],
+      [121, -11],
+      [143, -16.5],
+      [155, -16.7],
+      [169, 0],
+    ],
+    1,
+  );
+  gesture(done, "neck", "rotate", [
+    [2, -5.67],
+    [13, -0.25],
+    [22, -0.35],
+    [39, -2.9],
+    [56, -7.4],
+    [83, -9.6],
+    [118, -9.1],
+    [149, -8.2],
+    [168, -5.67],
+  ]);
+  gesture(done, "neck", "scalex", [
+    [2, 1.01],
+    [14, 0.91],
+    [23, 0.93],
+    [46, 1.025],
+    [75, 1.036],
+    [125, 1.015],
+    [153, 0.98],
+    [168, 1.01],
+  ]);
+  gesture(done, "head", "rotate", [
+    [2, 8.89],
+    [13, 11.5],
+    [23, 11.7],
+    [38, 10.3],
+    [57, 8.4],
+    [88, 6.9],
+    [115, 6.6],
+    [150, 6.8],
+    [168, 8.89],
+  ]);
+  const sleep = clip("sleeping");
+  // Both hands open slightly on the inhale. They hang nearer the
+  // waist as the nod finishes or the eyes close. Swing at the shoulder,
+  // keeping the existing elbow, cuff, wrist and finger articulation.
+  const swing = (take, keys) => {
+    gesture(take, "arm.l", "rotate", keys);
+    gesture(
+      take,
+      "arm.r",
+      "rotate",
+      keys.map(([n, angle]) => [n, -angle]),
+    );
+  };
+  swing(idle, [
+    [42, 6.1],
+    [120, 9.9],
+    [147, 9.3],
+    [187, 6],
+    [248, 2.9],
+    [286, 3.4],
+    [344, 8.6],
+    [389, 8.2],
+    [451, 4.4],
+    [483, 4.1],
+    [541, 6.8],
+    [592, 6.07],
+  ]);
+  swing(done, [
+    [2, 6.07],
+    [16, 6.9],
+    [31, 3.7],
+    [57, -3.4],
+    [72, -3.3],
+    [101, -1.6],
+    [128, -2.8],
+    [150, -3.5],
+    [157, -3.2],
+    [169, 6.07],
+  ]);
+  swing(sleep, [
+    [12, 6],
+    [38, 2],
+    [76, -3.6],
+    [90, -4.3],
+    [131, -5.6],
+    [201, -3.7],
+    [241, -4.05],
+    [267.5, -4.3],
+    [279, -3.7],
+    [298, 4.4],
+    [310, 6.07],
+  ]);
+  // The small closed mouth relaxes as the eyelids sink.
+  for (const k of sleep.bones.corners.translate) {
+    const v = Math.min(1, Math.max(0, -k.value[1] / 2.43));
+    k.value[1] -= 4.8 * v * v * (3 - 2 * v);
+  }
+  for (const k of sleep.bones.hips.translate) k.value[1] *= 0.43;
+  // Share the vertical travel between the ribs and pelvis. The planted
+  // foot constraint needs the projected leg length from these new hip
+  // keys, otherwise a bow forces the knee sideways (base/posture.mjs).
+  const thigh = bones.find((b) => b.name === "thigh.r"),
+    shin = bones.find((b) => b.name === "shin.r");
+  const bend = (shin.rotation * Math.PI) / 180;
+  const along = thigh.length + shin.length * Math.cos(bend),
+    across = shin.length * Math.sin(bend),
+    reach = Math.hypot(along, across);
+  for (const [take, lower] of [
+    [idle, 0.44],
+    [done, 0.62],
+    [sleep, 0.65],
+  ]) {
+    const { hips, chest } = take.bones;
+    const [x0, y0] = chest.translate[0].value;
+    chest.translate = hips.translate.map(({ time, value: [, y], curve }) => ({
+      time,
+      value: [x0 + (1 - lower) * y, y0],
+      curve: curve && [...curve.slice(4), 1 / 3, 0, 2 / 3, 1],
+    }));
+    for (const key of hips.translate) key.value[1] *= lower;
+    for (const side of [".r", ".l"])
+      take.bones["thigh" + side].scalex = hips.translate.map(({ time, value: [x, y], curve }) => ({
+        time,
+        value: [Math.sqrt((reach + y) ** 2 + x ** 2 - across ** 2) / along],
+        curve: curve?.slice(4),
+      }));
+  }
+  for (const [take, amount] of [
+    [done, 0.32],
+    [sleep, 0.6],
+  ]) {
+    const scale = take.bones.waist.scalex;
+    const setup = scale[0].value[0];
+    for (const k of scale) k.value[0] = setup + amount * (k.value[0] - setup);
+  }
+  for (const side of [".r", ".l"]) {
+    const iris = done.bones["iris" + side];
+    for (const k of iris.translate) {
+      const open = Math.min(1, Math.max(0, (k.time - 0.54) / 0.36));
+      k.value[1] *= 1 - 1.65 * open;
     }
   }
 }
@@ -324,6 +636,7 @@ export function codexPerformance(data, fitting = null) {
       // shoulder. Waiting shows the palm diagonally outside the hair.
       const waiting = take === ask && sign > 0;
       const waving = take === wave && sign < 0;
+      const chestHand = fitting && take.name === "error" && sign < 0;
       const foreshorten = waiting ? 0.2 : waving ? 0.21 : take.name === "working" ? 0.195 : 0;
       const factor = (t) => 1 - foreshorten * (1 - rest(t)) - 0.12 * rest(t);
       for (const part of ["arm", "upperDepth"]) {
@@ -351,7 +664,11 @@ export function codexPerformance(data, fitting = null) {
         forearm = -10.3 * sign - arm;
         wrist = -1.4 * sign;
       } else if (waving) {
-        wrist = 6;
+        [arm, forearm, wrist] = fitting ? [2, -2, 3] : [0, 0, 6];
+      } else if (chestHand) {
+        // Rest the palm on the centre of the bodice, with the elbow
+        // clear of the waist. Counter-turn at the cuff, not the fingers.
+        [arm, forearm, wrist] = [-11.5, 13.5, -10];
       } else if (!fitting && take.name === "thinking" && sign < 0) {
         wrist = 14;
       }
@@ -380,13 +697,15 @@ export function codexPerformance(data, fitting = null) {
           value: [k.value[0] + sign * delta * rest(k.time) + adjust * (1 - rest(k.time))],
         }));
       }
-      if (fitting && (waiting || take.name === "working")) {
+      if (fitting && (waiting || waving || take.name === "working")) {
         // At the desk the knuckles face the viewer. On the raised hand
         // gather the fingertips towards the middle one as the palm turns.
         // Only the base joints change; keep the individual keystrokes.
         const fingers = waiting
           ? { thumb1: -5, index1: -11, middle1: -4, ring1: 4, little1: 19 }
-          : { index1: -4 * sign, middle1: -8 * sign, ring1: -11 * sign, little1: -16 * sign };
+          : waving
+            ? { thumb1: 4, index1: 6, middle1: 2, ring1: -3, little1: -10 }
+            : { index1: -4 * sign, middle1: -8 * sign, ring1: -11 * sign, little1: -16 * sign };
         for (const [finger, bend] of Object.entries(fingers)) {
           const joint = take.bones[finger + s];
           joint.rotate = joint.rotate.map((k) => ({
@@ -474,8 +793,10 @@ export function codexPerformance(data, fitting = null) {
         }
       }
   }
-  blinks("idle", 3.207, 4.147, [[2.65, 3.02]]);
-  blinks("idle", 7.178, 8.102, [[5.28, 5.72]]);
+  if (!fitting) {
+    blinks("idle", 3.207, 4.147, [[2.65, 3.02]]);
+    blinks("idle", 7.178, 8.102, [[5.28, 5.72]]);
+  }
   if (fitting) fittingEyes(clip, fitting);
   else {
     blinks("working", 0.53, 0.738, [[0.757, 0.948]]);
@@ -494,7 +815,9 @@ export function codexPerformance(data, fitting = null) {
   // head recovers, instead of slowing the entire upper body down.
   const done = clip("done");
   for (const k of done.bones.smile.scalex) k.value[0] = 1 + 5 * (k.value[0] - 1);
-  for (const k of done.bones.jaw.translate) k.value[1] *= 1.18;
+  const full = fitting?.some((s) => s.id === "done");
+  if (full) fittingPoses(clip, fitting, data.skeleton.bones);
+  for (const k of done.bones.jaw.translate) k.value[1] *= full ? 1.36 : 1.18;
   for (const block of [done.bones, done.slots])
     for (const [id, track] of Object.entries(block)) {
       if (!/^(smile|corners|jaw|lip-rim|lip-edge|lip-line|inner-lip)$/.test(id)) continue;
@@ -502,7 +825,7 @@ export function codexPerformance(data, fitting = null) {
         for (const k of keys) {
           const u = k.time,
             stop = 1.85,
-            finish = 2.39;
+            finish = full ? 2.365 : 2.39;
           if (u > 0.8)
             k.time =
               u <= stop

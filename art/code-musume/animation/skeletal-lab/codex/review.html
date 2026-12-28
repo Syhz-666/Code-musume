@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>代码娘 · Codex 礼服第一轮对照</title>
+  <title>代码娘 · Codex 礼服动作对照</title>
   <style>
   * {
     box-sizing: border-box;
@@ -105,14 +105,19 @@
   aside {
     padding: 5px 17px 16px;
   }
-  h2 {
-    margin: 13px 0 5px;
-    color: #69647e;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
+  #groups {
+    display: flex;
+    margin: 9px 0;
+    padding: 0;
+    border: 0;
+    gap: 4px;
   }
-  nav {
+  #groups button {
+    flex: 1;
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  nav:not([hidden]) {
     display: grid;
     gap: 4px;
   }
@@ -183,7 +188,7 @@
     aside {
       width: 100%;
     }
-    nav {
+    nav:not([hidden]) {
       display: flex;
       flex-wrap: wrap;
     }
@@ -209,6 +214,7 @@
   </style>
   <header>
     <h1>代码娘 · Codex 礼服第一轮</h1>
+    <a id="remaining" href="remaining.mp4" hidden>本轮五态</a>
     <a href="compare.mp4">完整对照</a><a href="compare-half.mp4">半速对照</a
     ><a href="loops.mp4">三圈连播</a><a href="preview.html" target="_blank">打开骨架试穿页 ↗</a>
   </header>
@@ -238,12 +244,14 @@
       </section>
     </article>
     <aside>
-      <h2>站姿与完整动作</h2>
-      <nav id="full"></nav>
-      <h2>中途切换</h2>
-      <nav id="switch"></nav>
-      <h2>连续三圈</h2>
-      <nav id="triple"></nav>
+      <fieldset id="groups" aria-label="对照片段">
+        <button type="button" aria-controls="full">完整动作</button>
+        <button type="button" aria-controls="switch">中途切换</button>
+        <button type="button" aria-controls="triple">连续三圈</button>
+      </fieldset>
+      <nav id="full" aria-label="站姿与完整动作"></nav>
+      <nav id="switch" aria-label="中途切换" hidden></nav>
+      <nav id="triple" aria-label="连续三圈" hidden></nav>
       <hr>
       <p id="note"></p>
       <div class="marks" id="marks"></div>
@@ -263,8 +271,28 @@
     image = $("frame"),
     range = $("range");
   const { counts, fps } = "__FILM__";
+  if (counts.idle) {
+    document.querySelector("h1").textContent = "代码娘 · Codex 礼服八态";
+    $("remaining").hidden = false;
+  }
   const clips = [
     ["标准站姿", "standing", "看领口、肩线、裙衩和鞋面。两边保持同一比例，站姿只看定格。", []],
+    [
+      "陪着你", "idle", "两次眨眼的深浅不同。注意肩膀起伏后袖尖和裙摆的回落。",
+      [["第一次眨眼", 170], ["第二次眨眼", 333], ["循环前", 603]], "idle",
+    ],
+    [
+      "思考中",
+      "thinking",
+      "托腮沿用居家睡衣的手势，食指比原版 PNG 更直。可打开下方的睡衣对照，比较抬手、接触和放手。",
+      [
+        ["抬手", 53],
+        ["托腮", 84],
+        ["抬眼", 120],
+        ["放手", 350],
+      ],
+      "thinking",
+    ],
     [
       "干活中",
       "working",
@@ -291,16 +319,25 @@
       "waiting",
     ],
     [
-      "思考中",
-      "thinking",
-      "托腮沿用居家睡衣的手势，食指比原版 PNG 更直。可打开下方的睡衣对照，比较抬手、接触和放手。",
-      [
-        ["抬手", 53],
-        ["托腮", 84],
-        ["抬眼", 120],
-        ["放手", 350],
-      ],
-      "thinking",
+      "有个提醒", "notification", "注意画面左侧的手腕转向。手掌已经向内摆时，袖尖仍会继续向外。",
+      [["起手", 17], ["第一摆", 43], ["第二摆", 82], ["第三摆", 119], ["第四摆", 154], ["放手", 212]],
+      "notification",
+    ],
+    [
+      "这轮好了", "done", "先点头，再抬头张嘴笑。留意视线、嘴角和肩膀的回位顺序。",
+      [["点头", 14], ["抬头", 35], ["笑容", 93], ["收势", 161]], "done",
+    ],
+    [
+      "这轮遇到问题", "error", "表情先变，随后抬手贴近胸前。看手掌、腕带和衣褶能否一起停稳。",
+      [["抬手", 82], ["转腕", 99], ["停稳", 128], ["放下", 269]], "error",
+    ],
+    [
+      "休息一会儿", "sleeping", "眼皮缓缓落下。对照闭眼时的呼吸、袖摆起伏和醒来时的眼神。",
+      [["垂眼", 39], ["闭眼", 79], ["呼吸", 199], ["醒来", 293]], "sleeping",
+    ],
+    [
+      "眨眼 → 思考", "idle-to-thinking", "在第一次眨眼时切到思考，对照睁眼和抬手动作。",
+      [["请求切换", 169], ["抬手", 208], ["托腮", 255]],
     ],
     [
       "托腮中途 → 工作",
@@ -324,6 +361,39 @@
       ],
     ],
     [
+      "打字起手 → 完成", "working-to-done", "双手还没落到打字位置时切换，收回后再点头。",
+      [["请求切换", 62], ["收手", 84], ["点头", 119]],
+    ],
+    [
+      "挥手 → 思考 → 工作", "notification-to-work", "挥手中先请求思考，再请求工作。挥完后直接接到最新动作。",
+      [["请求思考", 57], ["改为工作", 112], ["挥手收尾", 226], ["打字", 322]],
+    ],
+    [
+      "完成 → 休息", "done-to-sleeping", "笑容停留期间请求休息，笑完再闭眼。",
+      [["请求切换", 68], ["笑容收尾", 160], ["闭眼", 248]],
+    ],
+    [
+      "抚胸中途 → 等待", "error-to-waiting", "抬手中途收到请求，原来的手先放回身侧，再由另一侧举掌。",
+      [["请求切换", 96], ["收袖", 109], ["举掌", 193]],
+    ],
+    [
+      "休息 → 待机", "sleeping-to-idle", "在熟睡时吸气的高点切换，查看醒来时肩颈和眼皮的配合。",
+      [["请求切换", 199], ["醒来", 236], ["回到待机", 252]],
+    ],
+    [
+      "陪着你", "idle-loop", "完整待机连续三圈。留意两次呼吸和首尾衔接。",
+      [["第二圈起点", 608], ["第三圈起点", 1215]],
+    ],
+    [
+      "思考中",
+      "thinking-loop",
+      "只看持续段。检查袖口、手指和下巴在接点处的相对位置。",
+      [
+        ["第二圈起点", 225],
+        ["第三圈起点", 450],
+      ],
+    ],
+    [
       "干活中",
       "working-loop",
       "只看持续段。核对打字时手腕与两侧垂袖的衔接。",
@@ -342,15 +412,14 @@
       ],
     ],
     [
-      "思考中",
-      "thinking-loop",
-      "只看持续段。检查袖口、手指和下巴在接点处的相对位置。",
-      [
-        ["第二圈起点", 225],
-        ["第三圈起点", 450],
-      ],
+      "这轮遇到问题", "error-loop", "手停在胸前，袖摆继续随呼吸轻动。",
+      [["第二圈起点", 140], ["第三圈起点", 280]],
     ],
-  ];
+    [
+      "休息一会儿", "sleeping-loop", "闭眼呼吸连续三圈，检查肩线和袖摆在接点的走向。",
+      [["第二圈起点", 178], ["第三圈起点", 355]],
+    ],
+  ].filter(([, id]) => id === "standing" || counts[id]);
   let active = 0,
     n = 0,
     rate = 1,
@@ -458,8 +527,20 @@
     b.append(s);
     b.onclick = () => choose(i);
     buttons.push(b);
-    $(i < 4 ? "full" : i < 6 ? "switch" : "triple").append(b);
+    $(id.endsWith("-loop") ? "triple" : id.includes("-to-") ? "switch" : "full").append(b);
   });
+  const groups = [...$("groups").children];
+  for (const tab of groups) {
+    tab.onclick = () => {
+      for (const other of groups) {
+        other.setAttribute("aria-pressed", String(tab === other));
+        other.classList.toggle("chosen", tab === other);
+        $(other.getAttribute("aria-controls")).hidden = tab !== other;
+      }
+      const list = $(tab.getAttribute("aria-controls"));
+      if (!list.contains(buttons[active])) list.firstElementChild.click();
+    };
+  }
   v.onended = () => {
     if (v.ended) pause(max());
   };
@@ -484,6 +565,7 @@
       pause(n + (e.code === "ArrowRight" ? 1 : -1));
     }
   });
-  choose(0);
+  groups[0].click();
+  choose(counts.idle ? 1 : 0);
   </script>
 </html>

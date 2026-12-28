@@ -112,6 +112,10 @@
   #stage-area {
     background: #e8ecf4;
   }
+  article:has(#close[aria-pressed="true"]) :is(.labels, #stage-area) {
+    max-width: calc(62vh * 1520 / 1040);
+    margin-inline: auto;
+  }
   button:disabled {
     opacity: 0.53;
     cursor: default;
@@ -191,14 +195,15 @@
       source = "__SOURCE__";
     const $ = (id) => document.getElementById(id);
     const catalog = codexTimeline(
-      fitting
+      fitting?.first
         ? data.catalog.filter((s) =>
             ["idle", "thinking", "working", "waiting-permission"].includes(s.id),
           )
         : data.catalog,
       source.clips,
+      fitting && !fitting.first,
     );
-    const still = (i) => fitting && i === 0;
+    const still = (i) => fitting?.first && i === 0;
     const variants = new Map();
     let model, player;
     async function useVariant(kind) {
@@ -270,11 +275,15 @@
       t = 0;
     const mark = (id, v) => $(id).setAttribute("aria-pressed", String(v));
     if (fitting) {
-      catalog[0].label = "标准站姿";
-      document.querySelector("h1").textContent = "Codex · 礼服试穿第一轮";
-      document.querySelector("footer span").textContent =
-        "数字键 1–4 选动作　·　空格暂停　·　方向键逐帧";
-      $("reel").textContent = "三段连播";
+      if (fitting.first) {
+        catalog[0].label = "标准站姿";
+        document.querySelector("h1").textContent = "Codex · 礼服试穿第一轮";
+        document.querySelector("footer span").textContent =
+          "数字键 1–4 选动作　·　空格暂停　·　方向键逐帧";
+        $("reel").textContent = "三段连播";
+      } else {
+        document.querySelector("h1").textContent = "Codex · 礼服八态试穿";
+      }
       $("actual").hidden = false;
       $("slow").textContent = "半速";
       $("variant").hidden = false;
@@ -390,8 +399,12 @@
       if (options.close) {
         cam = { x: 0, y: 327, zoom: 760 / 425 };
         if (options.pajamas && !options.live) {
-          const focus = { thinking: -55, "waiting-permission": 87 };
-          cam = { x: focus[s.id] ?? 0, y: 392, zoom: 760 / (s.id === "idle" ? 360 : 248) };
+          const focus = { thinking: -25, "waiting-permission": 87, notification: -96, error: -39 };
+          cam = {
+            x: focus[s.id] ?? 0,
+            y: s.id === "thinking" ? 414 : 392,
+            zoom: 760 / (s.id === "idle" ? 360 : 248),
+          };
         }
       }
       ctx.fillStyle = options.dark ? "#232638" : "#e8ecf4";
@@ -477,7 +490,7 @@
         reel(false);
         play(false);
       } else {
-        choose(fitting ? 1 : 0);
+        choose(still(0) ? 1 : 0);
         reel(true);
         play(true);
       }

@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { first, out } from "./build.mjs";
+import { first, full, out } from "./build.mjs";
 
 const { chromium } = createRequire(import.meta.url)(
   "../../../../../apps/pet/node_modules/playwright-core",
@@ -21,7 +21,7 @@ try {
   await page.waitForFunction(
     () => window.studio || !document.getElementById("status").textContent.startsWith("正在"),
   );
-  if (first) await (await import("./review.mjs")).captureFitting(page, out);
+  if (first || full) await (await import("./review.mjs")).captureFitting(page, out);
   else await captureOriginalStudy(page, errors);
   if (errors.length) throw Error(errors.join("\n"));
 } finally {

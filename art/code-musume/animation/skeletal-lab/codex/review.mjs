@@ -6,8 +6,8 @@ import { join } from "node:path";
 const fps = 60;
 
 // Run the same local atlas sequencer and handoff compositor as the pet.
-// Only the two interrupted takes require the runtime player. The three
-// complete takes display every cell directly, including the full exits.
+// Only the interrupted takes require the runtime player. The complete
+// takes display every cell directly, including the full exits.
 function referencePlayer() {
   const pet = new URL("../../../../../apps/pet/", import.meta.url);
   const parts = ["sprite-layout", "sprite-playback", "sprite-transition"].map((name) => {
@@ -54,27 +54,22 @@ function prepareReview(fps) {
     }
   }
   let atlas, transition;
-  window.renderPair = ({ i, trigger, loops }, j) => {
+  window.renderPair = ({ i, changes, loops }, j) => {
     const { model, player } = window.studio;
     const spec = catalog[i];
     const t = j / fps;
-    const switchNow = trigger != null && j >= trigger;
-    const label = spec.label + (switchNow ? "  →  干活中" : "");
+    const request = changes?.findLast(([frame]) => frame <= j);
+    const target = request ? catalog[request[1]] : spec;
+    const label = spec.label + (request ? "  →  " + target.label : "");
     let clock = Math.min(t, spec.total);
-    if (trigger != null) {
+    if (changes) {
       if (j === 0) {
         atlas = new SpritePlayback();
         transition = new SpriteTransition(document.createElement("div"));
         pose(i, 0);
       } else player.advance(1 / fps);
-      if (j === trigger) player.change("working");
-      const sample = atlas.sample(
-        source.clips,
-        switchNow ? "working" : spec.id,
-        t * 1000,
-        true,
-        true,
-      );
+      if (request?.[0] === j) player.change(target.id);
+      const sample = atlas.sample(source.clips, target.id, t * 1000, true, true);
       transition.paint(
         images[sample.clip.image ?? source.image],
         source,
@@ -90,31 +85,31 @@ function prepareReview(fps) {
     } else if (loops) {
       if (!j) pose(i, spec.enter);
       else player.advance(1 / fps);
-      clock = spec.enter + (j % Math.round(spec.hold * fps)) / fps;
+      // A 24 Hz hold can have a fractional number of 60 Hz review
+      // frames. Carry that fraction into the next lap on both sides.
+      clock = spec.enter + ((t + 1e-10) % spec.hold);
     } else pose(i, clock);
     const lap = loops
-      ? "第 " + (1 + Math.floor(j / Math.round(spec.hold * fps))) + " 圈"
-      : trigger != null
-        ? switchNow
-          ? "转入工作"
+      ? "第 " + (1 + Math.floor((t + 1e-10) / spec.hold)) + " 圈"
+      : changes
+        ? request
+          ? player.state.label + " · " + player.phase()
           : "切换前"
-        : i === 0
+        : i === 0 && catalog.length === 4
           ? "定格"
-          : t < spec.enter
-            ? "起手"
-            : t < spec.enter + spec.hold
-              ? "持续"
-              : "收势";
+          : spec.once
+            ? "完整动作"
+            : t < spec.enter
+              ? "起手"
+              : t < spec.enter + spec.hold
+                ? "持续"
+                : "收势";
     heading(
       label,
-      lap +
-        "     " +
-        (trigger != null ? t : clock).toFixed(3) +
-        " s      #" +
-        String(j).padStart(3, "0"),
-      switchNow,
+      lap + "     " + (changes ? t : clock).toFixed(3) + " s      #" + String(j).padStart(3, "0"),
+      Boolean(request),
     );
-    if (trigger != null) {
+    if (changes) {
       const width = (h * source.cellWidth) / source.cellHeight;
       g.save();
       g.beginPath();
@@ -128,7 +123,7 @@ function prepareReview(fps) {
     g.drawImage(screen, w, bar, w, h);
     return frame.toDataURL().split(",")[1];
   };
-  return catalog.map(({ id, hold, total }) => ({ id, hold, total }));
+  return catalog.map(({ id, hold, total, once }) => ({ id, hold, total, once }));
 }
 
 const save = (path, data) => writeFileSync(path, Buffer.from(data, "base64"));
@@ -269,6 +264,48 @@ async function contactSheets() {
     ],
     ["png", "base", "shared", "fit"],
   );
+  if (catalog.length === 8) {
+    await board(
+      "idle-detail",
+      296,
+      210,
+      [0, 2.8, 2.9, 5.55, 5.65, 10.08].map((t) => [0, t, 0, 195, 1.16]),
+      undefined,
+      2,
+    );
+    await board(
+      "notification-detail",
+      290,
+      530,
+      [0.35, 0.73, 1.08, 2.03, 2.9, 3.57].map((t) => [4, t, -112, 397, 1.04]),
+      undefined,
+      2,
+    );
+    await board(
+      "done-detail",
+      310,
+      299,
+      [0.23, 0.49, 0.95, 1.78, 2.5, 2.79].map((t) => [5, t, 0, 192, 1.03]),
+      undefined,
+      2,
+    );
+    await board(
+      "error-detail",
+      316,
+      391,
+      [1.35, 1.58, 1.76, 2.14, 4.42, 4.61].map((t) => [6, t, -59, 391, 1.05]),
+      undefined,
+      2,
+    );
+    await board(
+      "sleeping-detail",
+      310,
+      265,
+      [0.55, 1.18, 2.3, 3.38, 4.8, 5.12].map((t) => [7, t, 0, 210, 1.16]),
+      undefined,
+      2,
+    );
+  }
   await useVariant("fit");
   return snapshots;
 }
@@ -286,28 +323,49 @@ export async function captureFitting(page, out) {
   await page.addScriptTag({ content: referencePlayer() });
   const specs = await page.evaluate(prepareReview, fps);
   save(join(out, "standing.png"), await page.evaluate(() => window.renderPair({ i: 0 }, 0)));
-  const motions = [2, 3, 1];
+  const full = specs.length === 8;
+  const motions = full ? specs.map((_, i) => i) : [2, 3, 1];
+  const cuts = [
+    ["thinking-to-work", 1, [[57, 2]], 2.5],
+    ["waiting-permission-to-work", 3, [[135, 2]], 2.5],
+  ];
+  if (full)
+    cuts.push(
+      ["idle-to-thinking", 0, [[169, 1]], 2.1],
+      ["working-to-done", 2, [[62, 5]], 3.5],
+      [
+        "notification-to-work",
+        4,
+        [
+          [57, 1],
+          [112, 2],
+        ],
+        3.8,
+      ],
+      ["done-to-sleeping", 5, [[68, 7]], 3.6],
+      ["error-to-waiting", 6, [[96, 3]], 2.5],
+      ["sleeping-to-idle", 7, [[199, 0]], 1.7],
+    );
   const takes = [
     ...motions.map((i) => ({
       i,
       id: specs[i].id,
       count: Math.ceil(specs[i].total * fps - 1e-7) + 1,
     })),
-    ...[
-      [1, 57],
-      [3, 135],
-    ].map(([i, trigger]) => ({
+    ...cuts.map(([id, i, changes, tail]) => ({
       i,
-      id: specs[i].id + "-to-work",
-      trigger,
-      count: trigger + Math.round(2.5 * fps) + 1,
+      id,
+      changes,
+      count: changes.at(-1)[0] + Math.round(tail * fps) + 1,
     })),
-    ...motions.map((i) => ({
-      i,
-      id: specs[i].id + "-loop",
-      loops: 3,
-      count: 3 * Math.round(specs[i].hold * fps),
-    })),
+    ...motions
+      .filter((i) => !specs[i].once)
+      .map((i) => ({
+        i,
+        id: specs[i].id + "-loop",
+        loops: 3,
+        count: Math.ceil(3 * specs[i].hold * fps - 1e-7),
+      })),
   ];
   const single = process.argv.includes("--take")
     ? process.argv[process.argv.indexOf("--take") + 1]
@@ -359,9 +417,18 @@ export async function captureFitting(page, out) {
     );
   }
   if (single) return;
+  assembleReview(out, takes, full);
+}
+
+export function assembleReview(out, takes, full) {
   function assemble(name, subset) {
     const list = join(out, name + ".txt");
-    writeFileSync(list, subset.map((t) => "file '" + t.id + ".mp4'\n").join(""));
+    // MP4 container durations are rounded to milliseconds. Use the
+    // exact frame count at each join so the 60 Hz clock stays uniform.
+    const entries = subset.map(
+      ({ id, count }) => "file '" + id + ".mp4'\nduration " + (count / fps).toFixed(6) + "\n",
+    );
+    writeFileSync(list, entries.join(""));
     const movie = join(out, name + ".mp4");
     ffmpeg("-f", "concat", "-i", list, "-c:v", "copy", "-movflags", "+faststart", movie);
     if (name === "compare")
@@ -385,5 +452,10 @@ export async function captureFitting(page, out) {
     "loops",
     takes.filter((t) => t.loops),
   );
+  if (full)
+    assemble(
+      "remaining",
+      takes.filter((t) => !t.loops && !t.changes && (t.i === 0 || t.i >= 4)),
+    );
   writeReviewPage(out, takes);
 }

@@ -8,10 +8,13 @@ import { installGarment } from "./garment.mjs";
 const here = dirname(fileURLToPath(import.meta.url)),
   root = resolve(here, "../../../../..");
 export const first = process.argv.includes("--first");
+export const full = process.argv.includes("--full");
+if (first && full) throw Error("Choose one fitting, --first or --full");
+const fitting = first || full;
 export const out = join(
   root,
   "artifacts/design/preprocessed/skeletal-lab",
-  first ? "codex-round1" : "codex-v1",
+  full ? "codex-round2" : first ? "codex-round1" : "codex-v1",
 );
 const builtin = join(root, "apps/pet/assets/builtin");
 const text = (f) => readFileSync(join(here, f), "utf8");
@@ -42,7 +45,7 @@ export function example() {
 }
 function build() {
   mkdirSync(out, { recursive: true });
-  const data = first ? baseRig() : example();
+  const data = fitting ? baseRig() : example();
   const form = JSON.parse(readFileSync(join(builtin, "musume.json"))).forms.find(
     (f) => f.id === "codex",
   );
@@ -60,7 +63,7 @@ function build() {
     "performance.mjs",
     "timeline.mjs",
     "garment.mjs",
-    ...(first ? ["../base/torso.mjs", "fitting.mjs"] : []),
+    ...(fitting ? ["../base/torso.mjs", "fitting.mjs"] : []),
   ]
     .map((file) => {
       // The standalone file works offline under file:// without a module
@@ -74,7 +77,7 @@ function build() {
     .join("\n");
   // Only the offline fitting can compare the homewear hand in motion.
   // Scope the existing garment helpers so their names cannot shadow Codex.
-  const pajamas = first
+  const pajamas = fitting
     ? "const homewearPattern = (()=>{\n" +
       text("../homewear/garment.mjs").replace(/^export /gm, "") +
       "\nreturn { installGarment, dress };})();"
@@ -83,7 +86,7 @@ function build() {
     .replace("/*LIB*/", () => (lib + "\n" + pajamas).replace(/<\/script/gi, "<\\/script"))
     .replace('"__FITTING__"', () =>
       JSON.stringify(
-        first ? { ...fabrics(), pink: url(join(here, "../homewear/art/pink.png")) } : null,
+        fitting ? { first, ...fabrics(), pink: url(join(here, "../homewear/art/pink.png")) } : null,
       ),
     )
     .replace('"__DATA__"', () => JSON.stringify(data))

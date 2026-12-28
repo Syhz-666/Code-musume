@@ -1,6 +1,6 @@
 // The comparison and export clock is the approved Codex atlas clock.
 // The shared player still handles interruptions in its own authored time.
-export function codexTimeline(base, clips) {
+export function codexTimeline(base, clips, full = false) {
   const duration = (id) => (clips[id] ? clips[id].frames / clips[id].fps : 0);
   return base.map((spec) => {
     const { id } = spec;
@@ -59,8 +59,18 @@ export function codexTimeline(base, clips) {
         [5.13, 4.807],
       ],
       notification: [
-        [0.24, 0.204],
-        [0.4, 0.433],
+        // Leave the previous fitting on its original lift. Catch the
+        // earlier elbow turn in the atlas before the first palm reversal.
+        ...(full
+          ? [
+              [0.19, 0.204],
+              [0.37, 0.433],
+              [0.51, 0.597],
+            ]
+          : [
+              [0.24, 0.204],
+              [0.4, 0.433],
+            ]),
         // Palm reversals in the 25 fps atlas. Pin each beat so the faster
         // lift and release cannot shorten the first and last waves.
         [0.68, 0.792],
