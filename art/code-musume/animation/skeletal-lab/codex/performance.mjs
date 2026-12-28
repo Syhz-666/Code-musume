@@ -66,6 +66,27 @@ function fittingEyes(clip, catalog) {
       }
       return result;
     });
+
+    // An interrupted lift can put the closing lids of the release right
+    // on top of the opening lids of the lift. Finish that blink once.
+    // Only the copy played for this cut omits the overlapping closure.
+    const [, shut, , open] = gestures[0];
+    const [lo, , , hi] = cuts.at(-1);
+    const withoutClosure = (tracks) => {
+      const copy = { ...tracks };
+      for (const [id, track] of Object.entries(tracks)) {
+        if (!lidChannel.test(id)) continue;
+        copy[id] = {};
+        for (const [prop, keys] of Object.entries(track))
+          copy[id][prop] = keys.filter((k) => k.time <= lo || k.time >= hi);
+      }
+      return copy;
+    };
+    const spec = catalog.find((s) => s.id === take.name);
+    spec.finishBlink = (t) => {
+      if (t * 60 < shut - 1 || t * 60 >= open) return;
+      return { ...take, bones: withoutClosure(take.bones), slots: withoutClosure(take.slots) };
+    };
   }
   blink(
     thinking,
@@ -110,7 +131,8 @@ export function codexPerformance(data, fitting = null) {
   const clip = (id) => animations.find((a) => a.name === id);
   const wave = clip("notification"),
     ask = clip("waiting-permission");
-  const { enter, hold, total } = data.catalog.find((s) => s.id === ask.name);
+  const raise = data.catalog.find((s) => s.id === ask.name);
+  const { enter, hold, total } = raise;
   const arm =
     /^(clavicle|fold|arm|upperDepth|deltoid|forearm|elbowRim|bend|inside|depth|carpus|wrist|palm|(?:thumb|index|middle|ring|little)[123])\.[lr]$/;
   const opposite = (id) => id.replace(/\.[lr](?=-|$)/, (s) => (s === ".l" ? ".r" : ".l"));
@@ -118,6 +140,11 @@ export function codexPerformance(data, fitting = null) {
     Object.fromEntries(Object.entries(obj).map(([id, keys]) => [id, fn(keys, id)]));
   // Waiting is an open hand beside the shoulder. Use the shared raise through
   // its first crest and unwind it through the same drawings on release.
+  // A cut must retrace that stretch as well, including the wrist turn.
+  raise.releaseMap = [
+    [0, total],
+    [enter, enter + hold],
+  ];
   const peak = 0.792;
   const reverse = (curve) => curve?.map((_, i) => 1 - curve[i + 2 - 4 * Math.floor((i % 4) / 2)]);
   const stretch = (keys, prop) => {
@@ -250,6 +277,14 @@ export function codexPerformance(data, fitting = null) {
     const size = fitting ? 0.879 : 0.91;
     take.bones.head.scale = constant(size, size);
     take.bones.head.translate = constant(fitting ? -0.5 : 2, 4);
+    if (fitting && take === ask) {
+      // The Codex palm opens to the side. Its blink accompanies a small
+      // nod, not the full sideways lean towards the homewear hand.
+      for (const joint of [take.bones.neck, take.bones.head]) {
+        const rest = joint.rotate[0].value[0];
+        for (const k of joint.rotate) k.value[0] = rest + (k.value[0] - rest) * 0.44;
+      }
+    }
     for (const k of take.bones.head.rotate) k.value[0] -= 5;
     // Preserve the lip timing of the base take but match the smaller,
     // quieter expression in the thinking and typing references.

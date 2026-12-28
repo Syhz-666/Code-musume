@@ -65,13 +65,16 @@ export function makePlayer(actor) {
             error: 0.11,
           }[s.id];
     const peak = t + half / 2;
+    // Contact landmarks live on the authored rig, even when a fitting
+    // runs its turn on a longer or shorter reference clock.
+    const motionPeak = s.rigTime?.(peak) ?? peak;
     // An early request may still have the previous idle blended into it.
     // Keep the exact visible head, eyes and torso moving into neutral.
     const early =
       origin !== null ||
       t < 0.205 ||
-      (s.id === "thinking" && peak < 0.735) ||
-      (s.id === "error" && peak < 0.35);
+      (s.id === "thinking" && motionPeak < 0.735) ||
+      (s.id === "error" && motionPeak < 0.35);
     let drop = 0;
     if (!early) {
       const map = s.releaseMap;

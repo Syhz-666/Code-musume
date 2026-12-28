@@ -369,14 +369,14 @@ const silkPaths = {
     [3.93, 5, -17, -34, 5, -1],
     [4.19, 6, -17, -34, 5, -1],
     [4.285, 7, -15, -34, 4, -1],
-    [4.354, 11, -5, -35, 2, 0],
-    [4.431, 21, 25, -42, -6, 2],
+    [4.354, 14, 2, -37, 0, 0],
+    [4.431, 22, 27, -43, -6, 2],
     [108 / 24, 25, 36, -45, -8, 3],
     [4.544, 25, 37, -45, -8, 3],
-    [4.668, 36, 59, -55, -15, 4],
-    [4.766, 31, 39, -45, -12, 1],
-    [4.88, 14, -11, -29, 4, -3],
-    [4.982, -3, -24, -16, 8, -1],
+    [4.668, 34, 54, -53, -13, 4],
+    [4.766, 30, 36, -45, -10, 1],
+    [4.88, 13, -5, -29, 3, -2],
+    [4.982, -2, -21, -16, 7, -1],
     [5.132, -1, -6, -2, 3, 0],
     [5.244, ...restSilk],
     [127 / 24, ...restSilk],
@@ -389,12 +389,24 @@ function fittingMotion(actor, catalog) {
   for (const spec of catalog) {
     const keys = silkPaths[spec.id];
     if (!keys) continue;
+    // Equal offsets alone don't keep a cubic still. Pin both ends of
+    // the resting spans so the silk never winds up before the arm moves
+    // or springs past its hanging position after the hand lands.
+    for (const k of [keys[0], keys[1], keys.at(-2), keys.at(-1)]) seam.set(k, restSilk);
     const find = (t) => keys.findIndex((k) => Math.abs(k[0] - t) < 1e-6);
     const first = find(spec.enter),
       last = find(spec.enter + spec.hold);
-    const p = keys[first - 1],
+    // At the open palm the loop approaches from opposite sides of the
+    // crest. Use a turning point instead of borrowing the arrival speed
+    // for the exit, which used to tug the hem briefly the wrong way.
+    const p = keys[last - 1],
       q = keys[first + 1];
-    const speed = q.slice(1).map((v, i) => (v - p[i + 1]) / (q[0] - p[0]));
+    const speed = restSilk.map((_, j) => {
+      const v = keys[first][j + 1];
+      const inRate = (v - p[j + 1]) / (keys[last][0] - p[0]);
+      const outRate = (q[j + 1] - v) / (q[0] - keys[first][0]);
+      return inRate * outRate > 0 ? (2 * inRate * outRate) / (inRate + outRate) : 0;
+    });
     seam.set(keys[first], speed);
     seam.set(keys[last], speed);
   }

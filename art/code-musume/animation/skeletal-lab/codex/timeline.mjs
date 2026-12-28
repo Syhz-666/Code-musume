@@ -38,8 +38,10 @@ export function codexTimeline(base, clips) {
         [0.26, 0.331],
         [0.54, 0.423],
         [0.84, 0.513],
-        [1.08, 0.547],
-        [1.3, 0.577],
+        // Finish lifting the wrists over the approach to the blink.
+        // Leaving the last part for the closed lids made both hands pop up.
+        [1.08, 0.562],
+        [1.25, 0.627],
         [4.76, 4.493],
         [4.89, 4.551],
         [5.04, 4.655],
@@ -153,13 +155,15 @@ export function codexTimeline(base, clips) {
 export function fittingPlayer(actor, catalog, makePlayer) {
   const byId = (id) => catalog.find((take) => take.id === id);
   const clips = catalog.map((take) => {
-    if (!take.releaseMap) return take;
+    // Read the private costume copy after its palm has been retargeted.
+    const authored = actor.data.catalog.find((s) => s.id === take.id).releaseMap;
+    if (!authored) return take;
     // Map the authored match in motion time first. Transforming just its
     // endpoints cuts across two nonlinear speed changes at the wrist.
     const releaseMap = [];
-    for (const [i, [u, d]] of take.releaseMap.entries()) {
+    for (const [i, [u, d]] of authored.entries()) {
       if (i) {
-        const [a, b] = take.releaseMap[i - 1];
+        const [a, b] = authored[i - 1];
         const steps = Math.ceil((u - a) * 32);
         for (let j = 1; j < steps; j++)
           releaseMap.push([
@@ -179,7 +183,9 @@ export function fittingPlayer(actor, catalog, makePlayer) {
       return time;
     },
     play(id, options) {
-      const definition = actor.data.skeleton.animations.find((a) => a.name === id);
+      const { animations } = actor.data.skeleton;
+      const index = animations.findIndex((a) => a.name === id);
+      const definition = animations[index];
       const before = definition.play;
       clip = byId(id);
       speed = options.speed;
@@ -193,13 +199,16 @@ export function fittingPlayer(actor, catalog, makePlayer) {
         time >= clip.enter &&
         time < clip.enter + clip.hold;
       const from = held ? cut.at : time;
-      if (from > 0)
-        definition.play = { loop: false, range: [clip.rigTime(from), clip.rigTime(clip.total)] };
+      const take = (cut?.from === clip && cut.recovery) || definition;
+      const play =
+        from > 0 ? { loop: false, range: [clip.rigTime(from), clip.rigTime(clip.total)] } : before;
+      // The runtime holds the definition it started. Keep a cut-specific
+      // range and eye pose local to that playback, even after seeking.
+      animations[index] = { ...take, play };
       try {
         actor.play(id, options);
       } finally {
-        if (before) definition.play = before;
-        else delete definition.play;
+        animations[index] = definition;
       }
     },
     update(dt) {
@@ -233,7 +242,8 @@ export function fittingPlayer(actor, catalog, makePlayer) {
       const from = byId(player.state.id);
       if (!cut && id !== from.id && from.enter && player.clock < from.enter + from.hold) {
         const held = player.clock >= from.enter;
-        cut = { from, at: player.clock, held, elapsed: 0, lead: held ? 0.08 : 0 };
+        const recovery = from.finishBlink?.(player.clock);
+        cut = { from, at: player.clock, held, elapsed: 0, lead: held ? 0.08 : 0, recovery };
       }
       player.change(id);
     },
@@ -247,22 +257,23 @@ export function fittingPlayer(actor, catalog, makePlayer) {
           const before = cut.elapsed;
           cut.elapsed += dt;
           dt = ramp(cut.elapsed) - ramp(before);
-        } else if (speed && player.clock >= cut.from.enter + cut.from.hold) {
-          const left = cut.from.total - player.clock;
-          const budget = Math.max(0.11, Math.min(0.48, cut.at) - cut.elapsed);
-          cut.rate ??= Math.max(1, Math.min(left / budget, 2.5));
-          const remaining = Math.min(dt, left / cut.rate);
-          cut.elapsed += remaining;
-          dt += remaining * (cut.rate - 1);
         } else {
-          // During the initial lift let the common player's short turn
-          // play at its native speed. Only compress the longer, matched
-          // transition once there is enough motion to brake.
-          const gain = Math.max(0, Math.min(1, (cut.at - 0.61) / 0.25));
-          const ramp = (t) => t + gain * (t < 0.05 ? t * t * 10 : t - 0.025);
+          // A single gentle acceleration through the turn and the release.
+          // Recomputing a deadline at the join used to snap the cuff down.
+          const gain = 0.45 * Math.max(0, Math.min(1, (cut.at - 0.52) / 0.38));
+          const rise = 0.12;
+          const ramp = (t) => {
+            const u = t / rise;
+            return u < 1 ? rise * u ** 3 * (1 - u / 2) : t - rise / 2;
+          };
           const before = cut.elapsed;
           cut.elapsed += dt;
-          dt = ramp(cut.elapsed) - ramp(before);
+          // Only the outgoing take gets the extra time.
+          const left =
+            speed && player.clock >= cut.from.enter + cut.from.hold
+              ? Math.max(0, cut.from.total - player.clock)
+              : Infinity;
+          dt += gain * Math.min(ramp(cut.elapsed) - ramp(before), left / (1 + gain));
         }
       }
       player.advance(dt);
