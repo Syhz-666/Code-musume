@@ -169,6 +169,70 @@ function observe(rows, t, sigma) {
   return values.map((x) => x / total);
 }
 
+// Work in the tracking frame, before solving the legs, jaw contacts and hair.
+// The atlas dissolves from the idle drawing to a separately registered take.
+// Its constant shift moves collar and hem together even with the arms at rest.
+// Rebase that common displacement without moving the neck relative to the chest.
+function placeHips(p, x, y) {
+  p[3] += x - p[1];
+  p[4] += y - p[2];
+  p[1] = x;
+  p[2] = y;
+}
+
+// Weight transfer starts and finishes at rest. The keys below are in take
+// seconds, with positive Y down. Keep the sampled breathing and hand beats.
+function transfer(t, start, end) {
+  const u = Math.max(0, Math.min(1, (t - start) / (end - start)));
+  return u * u * u * (10 + u * (6 * u - 15));
+}
+
+function settle(p, id, E, F, T) {
+  const t = p[0];
+  if (t === 0 || t === T) return;
+  const entering = t < E;
+  const leaving = t > F;
+  if (id === "thinking") {
+    // The stationary lead-in is already three units left in the source.
+    // Carry a little weight into the supporting hand, release it with the elbow.
+    const load = transfer(t, 0.62, E) * transfer(T - t, 0.04, T - F);
+    placeHips(p, -0.68 * load, -0.25 * load);
+    if (entering || leaving) {
+      const lift = entering ? transfer(t, 0, 0.85) : transfer(T - t, 0, 0.2);
+      p[4] *= lift;
+      p[5] *= lift;
+      p[6] *= lift;
+    }
+  } else if (id === "working" && (entering || leaving)) {
+    // The fingers rise after the shoulder. The source's first three units
+    // of vertical motion are registration, not a shrug. Land the hands
+    // and shoulders together without replaying the shrug in reverse.
+    const rise = entering ? transfer(t, 0.06, 0.55) : transfer(T - t, 0.04, 0.44);
+    const bow = entering ? transfer(t, 0.32, E) : transfer(T - t, 0.08, T - F);
+    const collarX = p[3];
+    placeHips(p, p[1] * rise, -2.55 * rise);
+    p[3] = collarX * rise;
+    p[4] = -2.8 * rise + 1.2 * bow;
+    p[5] *= rise;
+    p[7] *= rise;
+  } else if (id === "waiting-permission") {
+    // Keep the questioning tilt as the palm opens. The packed exit is a
+    // reversed lift: lower the hand with a small answering nod rather than
+    // winding the head all the way back and snapping upright a second time.
+    const lift = transfer(t, 0.02, 0.38) * transfer(T - t, 0.02, 0.36);
+    const drop = leaving ? transfer(T - t, 0.1, 0.35) : transfer(t, 0.17, 0.42);
+    placeHips(p, (p[1] + 3) * lift, p[2] * drop);
+    if (entering || leaving) {
+      const follow = leaving ? transfer(T - t, 0.12, 0.49) : lift;
+      p[3] *= lift;
+      p[4] = p[2] + (p[4] - p[2]) * lift;
+      p[5] *= follow;
+      p[6] *= lift;
+      p[7] *= follow;
+    }
+  }
+}
+
 function fit({ id, enter: E, hold: H, total: T }) {
   tracks ??= JSON.parse(readFileSync(new URL("./source/body-tracks.json", import.meta.url)));
   const F = E + H,
@@ -208,6 +272,7 @@ function fit({ id, enter: E, hold: H, total: T }) {
       poses.push([E + H * 0.47, ...breathe]);
     }
   }
+  for (const p of poses) settle(p, id, E, F, T);
   return poses.sort((a, b) => a[0] - b[0]);
 }
 
