@@ -4,7 +4,7 @@
 
 [版本表](base/versions.json)中的 `current` 指向当前工程编号，`labels` 记录每个编号对应的骨架版本。旧目录、采样文件和命令保留原编号，便于重现历史对照。常规构建会在导出根目录生成 `versions.md`，列出本机可用的工程和预览。
 
-桌宠的「基础服装」与[「居家睡衣」](homewear/README.md)共用这套骨架，可手动选择或按 Agent 自动切换。`base/` 是可编辑源文件，`base/art/` 保存原画，`base/source/` 保存动作采样。实验导出物放在工作区的 `artifacts/design/preprocessed/skeletal-lab/`。
+桌宠的「基础服装」、[「居家睡衣」](homewear/README.md)和[「Codex 形态」](codex/README.md)共用这套骨架，可手动选择或按 Agent 自动切换。`base/` 是可编辑源文件，`base/art/` 保存原画，`base/source/` 保存动作采样。实验导出物放在工作区的 `artifacts/design/preprocessed/skeletal-lab/`。
 
 ## 本地重建
 

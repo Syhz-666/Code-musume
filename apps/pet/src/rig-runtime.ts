@@ -1,7 +1,22 @@
-import { makePlayer, poseView, RigPlayer } from "virtual:rig-player";
+import { codexTimings, type Motion, makePlayer, poseView, RigPlayer } from "virtual:rig-player";
 import type { DisplayState } from "@code-musume/protocol";
 import torsoUrl from "../../../art/code-musume/animation/skeletal-lab/base/art/torso.png?url";
 import { installTorso } from "../../../art/code-musume/animation/skeletal-lab/base/torso.mjs";
+import armlets from "../../../art/code-musume/animation/skeletal-lab/codex/art/armlets.png?url";
+import gown from "../../../art/code-musume/animation/skeletal-lab/codex/art/gown.png?url";
+import limbs from "../../../art/code-musume/animation/skeletal-lab/codex/art/limbs.png?url";
+import sleeves from "../../../art/code-musume/animation/skeletal-lab/codex/art/sleeves.png?url";
+import veils from "../../../art/code-musume/animation/skeletal-lab/codex/art/veils.png?url";
+import {
+  fitGarment,
+  installFitting,
+} from "../../../art/code-musume/animation/skeletal-lab/codex/fitting.mjs";
+import { codexPerformance } from "../../../art/code-musume/animation/skeletal-lab/codex/performance.mjs";
+import {
+  codexCamera,
+  codexTimeline,
+  fittingPlayer,
+} from "../../../art/code-musume/animation/skeletal-lab/codex/timeline.mjs";
 import pajamasUrl from "../../../art/code-musume/animation/skeletal-lab/homewear/art/pink.png?url";
 import {
   dress,
@@ -11,7 +26,7 @@ import {
 import rigUrl from "../assets/builtin/base.rig?url";
 import { RIG_VERSION, type RigOutfit } from "./builtin-character";
 
-// Each actor owns its mutable slots and attachments. Both outfits use the same motion data.
+// Each outfit owns a private copy of the shared rig, including its motion tracks.
 export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
   const response = await fetch(rigUrl, { signal });
   if (!response.ok || !response.body) throw new Error("Unavailable rig");
@@ -19,21 +34,33 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
   const data = await new Response(stream).json();
   signal.throwIfAborted();
   if (data.rigVersion !== RIG_VERSION) throw new Error("Incompatible rig");
-  if (outfit === "default") {
-    installTorso(data, torsoUrl);
-    installGarment(data, pajamasUrl);
+  const catalog: Motion[] =
+    outfit === "codex" ? codexTimeline(data.catalog, codexTimings, true) : data.catalog;
+  if (outfit !== "base-rig") installTorso(data, torsoUrl);
+  if (outfit === "default") installGarment(data, pajamasUrl);
+  if (outfit === "codex") {
+    installFitting(data, { gown, armlets, limbs, sleeves, veils });
+    codexPerformance(data, catalog);
   }
   const actor = await RigPlayer.loadCharacter(data);
   signal.throwIfAborted();
   if (outfit === "default") dress(actor);
-  const player = makePlayer(actor);
+  const player =
+    outfit === "codex"
+      ? fittingPlayer(fitGarment(actor, catalog), catalog, makePlayer)
+      : makePlayer(actor);
   const canvas = document.createElement("canvas");
   canvas.className = "rig-pet";
   canvas.dataset.outfit = outfit;
   canvas.setAttribute("aria-hidden", "true");
   const view = poseView(canvas);
   const gl = canvas.getContext("webgl2");
-  const camera = outfit === "default" ? homewearCamera(312) : { x: 0, y: 351, zoom: 312 / 800 };
+  const camera =
+    outfit === "codex"
+      ? codexCamera(312)
+      : outfit === "default"
+        ? homewearCamera(312)
+        : { x: 0, y: 351, zoom: 312 / 800 };
   let requested: DisplayState | undefined;
   let wasAnimated = false;
   let last = 0;
@@ -47,7 +74,7 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
       if (!gl || gl.isContextLost()) throw new Error("Lost rig rendering context");
       if (!requested || wasAnimated !== animate || !animate) {
         if (state !== requested || wasAnimated !== animate) {
-          const clip = actor.data.catalog.find((item) => item.id === state);
+          const clip = catalog.find((item) => item.id === state);
           if (!clip) throw new Error("Missing motion");
           player.seek(state, animate ? 0 : clip.poster);
         }

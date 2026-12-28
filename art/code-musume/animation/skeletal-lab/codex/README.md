@@ -1,6 +1,13 @@
-# Codex 白紫礼服试穿
+# Codex 白紫礼服
 
-这是共用动作骨架 v1.20.0 的离线服装设计稿。预览从本地读取基础骨架和原版 Codex 图集。现有桌宠、角色包和换装片段保持原样。
+桌宠内置的 `codex` 形态使用第二轮礼服和共用动作骨架 v1.20.0。运行时与试穿页共用分件装配、八态动作、时间映射和画面取景。构建时从[原版清单](../../../../../apps/pet/assets/codex-original/musume.json)提取各段的帧数和帧率。五张原图集只供离线对照，睡衣和 Claude Code 与 Codex 之间的换装沿用现有片段。
+
+更新礼服或动作后，在仓库根目录依次运行以下命令，刷新设置页及无 WebGL 2 时使用的八态静帧。第二条命令会写入 `apps/pet/assets/builtin/codex-rig.png`。
+
+```sh
+node art/code-musume/animation/skeletal-lab/codex/build.mjs --full
+node art/code-musume/animation/skeletal-lab/codex/capture.mjs --full --stills
+```
 
 ## 第二轮八态试穿
 

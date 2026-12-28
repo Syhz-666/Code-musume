@@ -26,7 +26,22 @@ export default defineConfig({
             return readFileSync(path, "utf8");
           },
         );
-        return [...source, "export { RigPlayer, poseView };"].join("\n");
+        // Use the same clip clock as the fitting without shipping the reference atlases.
+        const reference = fileURLToPath(
+          new URL("./assets/codex-original/musume.json", import.meta.url),
+        );
+        this.addWatchFile(reference);
+        const { clips } = JSON.parse(readFileSync(reference, "utf8")).forms[0];
+        const timings = Object.fromEntries(
+          Object.entries<{ frames: number; fps: number }>(clips)
+            .filter(([id]) => !id.endsWith("-still"))
+            .map(([id, { frames, fps }]) => [id, { frames, fps }]),
+        );
+        return [
+          ...source,
+          "export { RigPlayer, poseView };",
+          `export const codexTimings = ${JSON.stringify(timings)};`,
+        ].join("\n");
       },
       generateBundle() {
         for (const file of [

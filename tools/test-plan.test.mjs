@@ -106,6 +106,21 @@ test("offline homewear sources select the rig check without launching the deskto
   assert.equal(select(paths).mode, "full");
 });
 
+test("only live Codex assets and timing select the desktop animation case", () => {
+  const dir = "art/code-musume/animation/skeletal-lab/codex/";
+  const archive = "apps/pet/assets/codex-original/";
+  const references = select([archive + "codex-idle.png", archive + "codex-work.webp"], {
+    local: true,
+  });
+  assert.deepEqual(references.checks, []);
+  assert.deepEqual(references.localCases, []);
+  for (const file of [dir + "fitting.mjs", dir + "art/gown.png", archive + "musume.json"]) {
+    const live = select([file], { local: true });
+    assert(live.checks.includes("build"));
+    assert.deepEqual(live.localCases, ["animation/codex"]);
+  }
+});
+
 test("local selection keeps non-UI work headless and refuses uncertain expansions", () => {
   for (const file of [
     "AGENTS.md",
@@ -129,7 +144,7 @@ test("local selection keeps non-UI work headless and refuses uncertain expansion
   }
   const tools = select(["tools/test-plan.mjs", "AGENTS.md"], { local: true });
   assert.deepEqual(tools.checks, ["selection", "syntax", "docs"]);
-  const images = ["codex-work.webp", "codex-idle.png", "claude-work.webp"].map(
+  const images = ["costume-change.webp", "codex-rig.png", "claude-work.webp"].map(
     (name) => `apps/pet/assets/builtin/${name}`,
   );
   assert.deepEqual(select(images, { local: true }).localCases, [

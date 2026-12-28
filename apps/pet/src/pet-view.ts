@@ -120,6 +120,7 @@ let loadingForm: string | null = null;
 let switchScheduled = false;
 let costumeChange: {
   from: CharacterForm;
+  fromRig: Rig | null;
   key: string;
   clip: Clip;
   playback: CostumePlayback;
@@ -375,7 +376,7 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
   rigLoad = undefined;
   const previous = form;
   const canPlayChange = playCostume && characterReady && loadedCharacter === p.characterId;
-  costumeChange = null;
+  if (costumeChange) finishCostume();
   characterReady = false;
   loadingForm = formKey(p);
   const epoch = ++loadEpoch;
@@ -471,13 +472,9 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     rigLoad = undefined;
   }
   const changing = Boolean(previous && changeClip && selectedForm && visible && !reduced());
-  // Keep the outgoing actor until the last change frame. The user can
-  // reverse a costume change at any time without loading the rig again.
+  // A recorded change may now have a live actor at both ends. Keep the
+  // source for reversal and install the destination exactly once.
   if (!changing && (rig || wantsRig)) transition.reset();
-  if (!changing || !rig || rig.outfit !== previous?.id) {
-    rig?.dispose();
-    rig = nextRig;
-  }
   clearFrames();
   loadedForm = formKey(p);
   loadingForm = null;
@@ -487,13 +484,16 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
   }
   form = selectedForm;
   if (previous && changeClip && changing) {
+    if (rig) rig.canvas.hidden = true;
     costumeChange = {
       from: previous,
+      fromRig: rig,
       key: changeKey,
       clip: changeClip,
       playback: new CostumePlayback(performance.now(), changeClip.frames, changeClip.fps),
     };
-  }
+  } else rig?.dispose();
+  rig = nextRig;
   showFallback(!form?.image);
   if (rig) {
     rig.canvas.hidden = !!costumeChange;
@@ -715,13 +715,13 @@ function scheduleCostume() {
     });
   }
 }
-function finishCostume() {
+function finishCostume(returning = false) {
+  if (!costumeChange) return;
+  if (returning) {
+    rig?.dispose();
+    rig = costumeChange.fromRig;
+  } else costumeChange.fromRig?.dispose();
   costumeChange = null;
-  // An interrupted change may have returned to its source outfit.
-  if (rig && rig.outfit !== form?.id) {
-    rig.dispose();
-    rig = null;
-  }
   rig?.reset();
 }
 function draw() {
@@ -770,7 +770,7 @@ function draw() {
       loadedForm = formKey(visualTarget);
       playback.reset();
     }
-    finishCostume();
+    finishCostume(returning);
     syncCharacter(!animate);
     if (!characterReady) return;
   }
@@ -826,8 +826,7 @@ function draw() {
   const action =
     animate && !manualPreviewActive() && elapsed < touchUntil && state === "idle" ? "touch" : state;
   const sequenced =
-    loadedCharacter === "builtin" &&
-    (form.id === "codex" || form.id === "claude" || Boolean(preparingCostume));
+    loadedCharacter === "builtin" && (form.id === "claude" || Boolean(preparingCostume));
   const paintedForm = costumeChange?.from ?? form;
   const requested = preparingCostume ? "idle" : action;
   // Start the clip clock only once its first frame can actually be painted.
@@ -996,6 +995,7 @@ async function main() {
       stopped = true;
       loadEpoch++;
       rigLoad?.abort();
+      costumeChange?.fromRig?.dispose();
       rig?.dispose();
       clearTimeout(domTimer);
       wakeDOM = () => {};

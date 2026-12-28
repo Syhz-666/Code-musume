@@ -395,7 +395,7 @@
       const ctx = sheet.getContext("2d");
       const half = sheet.width / 2,
         pad = (half - 760) / 2;
-      let cam = { x: 0, y: 365, zoom: 1040 / 790 };
+      let cam = codexCamera(screen.height);
       if (options.close) {
         cam = { x: 0, y: 327, zoom: 760 / 425 };
         if (options.pajamas && !options.live) {

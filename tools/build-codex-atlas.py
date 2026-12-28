@@ -1,4 +1,4 @@
-"""Pack the approved Codex state and costume-change videos into transparent atlases."""
+"""Rebuild archived Codex motion references and the live costume-change atlas."""
 
 import argparse
 import json
@@ -23,6 +23,7 @@ ART = ROOT / "artifacts/design/preprocessed"
 SOURCE = ART / "source-videos/codex-form-v2"
 OUTPUT = ART / "frames/runtime-codex-v2"
 BUILTIN = ROOT / "apps/pet/assets/builtin"
+ORIGINAL = BUILTIN.parent / "codex-original"
 ROI = (246, 48, 714, 518)
 DECODE = (
     "scale=960:540:force_original_aspect_ratio=decrease,"
@@ -32,7 +33,7 @@ DECODE = (
 
 
 def first_cell(page):
-    with Image.open(BUILTIN / page) as atlas:
+    with Image.open(page) as atlas:
         return atlas.crop((0, 0, *CELL)).convert("RGBA")
 
 
@@ -130,9 +131,11 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((BUILTIN / "musume.json").read_text(encoding="utf-8"))
     codex = next(form for form in manifest["forms"] if form["id"] == "codex")
-    neutral = first_cell("codex-idle.png")
+    reference = json.loads((ORIGINAL / "musume.json").read_text(encoding="utf-8"))
+    archived = next(form for form in reference["forms"] if form["id"] == "codex")
+    neutral = first_cell(ORIGINAL / archived["image"])
     homewear = first_cell(BUILTIN.parent / "homewear-original/spritesheet.png")
-    clips = {"idle": {**codex["clips"]["idle"], "image": "codex-idle.png"}}
+    clips = {"idle": archived["clips"]["idle"]}
     pages = []
 
     thinking = read_frames("02-thinking/thinking-original.mp4", neutral=neutral)
@@ -183,15 +186,11 @@ def main():
     for form in manifest["forms"]:
         if form["id"] == "default":
             form["clips"]["form-to-codex"] = change["to-codex"]
-    to_claude = codex["clips"].get("form-to-claude")
-    if to_claude is not None:
-        clips["form-to-claude"] = to_claude
-    codex["image"] = "codex-idle.png"
-    codex["clips"] = {
-        **clips, "form-to-default": change["to-homewear"],
-    }
-    # The primary Codex atlas is selected implicitly for idle.
-    del codex["clips"]["idle"]["image"]
+    codex["clips"]["form-to-default"] = change["to-homewear"]
+    archived["clips"] = clips
+    (OUTPUT / "codex-original.json").write_text(
+        json.dumps(reference, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
     (OUTPUT / "musume.json").write_text(manifest_text, encoding="utf-8", newline="\n")
 
@@ -207,7 +206,9 @@ def main():
 
     if args.install:
         for page in pages:
-            shutil.copyfile(OUTPUT / page.filename, BUILTIN / page.filename)
+            target = BUILTIN if page.filename == "costume-change.webp" else ORIGINAL
+            shutil.copyfile(OUTPUT / page.filename, target / page.filename)
+        shutil.copyfile(OUTPUT / "codex-original.json", ORIGINAL / "musume.json")
         shutil.copyfile(OUTPUT / "musume.json", BUILTIN / "musume.json")
 
 

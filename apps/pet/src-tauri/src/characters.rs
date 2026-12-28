@@ -248,11 +248,7 @@ pub fn asset_page(id: &str, form: &str, image: Option<&str>) -> Result<String, S
             "claude-rest.webp" => include_bytes!("../../assets/builtin/claude-rest.webp"),
             "claude-thinking.webp" => include_bytes!("../../assets/builtin/claude-thinking.webp"),
             "claude-work.webp" => include_bytes!("../../assets/builtin/claude-work.webp"),
-            "codex-idle.png" => include_bytes!("../../assets/builtin/codex-idle.png"),
-            "codex-reactions.webp" => include_bytes!("../../assets/builtin/codex-reactions.webp"),
-            "codex-rest.webp" => include_bytes!("../../assets/builtin/codex-rest.webp"),
-            "codex-thinking.webp" => include_bytes!("../../assets/builtin/codex-thinking.webp"),
-            "codex-work.webp" => include_bytes!("../../assets/builtin/codex-work.webp"),
+            "codex-rig.png" => include_bytes!("../../assets/builtin/codex-rig.png"),
             "costume-change.webp" => include_bytes!("../../assets/builtin/costume-change.webp"),
             _ => return Err("找不到角色图集".into()),
         };
@@ -450,9 +446,9 @@ mod tests {
         let bytes = include_bytes!("../../assets/builtin/homewear-rig.png");
         let image = decode(bytes).unwrap().to_rgba8();
         assert_eq!(image.dimensions(), (3072, 208));
-        let codex_idle_bytes = include_bytes!("../../assets/builtin/codex-idle.png");
-        let codex_idle = decode(codex_idle_bytes).unwrap().to_rgba8();
-        assert_eq!(codex_idle.dimensions(), (3072, 3328));
+        let codex_bytes = include_bytes!("../../assets/builtin/codex-rig.png");
+        let codex_stills = decode(codex_bytes).unwrap().to_rgba8();
+        assert_eq!(codex_stills.dimensions(), (3072, 208));
         let states = [
             "idle",
             "thinking",
@@ -464,20 +460,24 @@ mod tests {
             "sleeping",
         ];
         let homewear = manifest.forms.iter().find(|f| f.id == "default").unwrap();
+        let codex = manifest.forms.iter().find(|f| f.id == "codex").unwrap();
         assert_eq!(homewear.image, "homewear-rig.png");
-        assert_eq!(homewear.clips.len(), states.len() + 2);
-        for (i, state) in states.iter().enumerate() {
-            let clip = &homewear.clips[*state];
-            assert_eq!(clip.row * homewear.columns + clip.column, i as u32);
-            assert_eq!(clip.frames, 1);
-            assert!(!clip.looping && clip.image.is_none());
+        assert_eq!(codex.image, "codex-rig.png");
+        for form in [homewear, codex] {
+            assert_eq!(form.clips.len(), states.len() + 2);
+            for (i, state) in states.iter().enumerate() {
+                let clip = &form.clips[*state];
+                assert_eq!(clip.row * form.columns + clip.column, i as u32);
+                assert_eq!(clip.frames, 1);
+                assert!(!clip.looping && clip.image.is_none());
+            }
         }
         assert_eq!(
             asset("builtin", "default").unwrap(),
             format!("data:image/png;base64,{}", STANDARD.encode(bytes))
         );
         for name in [
-            "codex-idle.png",
+            "codex-rig.png",
             "spritesheet.png",
             "thinking.png",
             "working.png",
@@ -487,8 +487,8 @@ mod tests {
         ] {
             assert!(asset_page("builtin", "default", Some(name)).is_err());
         }
-        for (page, count) in [(&image, 8), (&codex_idle, 243)] {
-            for slot in 0..count {
+        for page in [&image, &codex_stills] {
+            for slot in 0..8 {
                 let mut last_solid_y = None;
                 for y in 0..208 {
                     for x in 0..192 {
@@ -518,18 +518,10 @@ mod tests {
         for slot in 1..8 {
             assert!(cell(&image, 0) != cell(&image, slot));
         }
-        let codex = manifest
-            .forms
-            .iter()
-            .find(|form| form.id == "codex")
-            .unwrap();
-        assert_eq!(codex.image, "codex-idle.png");
+        assert!(asset_page("builtin", "codex", Some("codex-idle.png")).is_err());
         assert_eq!(
             asset("builtin", "codex").unwrap(),
-            format!(
-                "data:image/png;base64,{}",
-                STANDARD.encode(codex_idle_bytes)
-            )
+            format!("data:image/png;base64,{}", STANDARD.encode(codex_bytes))
         );
         let visible_cell = |page: &image::RgbaImage, slot| {
             let mut frame = cell(page, slot);
@@ -557,10 +549,18 @@ mod tests {
                 (name, page)
             })
             .collect();
+        // The recorded changes retain their original endpoints. Both live
+        // outfits blend into these poses independently of the fallback sheet.
+        let back = &codex.clips["form-to-default"];
         let poses = BTreeMap::from([
-            // Recorded changes still share their original homewear endpoint.
             ("default", visible_cell(&pages["costume-change.webp"], 0)),
-            ("codex", visible_cell(&codex_idle, 0)),
+            (
+                "codex",
+                visible_cell(
+                    &pages["costume-change.webp"],
+                    back.row * codex.columns + back.column,
+                ),
+            ),
             ("claude", visible_cell(&pages[claude.image.as_str()], 0)),
         ]);
         for name in asset_names(claude) {
@@ -643,8 +643,9 @@ mod tests {
                 "Claude idle frame {slot} flashes at the loop join: {mean}"
             );
         }
-        for form_id in ["codex", "claude"] {
-            let pose = &poses[form_id];
+        {
+            let form_id = "claude";
+            let pose = claude_pose;
             for state in [
                 "thinking",
                 "working",
@@ -690,8 +691,8 @@ mod tests {
                 .unwrap()
                 .starts_with("data:image/webp;base64,")
         );
-        for (page, padding) in [(&image, 8..16), (&codex_idle, 243..256)] {
-            for slot in padding {
+        for page in [&image, &codex_stills] {
+            for slot in 8..16 {
                 assert!(cell(page, slot).pixels().all(|pixel| pixel.0 == [0; 4]));
             }
         }

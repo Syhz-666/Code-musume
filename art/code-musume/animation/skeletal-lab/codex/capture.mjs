@@ -1,7 +1,7 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { first, full, out } from "./build.mjs";
 
 const { chromium } = createRequire(import.meta.url)(
@@ -21,7 +21,39 @@ try {
   await page.waitForFunction(
     () => window.studio || !document.getElementById("status").textContent.startsWith("正在"),
   );
-  if (first || full) await (await import("./review.mjs")).captureFitting(page, out);
+  if (process.argv.includes("--stills")) {
+    if (!full) throw Error("Use --full --stills for the built-in Codex outfit");
+    const builtin = fileURLToPath(
+      new URL("../../../../../apps/pet/assets/builtin/", import.meta.url),
+    );
+    const { forms } = JSON.parse(readFileSync(join(builtin, "musume.json")));
+    const form = forms.find((entry) => entry.id === "codex");
+    const png = await page.evaluate(({ cellWidth: w, cellHeight: h, columns, clips }) => {
+      const { model, player, catalog } = window.studio;
+      if (catalog.length !== 8) throw Error("Rebuild the eight-state preview with --full");
+      const cell = Object.assign(document.createElement("canvas"), { width: w * 3, height: h * 3 });
+      const sheet = Object.assign(document.createElement("canvas"), {
+        width: columns * w,
+        height: h,
+      });
+      const view = poseView(cell);
+      const ctx = sheet.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      try {
+        for (const spec of catalog) {
+          const clip = clips[spec.id];
+          if (clip.row || clip.frames !== 1 || clip.column >= columns) throw Error("Invalid still");
+          player.seek(spec.id, spec.poster);
+          view.draw(model, codexCamera(cell.height));
+          ctx.drawImage(cell, clip.column * w, 0, w, h);
+        }
+        return sheet.toDataURL().split(",")[1];
+      } finally {
+        view.dispose();
+      }
+    }, form);
+    if (!errors.length) writeFileSync(join(builtin, form.image), Buffer.from(png, "base64"));
+  } else if (first || full) await (await import("./review.mjs")).captureFitting(page, out);
   else await captureOriginalStudy(page, errors);
   if (errors.length) throw Error(errors.join("\n"));
 } finally {

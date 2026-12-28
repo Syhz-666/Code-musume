@@ -11,7 +11,7 @@ import {
   rigOutfit,
 } from "./builtin-character";
 
-describe("bundled homewear character", () => {
+describe("bundled Code Musume character", () => {
   it("keeps default and agent forms compatible with existing configurations", () => {
     expect(builtinManifest.id).toBe("builtin");
     expect(builtinManifest.name).toBe("代码娘");
@@ -26,21 +26,23 @@ describe("bundled homewear character", () => {
     expect(rigOutfit("builtin", builtinManifest.defaultForm)).toBe("default");
   });
 
-  it("uses the same eight motions and matching fallback stills for both built-in outfits", () => {
+  it("uses the same eight motions and matching fallback stills for each rig outfit", () => {
     const bytes = readFileSync(resolve(import.meta.dirname, "../assets/builtin/base.rig"));
     const data = JSON.parse(gunzipSync(bytes).toString());
     expect(data.rigVersion).toBe(RIG_VERSION);
     const states = data.catalog.map((clip: { id: string }) => clip.id);
     expect([...states].sort()).toEqual(Object.keys(STATE_LABELS).sort());
-    for (const id of ["default", "base-rig"]) {
+    for (const [id, image] of [
+      ["default", "homewear-rig.png"],
+      ["base-rig", "base-rig.png"],
+      ["codex", "codex-rig.png"],
+    ] as const) {
       expect(rigOutfit("imported", id)).toBeNull();
       expect(rigOutfit("builtin", id)).toBe(id);
       expect(isBaseRig("builtin", id)).toBe(id === "base-rig");
       const form = builtinManifest.forms.find((item) => item.id === id);
       if (!form) throw new Error("Missing rig outfit");
-      expect(builtinAssetUrl(form.image)).toContain(
-        id === "default" ? "homewear-rig.png" : "base-rig.png",
-      );
+      expect(builtinAssetUrl(form.image)).toContain(image);
       expect(Object.keys(form.clips).filter((key) => !key.startsWith("form-to-"))).toEqual(states);
       for (const [index, state] of states.entries()) {
         expect(form.clips[state]).toEqual({
@@ -52,7 +54,7 @@ describe("bundled homewear character", () => {
         });
       }
     }
-    for (const id of ["codex", "claude", null]) expect(rigOutfit("builtin", id)).toBeNull();
+    for (const id of ["claude", null]) expect(rigOutfit("builtin", id)).toBeNull();
   });
 
   it("keeps both recorded departures and excludes the old homewear animation pages", () => {
@@ -73,17 +75,11 @@ describe("bundled homewear character", () => {
     }
   });
 
-  it("uses dedicated Codex artwork for each state and a separate return clip", () => {
+  it("keeps the recorded Codex changes without exposing the old animation pages", () => {
     const codex = builtinManifest.forms.find((form) => form.id === "codex");
-    expect(codex?.image).toBe("codex-idle.png");
     if (!codex) throw new Error("Missing Codex form");
-    for (const state of Object.keys(STATE_LABELS)) {
-      const clip = codex.clips[state];
-      if (!clip) throw new Error(`Missing Codex clip for ${state}`);
-      expect(clip.frames).toBeGreaterThan(1);
-      const image = clip.image ?? codex.image;
-      expect(image).toMatch(/^codex-/);
-      expect(builtinAssetUrl(image)).toContain(image);
+    for (const page of ["idle.png", "reactions.webp", "rest.webp", "thinking.webp", "work.webp"]) {
+      expect(() => builtinAssetUrl("codex-" + page)).toThrow();
     }
     expect(codex.clips["form-to-default"]).toMatchObject({
       image: "costume-change.webp",

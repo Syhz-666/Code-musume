@@ -270,19 +270,25 @@ export function register(initialConfig) {
       assert.equal(interrupted.at(-1)?.frame, 0);
       await nativeInvoke("set_config", { config: { ...config, formLock: "codex" } });
       await waitForChange("form-to-codex");
-      await pet({ renderer, form: "codex", atlas: "codex-idle.png" });
+      await pet({ renderer, form: "codex", visualForm: "codex", atlas: "base.rig" });
+      assert.deepEqual(
+        await browser.execute(() =>
+          Array.from(document.querySelectorAll(".rig-pet"), (c) => c.dataset.outfit),
+        ),
+        ["codex"],
+      );
       await browser.saveScreenshot(join(runDir, `codex-idle-${renderer}.png`));
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
-      for (const [state, atlas] of Object.entries({
-        idle: "codex-idle.png",
-        thinking: "codex-thinking.webp",
-        working: "codex-work.webp",
-        "waiting-permission": "codex-work.webp",
-        notification: "codex-reactions.webp",
-        done: "codex-reactions.webp",
-        error: "codex-rest.webp",
-        sleeping: "codex-rest.webp",
-      })) {
+      for (const state of [
+        "idle",
+        "thinking",
+        "working",
+        "waiting-permission",
+        "notification",
+        "done",
+        "error",
+        "sleeping",
+      ]) {
         await nativeInvoke("set_animation_preview_state", { state });
         await browser.waitUntil(
           async () => {
@@ -290,21 +296,29 @@ export function register(initialConfig) {
             return (
               actual.displayState === state &&
               actual.visualState === state &&
-              actual.atlas === atlas
+              actual.atlas === "base.rig" &&
+              actual.visualReady === "true" &&
+              actual.animationRunning === "true"
             );
           },
           { timeoutMsg: `Wrong Codex artwork for ${state}` },
         );
       }
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
-      await pet({ renderer, form: "codex", atlas: "codex-idle.png" });
+      await pet({ renderer, form: "codex", visualForm: "codex", atlas: "base.rig" });
       await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });
       await waitForChange("form-to-default");
       await pet({ renderer, form: "default", atlas: "base.rig" });
       await nativeInvoke("set_config", {
         config: { ...config, formLock: "codex", reducedMotion: true },
       });
-      await pet({ renderer, form: "codex", atlas: "codex-idle.png", animationRunning: false });
+      await pet({
+        renderer,
+        form: "codex",
+        visualForm: "codex",
+        atlas: "base.rig",
+        animationRunning: false,
+      });
     }
   });
   it("[animation/claude] plays all Claude Code costume directions and renders its eight states", async () => {
@@ -316,7 +330,7 @@ export function register(initialConfig) {
       await pet({ renderer, form: "default", atlas: "base.rig" });
       for (const [source, target, page, idle] of [
         ["default", "claude", "claude-homewear-change.webp", "claude-idle.webp"],
-        ["claude", "codex", "claude-codex-change.webp", "codex-idle.png"],
+        ["claude", "codex", "claude-codex-change.webp", "base.rig"],
         ["codex", "claude", "claude-codex-change.webp", "claude-idle.webp"],
         ["claude", "default", "claude-homewear-change.webp", "base.rig"],
       ]) {
@@ -381,7 +395,7 @@ export function register(initialConfig) {
       await selectWindow("settings");
       const config = { ...initialConfig, renderer, formLock: "codex", reducedMotion: false };
       await setRendererConfig(config);
-      await pet({ renderer, form: "codex", atlas: "codex-idle.png" });
+      await pet({ renderer, form: "codex", visualForm: "codex", atlas: "base.rig" });
       await browser.execute(() => {
         window.codexPlaybackFrames = [];
         window.addEventListener("code-musume:e2e-frame", (e) =>
@@ -389,9 +403,11 @@ export function register(initialConfig) {
         );
       });
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
-      for (const [state, frameCount] of [
-        ["thinking", 90],
-        ["waiting-permission", 70],
+      // Rig samples use a 60 Hz clock across the complete take. Only the
+      // middle range wraps, at the original Codex hold boundaries.
+      for (const [state, start, end] of [
+        ["thinking", 115, 340],
+        ["waiting-permission", 95, 270],
       ]) {
         await clearFrames();
         await requestState(state);
@@ -403,19 +419,20 @@ export function register(initialConfig) {
           `${renderer}: ${state} did not loop three times`,
           17000,
         );
-        const held = (await frames()).filter((frame) => frame.segment === state);
-        assert(held.every((frame) => frame.frames === frameCount && frame.phase === "loop"));
+        const held = (await frames()).filter((f) => f.segment === state && f.phase === "loop");
+        assert(held.every((f) => f.fps === 60 && f.frame >= start && f.frame < end));
       }
       await clearFrames();
       await requestState("working");
       await waitFor(
-        (trace) => trace.some((frame) => frame.segment === "working-enter"),
+        (trace) => trace.some((f) => f.segment === "working" && f.phase === "enter"),
         "Working did not start",
       );
       const waitingExit = (await frames()).filter(
-        (frame) => frame.segment === "waiting-permission-exit",
+        (f) => f.segment === "waiting-permission" && f.phase === "exit",
       );
-      assert(waitingExit.length > 0 && waitingExit.at(-1).frame === waitingExit.at(-1).frames - 1);
+      assert(waitingExit.length > 0 && waitingExit.every((f) => !f.ready));
+      assert(waitingExit.at(-1).frame > waitingExit[0].frame);
 
       await requestState("idle");
       await waitFor((trace) => trace.at(-1)?.segment === "idle", "Did not return to idle");
@@ -423,18 +440,20 @@ export function register(initialConfig) {
       await requestState("thinking");
       await waitFor((trace) => {
         const last = trace.at(-1);
-        return last?.segment === "thinking-enter" && last.frame >= 8;
+        return last?.segment === "thinking" && last.phase === "enter" && last.frame >= 35;
       }, "Thinking did not begin to raise her hand");
       await requestState("working");
       await waitFor(
-        (trace) => trace.some((frame) => frame.segment === "working-enter"),
+        (trace) => trace.some((f) => f.segment === "working" && f.phase === "enter"),
         "Interrupted thinking did not hand off",
       );
       const interrupted = await frames();
       const firstExit = interrupted.findIndex((frame) => frame.phase === "exit");
       assert(firstExit > 0);
-      assert.equal(interrupted[firstExit].segment, "thinking-enter");
-      assert.equal(interrupted[firstExit].frame, interrupted[firstExit - 1].frame);
+      assert.equal(interrupted[firstExit].segment, "thinking");
+      assert.equal(interrupted[firstExit - 1].phase, "enter");
+      assert(!interrupted[firstExit].ready);
+      assert(!interrupted.some((f) => f.segment === "thinking" && f.phase === "loop"));
 
       await clearFrames();
       await requestState("notification");
@@ -445,13 +464,19 @@ export function register(initialConfig) {
       await requestState("thinking");
       await requestState("sleeping");
       await waitFor(
-        (trace) => trace.some((frame) => frame.segment === "sleeping-enter"),
+        (trace) => trace.some((f) => f.segment === "sleeping" && f.phase === "enter"),
         "Latest state was not used after the wave",
       );
       const wave = await frames();
-      assert(!wave.some((frame) => frame.segment === "thinking-enter"));
-      const lastWave = wave.findLast((frame) => frame.segment === "notification");
-      assert.equal(lastWave?.frame, 95);
+      assert(!wave.some((f) => f.segment === "thinking"));
+      const assertComplete = (trace, state, next, seconds) => {
+        const first = trace.find((f) => f.segment === state);
+        const after = trace.find((f) => f.segment === next);
+        // A draw can cross the end of a take without sampling its last tick.
+        const elapsed = (after.atMs - first.atMs) / 1000 + (first.frame + 1) / first.fps;
+        assert(elapsed >= seconds, `${state} cut short before ${next}`);
+      };
+      assertComplete(wave, "notification", "sleeping", 96 / 25);
 
       await clearFrames();
       await requestState("done");
@@ -465,7 +490,7 @@ export function register(initialConfig) {
         (trace) => trace.some((frame) => frame.segment === "form-to-default"),
         "Costume change did not start",
       );
-      assert.equal((await frames()).findLast((frame) => frame.segment === "done")?.frame, 90);
+      assertComplete(await frames(), "done", "form-to-default", 91 / 32);
       await requestState("working");
       await waitFor(
         (trace) => trace.some((frame) => frame.segment === "working" && frame.phase === "enter"),

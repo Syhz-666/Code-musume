@@ -9,11 +9,7 @@ import claudeRestUrl from "../assets/builtin/claude-rest.webp";
 import claudeSleepingUrl from "../assets/builtin/claude-sleeping.webp";
 import claudeThinkingUrl from "../assets/builtin/claude-thinking.webp";
 import claudeWorkUrl from "../assets/builtin/claude-work.webp";
-import codexIdleUrl from "../assets/builtin/codex-idle.png";
-import codexReactionsUrl from "../assets/builtin/codex-reactions.webp";
-import codexRestUrl from "../assets/builtin/codex-rest.webp";
-import codexThinkingUrl from "../assets/builtin/codex-thinking.webp";
-import codexWorkUrl from "../assets/builtin/codex-work.webp";
+import codexUrl from "../assets/builtin/codex-rig.png";
 import costumeChangeUrl from "../assets/builtin/costume-change.webp";
 import homewearUrl from "../assets/builtin/homewear-rig.png";
 import manifest from "../assets/builtin/musume.json";
@@ -33,9 +29,10 @@ export const RIG_VERSION =
 export function isBaseRig(characterId: string, formId: string | null) {
   return characterId === "builtin" && formId === "base-rig";
 }
-export type RigOutfit = "base-rig" | "default";
+export type RigOutfit = "base-rig" | "default" | "codex";
 export function rigOutfit(characterId: string, formId: string | null): RigOutfit | null {
-  return characterId === "builtin" && (formId === "base-rig" || formId === "default")
+  return characterId === "builtin" &&
+    (formId === "base-rig" || formId === "default" || formId === "codex")
     ? formId
     : null;
 }
@@ -50,11 +47,7 @@ export function builtinAssetUrl(image: string) {
   if (image === "claude-rest.webp") return claudeRestUrl;
   if (image === "claude-thinking.webp") return claudeThinkingUrl;
   if (image === "claude-work.webp") return claudeWorkUrl;
-  if (image === "codex-idle.png") return codexIdleUrl;
-  if (image === "codex-reactions.webp") return codexReactionsUrl;
-  if (image === "codex-rest.webp") return codexRestUrl;
-  if (image === "codex-thinking.webp") return codexThinkingUrl;
-  if (image === "codex-work.webp") return codexWorkUrl;
+  if (image === "codex-rig.png") return codexUrl;
   if (image === "costume-change.webp") return costumeChangeUrl;
   throw new Error("Unknown builtin atlas");
 }

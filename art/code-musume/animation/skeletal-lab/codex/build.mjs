@@ -17,6 +17,7 @@ export const out = join(
   full ? "codex-round2" : first ? "codex-round1" : "codex-v1",
 );
 const builtin = join(root, "apps/pet/assets/builtin");
+const original = join(builtin, "../codex-original");
 const text = (f) => readFileSync(join(here, f), "utf8");
 const url = (f) =>
   "data:image/" +
@@ -46,7 +47,7 @@ export function example() {
 function build() {
   mkdirSync(out, { recursive: true });
   const data = fitting ? baseRig() : example();
-  const form = JSON.parse(readFileSync(join(builtin, "musume.json"))).forms.find(
+  const form = JSON.parse(readFileSync(join(original, "musume.json"))).forms.find(
     (f) => f.id === "codex",
   );
   const files = {};
@@ -54,7 +55,7 @@ function build() {
     if (id.startsWith("form-to-") || id.endsWith("-still")) continue;
     if (first && !/^(idle|thinking|working|waiting-permission)(-enter|-exit)?$/.test(id)) continue;
     const file = clip.image ?? form.image;
-    files[file] ??= url(join(builtin, file));
+    files[file] ??= url(join(original, file));
   }
   const lib = [
     "../build/player.js",

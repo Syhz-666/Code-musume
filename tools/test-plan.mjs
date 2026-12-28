@@ -157,7 +157,15 @@ const rules = [
 ];
 // A shared entry point can require broad CI coverage without justifying a local
 // workspace build, an installer check or a desktop run. Keep CI rules intact.
+const codexMotion =
+  /^art\/code-musume\/animation\/skeletal-lab\/codex\/(fitting|garment|performance|timeline)\.mjs$/;
+const codexAssets =
+  /^apps\/pet\/assets\/codex-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/codex\/art\/(gown|armlets|limbs|sleeves|veils)\.png$/;
 const localRules = [
+  [codexMotion, "Codex 礼服与动作播放", "syntax frontend build", "animation"],
+  [codexAssets, "Codex 分层素材与动作时长", "frontend build", "animation"],
+  [/^apps\/pet\/assets\/codex-original\/codex-[\w-]+\.(png|webp)$/, "原版 Codex 逐帧对照素材", ""],
+  [/^tools\/build-(codex|claude)-atlas\.py$/, "离线图集重建，按需复核换装素材", ""],
   [
     /^apps\/pet\/assets\/homewear-original\/(musume\.json|[\w-]+\.png)$/,
     "旧睡衣对照素材",
@@ -204,6 +212,8 @@ const windowTargets = [
     "character/rig",
   ],
   [/^apps\/pet\/assets\/builtin\/(codex-.*\.(png|webp)|costume-change\.webp)$/, "animation/codex"],
+  [codexMotion, "animation/codex"],
+  [codexAssets, "animation/codex"],
   [/^apps\/pet\/assets\/builtin\/claude-.*\.(png|webp)$/, "animation/claude"],
   [/^apps\/pet\/assets\/builtin\/homewear-rig\.png$/, "animation/idle"],
   [/^apps\/pet\/src\/waiting-presentation\.ts$/, "animation/waiting"],

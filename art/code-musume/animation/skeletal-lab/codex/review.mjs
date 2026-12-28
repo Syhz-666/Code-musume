@@ -32,7 +32,7 @@ function prepareReview(fps) {
     view = poseView(screen);
   const frame = canvas(w * 2, bar + h),
     g = frame.getContext("2d", { alpha: false });
-  const cam = { x: 0, y: 365, zoom: 2 };
+  const cam = codexCamera(screen.height);
   function heading(label, detail, changed) {
     g.fillStyle = "#e3e9f3";
     g.fillRect(0, 0, 2 * w, bar + h);

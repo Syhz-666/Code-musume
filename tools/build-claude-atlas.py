@@ -359,10 +359,11 @@ def main():
     forms = {form["id"]: form for form in manifest["forms"]}
     neutral = neutral_cell()
     poses = {"claude": neutral}
-    for form_id in ("default", "codex"):
-        page = (BUILTIN.parent / "homewear-original/spritesheet.png"
-                if form_id == "default" else BUILTIN / forms[form_id]["image"])
-        with Image.open(page) as atlas:
+    for form_id, page in {
+        "default": "homewear-original/spritesheet.png",
+        "codex": "codex-original/codex-idle.png",
+    }.items():
+        with Image.open(BUILTIN.parent / page) as atlas:
             poses[form_id] = atlas.crop((0, 0, *CELL)).convert("RGBA")
 
     report = {}

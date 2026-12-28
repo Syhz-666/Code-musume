@@ -131,8 +131,11 @@ export function register() {
       await tab("角色与形态");
       await choose('[data-testid="form-select"]', "");
       await (await browser.$("button=保存角色选择")).click();
-      await pet({ agent: cx, form: "codex", visualForm: "codex" });
-      assert.equal(await browser.execute(() => !!document.querySelector(".rig-pet")), false);
+      await pet({ agent: cx, form: "codex", visualForm: "codex", atlas: "base.rig" });
+      assert.equal(
+        await browser.execute(() => document.querySelector(".rig-pet")?.dataset.outfit),
+        "codex",
+      );
     }
   });
   it("[character/preview] manually previews all eight states without overriding real work in either renderer", async () => {

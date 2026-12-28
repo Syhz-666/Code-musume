@@ -1,5 +1,9 @@
-// The comparison and export clock is the approved Codex atlas clock.
-// The shared player still handles interruptions in its own authored time.
+// The studio, fallback sheet and live rig share the recorded change clips' framing.
+export function codexCamera(height) {
+  return { x: 0, y: 365, zoom: height / 790 };
+}
+
+// Keep the approved atlas clock even when no sequence images are packaged.
 export function codexTimeline(base, clips, full = false) {
   const duration = (id) => (clips[id] ? clips[id].frames / clips[id].fps : 0);
   return base.map((spec) => {
@@ -229,6 +233,7 @@ export function fittingPlayer(actor, catalog, makePlayer) {
   });
   return {
     phase: player.phase,
+    repeat: player.repeat,
     get state() {
       return byId(player.state.id);
     },
@@ -257,7 +262,7 @@ export function fittingPlayer(actor, catalog, makePlayer) {
       }
       player.change(id);
     },
-    advance(dt) {
+    advance(dt, holdOnce = false) {
       if (cut) {
         if (cut.held) {
           // The atlas player also allows 80 ms to join a held pose.
@@ -286,7 +291,7 @@ export function fittingPlayer(actor, catalog, makePlayer) {
           dt += gain * Math.min(ramp(cut.elapsed) - ramp(before), left / (1 + gain));
         }
       }
-      player.advance(dt);
+      player.advance(dt, holdOnce);
       if (cut && (player.state.id !== cut.from.id || !player.transitioning)) cut = null;
     },
   };
