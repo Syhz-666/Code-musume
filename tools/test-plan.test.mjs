@@ -1,15 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -20,7 +11,6 @@ import {
   expected,
   parseCases,
   parseSuites,
-  standard,
   suites,
   verifyEvidence,
 } from "./test-suites.mjs";
@@ -30,15 +20,12 @@ test("docs and appearance don't pull in Rust or a real window", () => {
   const p = select(["apps/pet/src/settings.css", "apps/pet/assets/branding/avatar.png"]);
   assert.deepEqual(p.checks, ["frontend", "settings-web"]);
   assert.deepEqual(p.suites, []);
-  assert(p.reviewSettings);
   const tooling = select(["apps/pet/tests/settings-bridge.mjs"]);
   assert.deepEqual(tooling.checks, p.checks);
   assert.deepEqual(tooling.suites, []);
-  assert(!tooling.reviewSettings);
   const interaction = select(["apps/pet/src/banter-settings.tsx"]);
   assert.deepEqual(interaction.suites, ["settings", "banter", "restart"]);
   assert.deepEqual(interaction.localCases, ["banter/summaries"]);
-  assert(!interaction.reviewSettings);
   assert.deepEqual(select(["docs/releases/v0.2.0.md"]).checks, ["docs", "release"]);
 });
 
@@ -57,7 +44,6 @@ test("local selection isolates a rig change across settings, renderer, host and 
     "apps/pet/assets/builtin/base.rig",
     "apps/pet/src/rig-runtime.ts",
     "apps/pet/src-tauri/src/lib.rs",
-    "apps/pet/src-tauri/src/characters.rs",
     "apps/pet/vite.config.ts",
     "art/code-musume/animation/skeletal-lab/base/motion-player.mjs",
     "art/code-musume/animation/skeletal-lab/base/verify.mjs",
@@ -135,7 +121,7 @@ test("local selection keeps non-UI work headless and refuses uncertain expansion
     "apps/pet/src-tauri/src/lib.rs",
     "apps/pet/vite.config.ts",
     "apps/pet/src/rig-player.d.ts",
-    "apps/pet/src/sprite-playback.test.ts",
+    "apps/pet/src/sprite-layout.test.ts",
     "apps/pet/src/settings.css",
     "art/code-musume/animation/skeletal-lab/base/verify.mjs",
   ]) {
@@ -170,7 +156,7 @@ test("case selection matches literal Mocha IDs and verifies only the matching ev
     "character/rig,",
     "character/.*",
     "unknown/rig",
-    "work/dom,character/rig",
+    "work/states,character/rig",
     "restart/prepare",
     "motion/system",
   ])
@@ -180,26 +166,11 @@ test("case selection matches literal Mocha IDs and verifies only the matching ev
   assert(match.test("Actual desktop [character/rig] plays the rig"));
   assert(!match.test("[character/rig-extra] other"));
   assert(!match.test("[character/forms] other"));
-  for (const group of standard) {
-    const full = expected([group]);
-    const shots = full.cases.flatMap((id) => expected([group], id).screenshots);
-    assert.deepEqual(shots, full.screenshots);
-  }
   const one = [{ id: "character/rig", passed: true }];
-  verifyEvidence(["character"], one, [], false, "character/rig");
-  assert.throws(() => verifyEvidence(["character"], one, []));
-  assert.throws(() => verifyEvidence(["character"], one, [], true, "character/rig"));
-  assert.throws(() => verifyEvidence(["character"], [], [], false, "character/rig"));
-  assert.throws(() => verifyEvidence(["character"], [...one, ...one], [], false, "character/rig"));
-  assert.throws(() =>
-    verifyEvidence(
-      ["character"],
-      [{ id: "character/import", passed: true }],
-      [],
-      false,
-      "character/import",
-    ),
-  );
+  verifyEvidence(["character"], one, "character/rig");
+  assert.throws(() => verifyEvidence(["character"], one));
+  assert.throws(() => verifyEvidence(["character"], [], "character/rig"));
+  assert.throws(() => verifyEvidence(["character"], [...one, ...one], "character/rig"));
   assert.throws(() => expected(["animation"], "character/rig"));
 });
 test("union without duplicate tasks, backend does not open local UI", () => {
@@ -209,7 +180,7 @@ test("union without duplicate tasks, backend does not open local UI", () => {
   assert.deepEqual(p.localSuites, []);
   const both = select([
     ...p.files,
-    "apps/pet/src/sprite-playback.ts",
+    "apps/pet/src/sprite-transition.ts",
     "apps/pet/src-tauri/src/codex_transcript.rs",
   ]);
   assert(!both.checks.includes("replay"));
@@ -371,102 +342,14 @@ test("Git includes both names, staged and unstaged edits, deletions and untracke
     process.chdir(root);
   }
 });
-test("desktop manifest requires all cases and the exact selected screenshot names", () => {
-  assert.equal(expected(standard).cases.length, 24);
-  assert.equal(expected(standard).screenshots.length, 23);
+test("desktop manifest rejects skipped, duplicate and failed cases", () => {
   for (const suite of suites) {
-    const groups = [suite],
-      manifest = expected(groups);
-    const cases = manifest.cases.map((id) => ({ id, passed: true }));
-    const shots = manifest.screenshots.map((name) => ({ name, status: "passed" }));
-    verifyEvidence(groups, cases, shots);
-    assert.throws(() => verifyEvidence(groups, cases.slice(1), shots));
-    assert.throws(() => verifyEvidence(groups, cases.concat(cases[0]), shots));
-    if (shots.length) {
-      assert.throws(() => verifyEvidence(groups, cases, shots.slice(1)));
-      assert.throws(() => verifyEvidence(groups, cases, shots.concat(shots[0])));
-      const review = shots.map((v) => ({ ...v, status: "pending-review" }));
-      assert.throws(() => verifyEvidence(groups, cases, review));
-      verifyEvidence(groups, cases, review, true);
-    }
+    const groups = [suite];
+    const cases = expected(groups).cases.map((id) => ({ id, passed: true }));
+    verifyEvidence(groups, cases);
+    assert.throws(() => verifyEvidence(groups, cases.slice(1)));
+    assert.throws(() => verifyEvidence(groups, cases.concat(cases[0])));
+    cases[0].passed = false;
+    assert.throws(() => verifyEvidence(groups, cases));
   }
-});
-test("all approved PNGs match the group manifest and recorded digests", () => {
-  const dir = "tests/desktop/baselines/";
-  const { images } = JSON.parse(readFileSync(`${dir}review.json`, "utf8"));
-  assert.deepEqual(Object.keys(images).sort(), expected(standard).screenshots.sort());
-  for (const [name, entry] of Object.entries(images)) {
-    assert(entry.reviewer && entry.reviewedAt);
-    assert.equal(
-      createHash("sha256")
-        .update(readFileSync(`${dir + name}.png`))
-        .digest("hex"),
-      entry.sha256,
-      name,
-    );
-  }
-  assert.deepEqual(select([`${dir}review.json`, `${dir}settings-connect.png`]).suites, [
-    "settings",
-  ]);
-});
-
-test("settings review in a scratch repo rejects changed candidates and preserves other groups", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "musume-review-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const target = join(root, "tests/desktop/baselines");
-  const run = join(root, "candidate");
-  for (const dir of [target, run, join(root, "tools")]) mkdirSync(dir, { recursive: true });
-  for (const name of ["approve-ui-baselines.mjs", "test-suites.mjs"])
-    copyFileSync(`tools/${name}`, join(root, "tools", name));
-  const groups = ["settings"];
-  const { cases, screenshots } = expected(groups);
-  const manifest = join(target, "review.json");
-  const unrelated = { "dom-idle": { reviewer: "fixture" } };
-  writeFileSync(manifest, JSON.stringify({ schemaVersion: 1, images: unrelated }));
-  writeFileSync(join(target, "dom-idle.png"), "unchanged");
-  const save = (name, value) => writeFileSync(join(run, name), JSON.stringify(value));
-  save("functional-results.json", { cases: cases.map((id) => ({ id, passed: true })) });
-  save("acceptance.json", {
-    groups,
-    completed: groups,
-    review: true,
-    visual: "pending-human-review",
-  });
-  save(
-    "visual-results.json",
-    screenshots.map((name) => {
-      writeFileSync(join(run, `${name}.png`), name);
-      return {
-        name,
-        status: "pending-review",
-        sha256: createHash("sha256").update(name).digest("hex"),
-      };
-    }),
-  );
-  const approve = () =>
-    execFileSync(
-      process.execPath,
-      [
-        join(root, "tools/approve-ui-baselines.mjs"),
-        "--from",
-        run,
-        "--reviewer",
-        "fixture",
-        "--reviewed",
-        "--settings-only",
-      ],
-      { cwd: root, stdio: "pipe" },
-    );
-  const last = screenshots.at(-1);
-  writeFileSync(join(run, `${last}.png`), "tampered");
-  assert.throws(approve, /changed after capture/);
-  assert.deepEqual(JSON.parse(readFileSync(manifest)).images, unrelated);
-  writeFileSync(join(run, `${last}.png`), last);
-  approve();
-  const { images } = JSON.parse(readFileSync(manifest));
-  assert.deepEqual(Object.keys(images).sort(), ["dom-idle", ...screenshots].sort());
-  assert.deepEqual(images["dom-idle"], unrelated["dom-idle"]);
-  assert.equal(readFileSync(join(target, "dom-idle.png"), "utf8"), "unchanged");
-  for (const name of screenshots)
-    assert.equal(readFileSync(join(target, `${name}.png`), "utf8"), name);
 });

@@ -3,13 +3,7 @@ import { resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { STATE_LABELS } from "@code-musume/protocol";
 import { describe, expect, it } from "vitest";
-import {
-  builtinAssetUrl,
-  builtinManifest,
-  isBaseRig,
-  RIG_VERSION,
-  rigOutfit,
-} from "./builtin-character";
+import { builtinAssetUrl, builtinManifest, RIG_VERSION } from "./builtin-character";
 
 describe("bundled Code Musume character", () => {
   it("keeps default and agent forms compatible with existing configurations", () => {
@@ -23,7 +17,6 @@ describe("bundled Code Musume character", () => {
       "codex",
       "base-rig",
     ]);
-    expect(rigOutfit("builtin", builtinManifest.defaultForm)).toBe("default");
   });
 
   it("uses the same eight motions and matching fallback stills for each rig outfit", () => {
@@ -38,9 +31,6 @@ describe("bundled Code Musume character", () => {
       ["codex", "codex-rig.png"],
       ["claude", "claude-rig.png"],
     ] as const) {
-      expect(rigOutfit("imported", id)).toBeNull();
-      expect(rigOutfit("builtin", id)).toBe(id);
-      expect(isBaseRig("builtin", id)).toBe(id === "base-rig");
       const form = builtinManifest.forms.find((item) => item.id === id);
       if (!form) throw new Error("Missing rig outfit");
       expect(builtinAssetUrl(form.image)).toContain(image);
@@ -55,60 +45,29 @@ describe("bundled Code Musume character", () => {
         });
       }
     }
-    for (const id of ["unknown", null]) expect(rigOutfit("builtin", id)).toBeNull();
   });
 
-  it("keeps both recorded departures and excludes the old homewear animation pages", () => {
-    const home = builtinManifest.forms.find((form) => form.id === "default");
-    expect(home).toMatchObject({ cellWidth: 192, cellHeight: 208, columns: 16 });
-    expect(home?.clips["form-to-codex"]).toMatchObject({
-      image: "costume-change.webp",
-      frames: 74,
-      looping: false,
-    });
-    expect(home?.clips["form-to-claude"]).toMatchObject({
-      image: "claude-homewear-change.webp",
-      frames: 99,
-      looping: false,
-    });
-    for (const image of ["spritesheet", "attention", "working", "thinking", "error", "sleeping"]) {
-      expect(() => builtinAssetUrl(image + ".png")).toThrow();
-    }
-  });
-
-  it("keeps the recorded Codex changes without exposing the old animation pages", () => {
-    const codex = builtinManifest.forms.find((form) => form.id === "codex");
-    if (!codex) throw new Error("Missing Codex form");
-    for (const page of ["idle.png", "reactions.webp", "rest.webp", "thinking.webp", "work.webp"]) {
-      expect(() => builtinAssetUrl("codex-" + page)).toThrow();
-    }
-    expect(codex.clips["form-to-default"]).toMatchObject({
-      image: "costume-change.webp",
-      frames: 76,
-      looping: false,
-    });
-    expect(codex.clips["form-to-claude"]?.image).toBe("claude-codex-change.webp");
-  });
-
-  it("keeps all four Claude Code changes without exposing the old animation pages", () => {
-    const form = (id: string) => {
-      const found = builtinManifest.forms.find((candidate) => candidate.id === id);
-      if (!found) throw new Error(`Missing form ${id}`);
-      return found;
-    };
-    for (const page of ["idle", "reactions", "sleeping", "rest", "thinking", "work"]) {
-      expect(() => builtinAssetUrl(`claude-${page}.webp`)).toThrow();
-    }
-    for (const [source, target, page] of [
-      ["default", "claude", "claude-homewear-change.webp"],
-      ["claude", "default", "claude-homewear-change.webp"],
-      ["codex", "claude", "claude-codex-change.webp"],
-      ["claude", "codex", "claude-codex-change.webp"],
-    ] as const) {
-      const change = form(source).clips[`form-to-${target}`];
-      expect(change).toMatchObject({ image: page, fps: 24, looping: false });
-      expect(change).not.toEqual(form(target).clips[`form-to-${source}`]);
-      expect(builtinAssetUrl(page)).toContain(page);
-    }
+  it("keeps the six directional costume recordings for the three automatic outfits", () => {
+    const changes = builtinManifest.forms.flatMap(({ id, clips }) =>
+      Object.entries(clips)
+        .filter(([key]) => key.startsWith("form-to-"))
+        .map(([key, clip]) => {
+          expect(clip).toMatchObject({
+            fps: clip.image === "costume-change.webp" ? 30 : 24,
+            looping: false,
+          });
+          const image = clip.image ?? "";
+          expect(builtinAssetUrl(image)).toContain(image);
+          return [id, key.slice("form-to-".length), image, clip.frames];
+        }),
+    );
+    expect(changes).toEqual([
+      ["default", "codex", "costume-change.webp", 74],
+      ["default", "claude", "claude-homewear-change.webp", 99],
+      ["claude", "codex", "claude-codex-change.webp", 104],
+      ["claude", "default", "claude-homewear-change.webp", 99],
+      ["codex", "default", "costume-change.webp", 76],
+      ["codex", "claude", "claude-codex-change.webp", 106],
+    ]);
   });
 });

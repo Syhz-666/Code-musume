@@ -109,7 +109,7 @@ const rules = [
     "window restart motion",
   ],
   [
-    /^apps\/pet\/src-tauri\/src\/(characters|animation_preview)\.rs$/,
+    /^apps\/pet\/src-tauri\/src\/animation_preview\.rs$/,
     "角色与预览",
     "native",
     "animation character restart",
@@ -149,9 +149,6 @@ const rules = [
     "诊断工具",
     "tools",
   ],
-  [/^tests\/desktop\/baselines\/settings-[\w-]+\.png$/, "设置基准", "frontend", "settings"],
-  [/^tests\/desktop\/baselines\/(pixi-|dom-|both-)/, "状态基准", "frontend", "work"],
-  [/^tests\/desktop\/baselines\/imported-character\.png$/, "导入基准", "frontend", "character"],
   [/^tools\/desktop-cold-start\.mjs$/, "重启检查", "tools", "restart"],
   ...suites.map((s) => [new RegExp(`^tests/desktop/specs/${s}\\.mjs$`), "桌面用例", "tools", s]),
 ];
@@ -230,7 +227,7 @@ const windowTargets = [
   [/^apps\/pet\/assets\/builtin\/claude-.*\.(png|webp)$/, "animation/claude"],
   [/^apps\/pet\/assets\/builtin\/homewear-rig\.png$/, "animation/idle"],
   [/^apps\/pet\/src\/waiting-presentation\.ts$/, "animation/waiting"],
-  [/^apps\/pet\/src\/(sprite-playback|sprite-transition)\.ts$/, "animation/interrupt"],
+  [/^apps\/pet\/src\/sprite-transition\.ts$/, "animation/interrupt"],
   [/^apps\/pet\/src\/settings-guide\.tsx$/, "settings/onboarding"],
   [/^apps\/pet\/src\/(settings-preferences|update-center|uninstall)\.tsx$/, "settings/navigation"],
   [/^apps\/pet\/src\/banter-settings\.tsx$/, "banter/summaries"],
@@ -295,16 +292,7 @@ export function select(files, { full = false, manual, reason, local = false, noU
     for (const s of parseSuites(manual)) desktop.add(s);
     reasons.push("手动指定桌面组");
   }
-  let review = false;
   for (const file of files) {
-    if (
-      file === "tests/desktop/baselines/review.json" &&
-      files.some((path) => /^tests\/desktop\/baselines\/[^/]+\.png$/.test(path))
-    ) {
-      checks.add("tools");
-      reasons.push("审图记录 → 校验全部图片哈希，并按改动的 PNG 选组");
-      continue;
-    }
     const match =
       (focused ? localRules.find(([pattern]) => pattern.test(file)) : undefined) ??
       rules.find(([pattern]) => pattern.test(file));
@@ -329,7 +317,6 @@ export function select(files, { full = false, manual, reason, local = false, noU
       if (task === "syntax") syntaxFiles.push(file);
       checks.add(task);
     }
-    if (ui && tasks.includes("settings-web")) review = true;
     if (groups) for (const s of groups.split(" ")) desktop.add(s);
   }
   if (full) {
@@ -355,11 +342,6 @@ export function select(files, { full = false, manual, reason, local = false, noU
     reviewFiles,
     syntaxFiles,
     deferred: [...deferred],
-    reviewSettings:
-      review &&
-      (focused
-        ? !windows.localCases.includes("settings/navigation")
-        : !active.includes("settings")),
     skipped: [
       ...allChecks.filter((c) => !checks.has(c)),
       ...suites.filter((s) => !active.includes(s)),

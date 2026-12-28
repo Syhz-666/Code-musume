@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { atlasReference } from "../atlas-reference.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../../../..");
@@ -44,17 +44,11 @@ function build() {
       .replace(/^export /gm, "");
     return "const { " + names + " } = (()=>{\n" + code + "\nreturn {" + names + "};})();";
   });
-  // Live interruptions use the actual outgoing atlas player as the reference.
-  const original = ["sprite-layout", "sprite-playback", "sprite-transition"].map((name) =>
-    stripTypeScriptTypes(readFileSync(join(pet, "src", name + ".ts"), "utf8"))
-      .replace('import { spriteFramePosition } from "./sprite-layout";', "")
-      .replace(/^export /gm, ""),
-  );
   const lib = [
     text("../build/player.js"),
     text("../base/material.js"),
     ...runtime,
-    ...original,
+    atlasReference(),
   ].join("\n");
   const html = text("studio.html")
     .replace("/*LIB*/", () => lib.replace(/<\/script/gi, "<\\/script"))

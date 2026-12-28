@@ -32,7 +32,7 @@ axum = "0.8"
 tokio = { version = "1", features = ["net", "sync", "time"] }
 subtle = "2"
 base64 = "0.22"
-image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls"] }
 httpdate = "1"
 fastrand = "2"

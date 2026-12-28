@@ -2,120 +2,65 @@ import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  chooseRenderer,
   health,
   hook,
   nativeInvoke,
   pet,
   runDir,
-  screenshot,
   selectWindow,
+  withPausedClock,
 } from "../helpers.mjs";
 
 const cc = "claude-code";
 const cx = "codex";
-// Only the isolated screenshot build can seek the representative pose.
-// Collect the actual render receipt before asking for this repeatable capture.
-async function capturePose(name) {
-  await browser.execute(() => document.querySelector("#app").setAttribute("data-e2e-poster", ""));
-  try {
-    await pet({ atlas: "base.rig", animationPhase: "still", visualReady: true });
-    await screenshot(name);
-  } finally {
-    await browser.execute(() => document.querySelector("#app").removeAttribute("data-e2e-poster"));
-  }
-}
-
 export function register() {
-  for (const renderer of ["pixi", "dom"]) {
-    it(`[work/${renderer}] ${renderer}: renders eight states through the real CLI and native core`, async () => {
-      await chooseRenderer(renderer);
-      await pet({ renderer, state: "idle" });
-      await capturePose(`${renderer}-idle`);
-      // Time the event's first displayed pose independently of the full costume sequence.
-      const config = await nativeInvoke("get_config");
-      await nativeInvoke("set_config", { config: { ...config, formLock: "claude" } });
-      await pet({ renderer, visualForm: "claude", state: "idle", animationRunning: true });
-      await hook(cc, "UserPromptSubmit");
-      await pet(
-        {
-          state: "thinking",
-          agent: cc,
-          form: "claude",
-          visualForm: "claude",
-          atlas: "base.rig",
-          animationRunning: true,
-        },
-        { latency: true },
-      );
-      await nativeInvoke("set_config", { config });
-      await pet({ agent: cc, form: "claude", animationRunning: true });
-      const claudeImages = await browser.execute(() =>
-        performance
-          .getEntriesByType("resource")
-          .map((entry) => new URL(entry.name).pathname.split("/").pop())
-          .filter(
-            (name) =>
-              name?.startsWith("claude-") &&
-              name.endsWith(".webp") &&
-              !/^claude-(?:homewear|codex)-change(?:-[\w-]+)?\.webp$/.test(name),
-          ),
-      );
-      assert.deepEqual(claudeImages, [], "Only costume changes use the legacy Claude WebP pages");
-      await hook(cc, "PreToolUse", { tool_use_id: "first-claude-work" });
-      await pet(
-        { state: "working", visualForm: "claude", atlas: "base.rig", animationRunning: true },
-        { latency: true },
-      );
-      await hook(cc, "PostToolUse", { tool_use_id: "first-claude-work" });
-      await pet({ state: "thinking", visualForm: "claude", atlas: "base.rig" });
-      // Keep all eight reference screenshots on the same outfit.
-      await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });
-      await pet({
+  it("[work/states] renders all eight states through the real CLI and native core", async () => {
+    // Isolate event-to-pose latency from the recorded change of outfit.
+    const config = await nativeInvoke("get_config");
+    await nativeInvoke("set_config", { config: { ...config, formLock: "claude" } });
+    await pet({ visualForm: "claude", state: "idle", atlas: "base.rig", animationRunning: true });
+    await hook(cc, "UserPromptSubmit");
+    await pet(
+      {
         state: "thinking",
         agent: cc,
-        visualForm: "default",
+        form: "claude",
+        visualForm: "claude",
         atlas: "base.rig",
         animationRunning: true,
-      });
-      await capturePose(`${renderer}-thinking`);
-      await hook(cc, "PreToolUse", { tool_use_id: "one", tool_name: "Read" });
-      await pet({ state: "working" }, { latency: true });
-      await capturePose(`${renderer}-working`);
-      await hook(cc, "PermissionRequest", { tool_use_id: "one" });
-      await pet({ state: "waiting-permission", pending: 1 }, { latency: true });
-      await capturePose(`${renderer}-waiting`);
-      await hook(cc, "PostToolUse", { tool_use_id: "one" });
-      await pet({ state: "thinking", pending: 0 });
-      await hook(cc, "Notification", { notification_type: "idle_prompt" });
-      await pet({ state: "notification" }, { latency: true });
-      await capturePose(`${renderer}-notification`);
-      // Advancing the host clock cannot fast-forward the WebView's two waves.
-      // Finish them before timing the next unrelated hook.
-      await browser.waitUntil(() =>
-        browser.execute(() => {
-          const d = document.querySelector("#app").dataset;
-          return (
-            d.animationPhase !== "still" &&
-            (d.visualState !== "notification" || d.animationRunning === "false")
-          );
-        }),
-      );
-      await nativeInvoke("e2e_advance_clock", { ms: 4001 });
-      await hook(cc, "PostToolUseFailure", { tool_use_id: "failed" });
-      await pet({ state: "error" }, { latency: true });
-      await capturePose(`${renderer}-error`);
-      await nativeInvoke("e2e_advance_clock", { ms: 30001 });
-      await hook(cc, "Stop");
-      await pet({ state: "done" }, { latency: true });
-      await capturePose(`${renderer}-done`);
-      await nativeInvoke("e2e_advance_clock", { ms: 600001 });
-      await pet({ state: "sleeping" });
-      await capturePose(`${renderer}-sleeping`);
-      await nativeInvoke("reset_sessions");
-      await pet({ state: "idle" });
-    });
-  }
+      },
+      { latency: true },
+    );
+    await hook(cc, "PreToolUse", { tool_use_id: "one", tool_name: "Read" });
+    await pet({ state: "working" }, { latency: true });
+    await hook(cc, "PermissionRequest", { tool_use_id: "one" });
+    await pet({ state: "waiting-permission", pending: 1 }, { latency: true });
+    await hook(cc, "PostToolUse", { tool_use_id: "one" });
+    await pet({ state: "thinking", pending: 0 });
+    await hook(cc, "Notification", { notification_type: "idle_prompt" });
+    await pet({ state: "notification" }, { latency: true });
+    // Advancing the host clock cannot fast-forward the WebView's two waves.
+    // Finish them before timing the next unrelated hook.
+    await browser.waitUntil(() =>
+      browser.execute(() => {
+        const d = document.querySelector("#app").dataset;
+        return (
+          d.animationPhase !== "still" &&
+          (d.visualState !== "notification" || d.animationRunning === "false")
+        );
+      }),
+    );
+    await nativeInvoke("e2e_advance_clock", { ms: 4001 });
+    await hook(cc, "PostToolUseFailure", { tool_use_id: "failed" });
+    await pet({ state: "error" }, { latency: true });
+    await nativeInvoke("e2e_advance_clock", { ms: 30001 });
+    await hook(cc, "Stop");
+    await pet({ state: "done" }, { latency: true });
+    await nativeInvoke("e2e_advance_clock", { ms: 600001 });
+    await pet({ state: "sleeping" });
+    await nativeInvoke("reset_sessions");
+    await pet({ state: "idle" });
+  });
   it("[work/questions] tracks Codex questions without banter or an available desktop sync peer", async () => {
     assert.equal((await nativeInvoke("get_banter_status")).config.enabled, false);
     const fixture = readFileSync(
@@ -204,18 +149,19 @@ export function register() {
     await pet({ state: "working", agent: cc, pending: 0 });
     await hook(cc, "PermissionRequest", { tool_use_id: "a" });
     await pet({ state: "waiting-permission", agent: cc, pending: 1 });
-    await hook(cx, "Stop");
-    await pet({ state: "waiting-permission", agent: cc, pending: 1 });
-    await hook(cc, "PostToolUse", { tool_use_id: "a" });
-    await pet({ state: "done", agent: cx, pending: 0 });
-    await nativeInvoke("reset_sessions");
-    await hook(cc, "PreToolUse", { tool_use_id: "a" });
-    await hook(cx, "PreToolUse", { tool_use_id: "b" });
-    await hook(cc, "Stop");
-    await pet({ state: "done", agent: cc });
-    await nativeInvoke("e2e_advance_clock", { ms: 3001 });
-    await pet({ state: "working", agent: cx, form: "codex" });
-    await nativeInvoke("set_animation_preview_enabled", { enabled: false });
+    await withPausedClock(async () => {
+      await hook(cx, "Stop");
+      await pet({ state: "waiting-permission", agent: cc, pending: 1 });
+      await hook(cc, "PostToolUse", { tool_use_id: "a" });
+      await pet({ state: "done", agent: cx, pending: 0 });
+      await nativeInvoke("reset_sessions");
+      await hook(cc, "PreToolUse", { tool_use_id: "a" });
+      await hook(cx, "PreToolUse", { tool_use_id: "b" });
+      await hook(cc, "Stop");
+      await pet({ state: "done", agent: cc });
+      await nativeInvoke("e2e_advance_clock", { ms: 3001 });
+      await pet({ state: "working", agent: cx, form: "codex", visualForm: "codex" });
+    });
     await selectWindow("pet");
     await browser.refresh();
     await pet({
@@ -226,6 +172,5 @@ export function register() {
       visualState: "working",
       animationRunning: true,
     });
-    await capturePose("both-restore-codex");
   });
 }

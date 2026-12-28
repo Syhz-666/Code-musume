@@ -199,7 +199,6 @@ pub struct Position {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 pub struct Config {
     pub schema_version: u32,
-    pub character_id: String,
     pub form_lock: Option<String>,
     pub agent_forms: BTreeMap<String, String>,
     pub ghost: bool,
@@ -240,7 +239,6 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             schema_version: 1,
-            character_id: "builtin".into(),
             form_lock: None,
             agent_forms: BTreeMap::new(),
             ghost: false,
@@ -298,44 +296,6 @@ pub struct RuntimeFile {
     pub started_at: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
-pub struct Clip {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "bindings", ts(optional))]
-    pub image: Option<String>,
-    pub row: u32,
-    #[serde(default)]
-    pub column: u32,
-    pub frames: u32,
-    pub fps: f32,
-    pub looping: bool,
-}
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
-pub struct CharacterForm {
-    pub id: String,
-    pub image: String,
-    pub cell_width: u32,
-    pub cell_height: u32,
-    pub columns: u32,
-    pub clips: BTreeMap<String, Clip>,
-    pub look_rows: bool,
-}
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
-pub struct CharacterManifest {
-    pub schema_version: u32,
-    pub id: String,
-    pub name: String,
-    pub default_form: String,
-    pub agent_forms: BTreeMap<String, String>,
-    pub forms: Vec<CharacterForm>,
-    pub license: Option<String>,
-}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]

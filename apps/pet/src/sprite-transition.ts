@@ -1,4 +1,4 @@
-import type { CharacterForm, Clip } from "@code-musume/protocol";
+import type { CharacterForm, Clip } from "./builtin-character";
 import { spriteFramePosition } from "./sprite-layout";
 
 /** Brief premultiplied blend between poses, shared by Pixi and the DOM renderer. */

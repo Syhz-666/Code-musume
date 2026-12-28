@@ -1,21 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
+import { atlasReference } from "../atlas-reference.mjs";
 import { assemble, fps, recordPairs, reviewTakes, save } from "../base/review.mjs";
 
-// Run the same local atlas sequencer and handoff compositor as the pet.
-// Only the interrupted takes require the runtime player. The complete
-// takes display every cell directly, including the full exits.
 function referencePlayer() {
-  const pet = new URL("../../../../../apps/pet/", import.meta.url);
-  const parts = ["sprite-layout", "sprite-playback", "sprite-transition"].map((name) => {
-    const text = readFileSync(new URL("src/" + name + ".ts", pet), "utf8");
-    return stripTypeScriptTypes(text)
-      .replace('import { spriteFramePosition } from "./sprite-layout";', "")
-      .replace(/^export /gm, "");
-  });
   return (
-    "(()=>{" + parts.join("\n") + "\nwindow.atlasPlayer={SpritePlayback,SpriteTransition};})();"
+    "(()=>{" + atlasReference() + "\nwindow.atlasPlayer={SpritePlayback,SpriteTransition};})();"
   );
 }
 function prepareReview(fps) {

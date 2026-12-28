@@ -1,7 +1,5 @@
-import assert from "node:assert/strict";
 import {
   hook,
-  makeCharacter,
   manualPet,
   nativeInvoke,
   pet,
@@ -22,8 +20,6 @@ describe("Isolated restart setup", () => {
     await selectWindow("settings");
     await nativeInvoke("set_animation_preview_enabled", { enabled: true });
     await nativeInvoke("set_animation_preview_state", { state: "sleeping" });
-    const imported = await nativeInvoke("import_character", { source: makeCharacter() });
-    assert.match(imported.id, /^import-/);
     await nativeInvoke("save_banter", {
       config: {
         enabled: false,

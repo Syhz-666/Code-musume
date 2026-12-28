@@ -1,17 +1,15 @@
-import type { Clip } from "@code-musume/protocol";
-
-export type AnimationPhase = "enter" | "loop" | "exit";
+// The original PNG player is only needed to review archived animation.
 
 /** Presentation-only sequencing. Agent state and preview state stay outside it. */
 export class SpritePlayback {
-  private state = "";
-  private requested = "";
-  private phase: AnimationPhase = "loop";
-  private since = 0;
-  private reverseFrom: number | null = null;
-  private reverseDuration = 0;
-  private generation = 0;
-  private presented: { token: string; index: number } | null = null;
+  state = "";
+  requested = "";
+  phase = "loop";
+  since = 0;
+  reverseFrom = null;
+  reverseDuration = 0;
+  generation = 0;
+  presented = null;
 
   reset() {
     this.state = "";
@@ -20,24 +18,24 @@ export class SpritePlayback {
     this.generation++;
   }
 
-  markPresented(sample: { token: string; index: number }) {
+  markPresented(sample) {
     this.presented = { token: sample.token, index: sample.index };
   }
 
-  private token(key: string) {
+  token(key) {
     return `${this.generation}:${key}`;
   }
 
-  private showed(key: string, index: number) {
+  showed(key, index) {
     return this.presented?.token === this.token(key) && this.presented.index === index;
   }
 
-  private exitLead(sequenced: boolean) {
+  exitLead(sequenced) {
     // Join the held pose before the recorded lowering movement advances.
     return sequenced && this.phase === "exit" && this.reverseFrom === null ? 80 : 0;
   }
 
-  private begin(state: string, now: number, clips: Record<string, Clip>) {
+  begin(state, now, clips) {
     this.state = state;
     this.since = now;
     this.phase = clips[`${state}-enter`] ? "enter" : "loop";
@@ -45,13 +43,7 @@ export class SpritePlayback {
     this.generation++;
   }
 
-  sample(
-    clips: Record<string, Clip>,
-    requested: string,
-    now: number,
-    animate: boolean,
-    sequenced = false,
-  ) {
+  sample(clips, requested, now, animate, sequenced = false) {
     if (!animate) {
       if (this.state !== requested || this.phase !== "loop") this.generation++;
       this.state = this.requested = requested;

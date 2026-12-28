@@ -6,7 +6,6 @@ declare module "virtual:rig-player" {
     total: number;
     enter: number;
     hold: number;
-    poster: number;
     once: boolean;
   }
   export interface Actor {

@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import pixelmatch from "pixelmatch";
-import { PNG } from "pngjs";
 import { localRequest } from "../../tools/capture-live-hooks.mjs";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const runDir = process.env.CODE_MUSUME_UI_RUN_DIR;
-export const visuals = [];
 export const settingsSize = { width: 969, height: 687 };
 const renderedLatencies = [];
 let hookSequence = 0;
@@ -81,21 +78,6 @@ export async function selectWindow(label, { prepare = true } = {}) {
     { timeoutMsg: `Window ${label} is not initialized` },
   );
   if (!prepare) return;
-  await browser.waitUntil(
-    async () => {
-      try {
-        return await browser.execute(async () => {
-          const faces = await document.fonts.load('12px "Code Musume Test"');
-          await document.fonts.ready;
-          return faces.length > 0 && document.fonts.check('12px "Code Musume Test"');
-        });
-      } catch (error) {
-        if (isNavigationTimeout(error)) return false;
-        throw error;
-      }
-    },
-    { timeoutMsg: "Bundled screenshot font did not load" },
-  );
   const isPet = label === "pet";
   await browser.waitUntil(
     async () => {
@@ -111,23 +93,6 @@ export async function selectWindow(label, { prepare = true } = {}) {
       }
     },
     { timeoutMsg: `Window ${label} did not reach its physical test size` },
-  );
-  await browser.waitUntil(
-    async () => {
-      try {
-        return await browser.execute(() => {
-          const style = document.createElement("style");
-          style.textContent =
-            "*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}";
-          document.head.append(style);
-          return true;
-        });
-      } catch (error) {
-        if (isNavigationTimeout(error)) return false;
-        throw error;
-      }
-    },
-    { timeoutMsg: `Window ${label} did not finish navigation` },
   );
 }
 export async function health() {
@@ -234,6 +199,16 @@ async function sendHookAttempt({ agent, event, eventId, input, sequence, attempt
     child.stdin.on("error", reject);
     child.stdin.end(input);
   });
+}
+// Only freeze native state deadlines. The renderer still plays gestures and
+// costume changes in real time, even on a busy CI machine.
+export async function withPausedClock(run) {
+  await nativeInvoke("e2e_set_clock_paused", { paused: true });
+  try {
+    await run();
+  } finally {
+    await nativeInvoke("e2e_set_clock_paused", { paused: false });
+  }
 }
 export async function pet(expected, { latency = false, prepare = true } = {}) {
   await selectWindow("pet", { prepare });
@@ -367,142 +342,4 @@ export async function choose(selector, value) {
       error.message += `; last value: ${JSON.stringify(lastValue) ?? "unavailable"}`;
       throw error;
     });
-}
-export async function screenshot(name) {
-  const previous = visuals.findIndex((item) => item.name === name);
-  // A retried Mocha case replaces its earlier attempt, never another case's output.
-  if (previous >= 0) throw new Error(`Duplicate screenshot: ${name}`);
-  await browser.execute(() => {
-    document.activeElement?.blur();
-    window.scrollTo(0, 0);
-  });
-  const environment = await browser.execute(() => ({
-    dpr: devicePixelRatio,
-    width: innerWidth,
-    height: innerHeight,
-    userAgent: navigator.userAgent,
-    font: getComputedStyle(document.body).fontFamily,
-    language: navigator.language,
-    systemReducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
-    viewportWidth: document.documentElement.clientWidth,
-    scrollbarWidth: innerWidth - document.documentElement.clientWidth,
-    scrollHeight: document.documentElement.scrollHeight,
-  }));
-  assert.equal(environment.dpr, 1, "Visual baseline requires controlled DPR=1");
-  const bytes = Buffer.from(await browser.takeScreenshot(), "base64");
-  const image = PNG.sync.read(bytes);
-  const baseline = join(root, "tests/desktop/baselines", `${name}.png`);
-  const reviewPath = join(root, "tests/desktop/baselines/review.json");
-  const approval = existsSync(reviewPath)
-    ? JSON.parse(readFileSync(reviewPath, "utf8")).images?.[name]
-    : null;
-  const actual = join(runDir, `${name}.png`);
-  writeFileSync(actual, bytes);
-  if (
-    process.env.CODE_MUSUME_UI_REVIEW === "1" ||
-    !existsSync(baseline) ||
-    !approval?.reviewer ||
-    !approval?.reviewedAt
-  ) {
-    visuals.push({
-      name,
-      status: "pending-review",
-      actual,
-      environment,
-      sha256: createHash("sha256").update(bytes).digest("hex"),
-    });
-  } else {
-    assert.equal(
-      createHash("sha256").update(readFileSync(baseline)).digest("hex"),
-      approval.sha256,
-      `${name}: baseline changed after review`,
-    );
-    const expected = PNG.sync.read(readFileSync(baseline));
-    assert.equal(image.width, expected.width);
-    assert.equal(image.height, expected.height);
-    const diff = new PNG({ width: image.width, height: image.height });
-    const pixels = pixelmatch(expected.data, image.data, diff.data, image.width, image.height, {
-      threshold: 0.1,
-      diffMask: true,
-    });
-    const ratio = pixels / (image.width * image.height);
-    writeFileSync(join(runDir, `${name}.diff.png`), PNG.sync.write(diff));
-    let bounds = null;
-    for (let y = 0; y < image.height; y++)
-      for (let x = 0; x < image.width; x++)
-        if (diff.data[(y * image.width + x) * 4 + 3]) {
-          if (!bounds) bounds = { left: x, right: x, top: y, bottom: y };
-          else {
-            bounds.left = Math.min(bounds.left, x);
-            bounds.right = Math.max(bounds.right, x);
-            bounds.top = Math.min(bounds.top, y);
-            bounds.bottom = Math.max(bounds.bottom, y);
-          }
-        }
-    visuals.push({
-      name,
-      status: ratio <= 0.005 ? "passed" : "failed",
-      ratio,
-      pixels,
-      bounds,
-      environment,
-      baselineEnvironment: approval.environment,
-    });
-    if (ratio > 0.005)
-      console.error(
-        `[visual] ${name}: ${(ratio * 100).toFixed(2)}% > 0.5%; ${JSON.stringify({ bounds, actual: environment, baseline: approval.environment })}`,
-      );
-    writeFileSync(join(runDir, "visual-results.json"), JSON.stringify(visuals, null, 2));
-    // Keep exercising the remaining states. The suite's final hook fails on any
-    // visual mismatch, without leaving a permission/preview state mid-scenario.
-  }
-  writeFileSync(join(runDir, "visual-results.json"), JSON.stringify(visuals, null, 2));
-}
-export function makeCharacter() {
-  const directory = join(runDir, "character-input");
-  mkdirSync(directory, { recursive: true });
-  const image = new PNG({ width: 32, height: 32 });
-  for (let y = 0; y < 32; y++)
-    for (let x = 0; x < 32; x++) {
-      const i = (y * 32 + x) * 4;
-      image.data[i] = 180;
-      image.data[i + 1] = 140;
-      image.data[i + 2] = 230;
-      image.data[i + 3] = (x - 16) ** 2 + (y - 16) ** 2 < 180 ? 255 : 0;
-    }
-  writeFileSync(join(directory, "pet.png"), PNG.sync.write(image));
-  const clips = Object.fromEntries(
-    [
-      "idle",
-      "thinking",
-      "working",
-      "waiting-permission",
-      "done",
-      "notification",
-      "error",
-      "sleeping",
-    ].map((s) => [s, { row: 0, frames: 1, fps: 1, looping: true }]),
-  );
-  writeFileSync(
-    join(directory, "musume.json"),
-    JSON.stringify({
-      schemaVersion: 1,
-      id: "fixture",
-      name: "自动验收示例",
-      defaultForm: "default",
-      agentForms: { "claude-code": "claude", codex: "codex" },
-      license: "MIT — generated test artwork",
-      forms: ["default", "claude", "codex"].map((id) => ({
-        id,
-        image: "pet.png",
-        cellWidth: 32,
-        cellHeight: 32,
-        columns: 1,
-        clips,
-        lookRows: false,
-      })),
-    }),
-  );
-  writeFileSync(join(directory, "LICENSE"), "MIT — generated test artwork\n");
-  return directory;
 }

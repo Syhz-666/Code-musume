@@ -114,12 +114,16 @@ try {
       await page.screenshot({ path: join(out, `${name}.png`), animations: "disabled" });
       assert.deepEqual(issues, [], `${name} clipped or covered controls`);
       if (id === "character") {
-        assert.equal(
-          await testId("character-select").locator("option:checked").innerText(),
-          "代码娘",
-        );
+        assert.match(await testId("character-portrait").innerText(), /代码娘/);
         const forms = testId("form-select");
-        const auto = page.locator('select:has(option:text-is("角色包默认"))');
+        assert.deepEqual(await forms.locator("option").allTextContents(), [
+          "自动切换",
+          "居家睡衣",
+          "Claude 形态",
+          "Codex 形态",
+          "基础服装",
+        ]);
+        const auto = page.locator('.wardrobe select:not([data-testid="form-select"])');
         assert.equal(await forms.inputValue(), "");
         assert.equal(await auto.count(), 2);
         for (const name of ["Claude Code 形态", "Codex 桌面 形态"]) {
@@ -128,7 +132,7 @@ try {
           await agent.selectOption({ label: "基础服装" });
           assert.equal(await agent.inputValue(), "base-rig");
         }
-        const save = page.getByRole("button", { name: "保存角色选择" });
+        const save = page.getByRole("button", { name: "保存形态设置" });
         await save.click();
         await page.getByText("设置已保存", { exact: true }).waitFor();
         await forms.selectOption({ label: "基础服装" });

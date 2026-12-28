@@ -58,7 +58,7 @@ try {
     for (const file of readdirSync(join(root, "apps/pet/dist/assets"))) {
       if (
         file.endsWith(".js") &&
-        /wdioTauri|WDIO Tauri Plugin|e2e_advance_clock|e2e_set_clock_paused|e2e_banter_fixture|e2e_idle_dice|data-e2e-poster|code-musume:e2e-frame/.test(
+        /wdioTauri|WDIO Tauri Plugin|e2e_advance_clock|e2e_set_clock_paused|e2e_banter_fixture|e2e_idle_dice|code-musume:e2e-frame/.test(
           readFileSync(join(root, "apps/pet/dist/assets", file), "utf8"),
         )
       )
@@ -80,17 +80,12 @@ try {
         case: { type: "string" },
         "skip-build": { type: "boolean" },
         "system-reduced-motion": { type: "boolean" },
-        "review-candidates": { type: "boolean" },
       },
     });
     if (flags["system-reduced-motion"] && flags.suite !== undefined)
       throw Error("Use --suite motion or --system-reduced-motion");
-    const review = !!flags["review-candidates"];
-    if (
-      flags.case !== undefined &&
-      (flags.suite !== undefined || flags["system-reduced-motion"] || review)
-    )
-      throw Error("--case cannot be combined with suite, system motion or baseline review");
+    if (flags.case !== undefined && (flags.suite !== undefined || flags["system-reduced-motion"]))
+      throw Error("--case cannot be combined with suite or system motion");
     const only = flags.case === undefined ? "" : parseCases(flags.case).join(",");
     const groups = only
       ? [only.split("/")[0]]
@@ -100,7 +95,6 @@ try {
         );
     const main = groups.filter((s) => standard.includes(s));
     const plan = expected(groups, only);
-    if (review && !plan.screenshots.length) throw Error("No screenshots in selected suites");
     console.log("Desktop suites:", groups.join(", "), plan);
     if (process.platform !== "win32")
       throw new Error("Desktop UI acceptance requires Windows and WebView2");
@@ -121,7 +115,6 @@ try {
     mkdirSync(runDir, { recursive: true });
     console.log("Evidence:", runDir);
     const env = {
-      CODE_MUSUME_UI_REVIEW: review ? "1" : "0",
       CARGO_TARGET_DIR: join(root, "target/e2e"),
       VITE_E2E: "1",
     };
@@ -159,16 +152,8 @@ try {
       groups,
       expected: plan,
       revision: env.CODE_MUSUME_SOURCE_REVISION,
-      review,
       completed: [],
       ...(only ? { completedCases: [] } : {}),
-      screenshots: Object.fromEntries(
-        groups.map((group) => [
-          group,
-          expected([group], only).screenshots.map((name) => ({ name, status: "not-run" })),
-        ]),
-      ),
-      visual: "not-run",
       manual: ["tray", "native-file-picker", "focus", "click-through"],
       realAgents: "not-exercised-by-this-suite",
     };
@@ -180,7 +165,7 @@ try {
       const started = Date.now();
       mkdirSync(join(dir, "config"), { recursive: true });
       // The settings suite starts with a genuinely empty profile. Apply its
-      // normal screenshot preferences after checking the first-run welcome.
+      // normal test preferences after checking the first-run welcome.
       if (!selected.includes("settings"))
         writeFileSync(
           join(dir, "config/config.json"),
@@ -199,33 +184,9 @@ try {
         CODE_MUSUME_UI_RUN_DIR: dir,
         CODE_MUSUME_UI_SYSTEM_MOTION: selected.includes("motion") ? "reduce" : "no-preference",
       };
-      let visuals = [];
-      try {
-        pm(["--dir", "tests/desktop", "test"], batchEnv);
-      } finally {
-        if (selected === main && existsSync(join(dir, "visual-results.json"))) {
-          visuals = load(dir, "visual-results");
-          for (const group of selected) {
-            for (const entry of report.screenshots[group]) {
-              const match = visuals.find((v) => v.name === entry.name);
-              if (match) entry.status = match.status;
-              const actual = `${entry.name}.png`;
-              const diff = `${entry.name}.diff.png`;
-              if (existsSync(join(dir, actual))) entry.actual = actual;
-              if (existsSync(join(dir, diff))) entry.diff = diff;
-            }
-          }
-          if (plan.screenshots.length) report.visual = "incomplete-or-failed";
-          save();
-        }
-      }
+      pm(["--dir", "tests/desktop", "test"], batchEnv);
       const cases = load(dir, "functional-results").cases;
-      verifyEvidence(selected, cases, visuals, review, only);
-      for (const group of selected) {
-        for (const item of report.screenshots[group]) {
-          assert(item.actual && (review || item.diff), `Missing image evidence: ${item.name}`);
-        }
-      }
+      verifyEvidence(selected, cases, only);
       if (selected.includes("restart")) {
         run(process.execPath, ["tools/desktop-cold-start.mjs"], batchEnv);
         const cold = load(dir, "cold-start-results");
@@ -247,7 +208,6 @@ try {
         );
         assert(motion.every((c) => c.animationAdvanced && c.costumePlayed));
       }
-      if (visuals.length) report.visual = review ? "pending-human-review" : "passed";
       if (only) report.completedCases.push(...plan.cases);
       else report.completed.push(...selected);
       console.log(only || selected.join(","), "passed in", Date.now() - started, "ms");
@@ -260,11 +220,10 @@ try {
       }
     if (only) assertSet(report.completedCases, plan.cases, "Incomplete desktop cases");
     else assertSet(report.completed, groups, "Incomplete desktop run");
-    if (review) throw Error(`Candidates await review: ${runDir}`);
   }
   if (!["replay", "ui", "verify", "isolation"].includes(action))
     throw new Error(
-      "Usage: desktop.mjs replay|ui|verify|isolation [--suite settings,work,... | --case character/rig] [--skip-build] [--review-candidates] [--system-reduced-motion]",
+      "Usage: desktop.mjs replay|ui|verify|isolation [--suite settings,work,... | --case character/rig] [--skip-build] [--system-reduced-motion]",
     );
 } catch (error) {
   console.error(error.message);

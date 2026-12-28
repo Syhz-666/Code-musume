@@ -76,8 +76,7 @@ export default defineConfig({
             import.meta.url,
           ),
         );
-        const fontStyle = fileURLToPath(new URL("../../tests/desktop/font.css", import.meta.url));
-        return `import ${JSON.stringify(entry.replaceAll("\\", "/"))};import ${JSON.stringify(fontStyle.replaceAll("\\", "/"))};`;
+        return `import ${JSON.stringify(entry.replaceAll("\\", "/"))};`;
       },
     },
   ],

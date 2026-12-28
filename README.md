@@ -20,9 +20,9 @@ Codex 普通启动即可使用。hooks 提供工作状态和当前会话记录�
 
 在设置的「诊断」页刷新事件记录，或运行 `pnpm diagnostics --dev`（开发版）、`pnpm diagnostics`（发布版）。`codexApprovalSync.enabled` 表示旧通道开关，`transport.connectAttempts` 表示连接尝试次数，`sessions` 中的 `questions.blocking` 和 `questions.asynchronous` 分别统计本地同步和异步待答卡片。没有可靠的会话路径或轮次身份时无法识别本地提问。
 
-角色页可选择内置「代码娘」、设置自动形态、导入角色文件夹或 Codex PNG/WebP 图集。兼容 1536×1872(v1) / 1536×2288(v2)。图片 ≤20MiB，导入时只检查素材结构。
+「角色与形态」提供代码娘的基础服装、居家睡衣、Claude 和 Codex 四种形态，共用八个骨架动作。可以锁定形态，也可以为每个助手指定服装。睡衣、Claude 和 Codex 两两之间保留六段换装动画。详见[内置角色素材](apps/pet/assets/builtin/README.md)。
 
-基础服装、居家睡衣、Claude 和 Codex 四种形态共用一套动作骨架。可锁定形态，也可随助手自动切换。睡衣、Claude 和 Codex 之间保留双向换装动画。资源与映射见 [内置角色素材](apps/pet/assets/builtin/README.md)。
+升级时，曾使用外部角色的配置会恢复代码娘的自动切换，保留其他偏好和磁盘上的旧文件。程序只加载随应用打包的素材。
 
 设置 →「角色与形态」提供可开关的 [手动状态预览](docs/手动状态预览-2026-10-26.md)：选择八态、返回最新真实状态；真实工作信息继续更新，重启后保留开关并回到真实状态。
 
@@ -76,7 +76,7 @@ tools/smoke.ps1 验证真实 CLI→HTTP→native 通路，输入为合成样本�
 
 - `pnpm test:replay` 回放工作事件和虚拟时间，失败报告在 .test-artifacts/replay/result.json。
 - `pnpm test:tools`：采集脱敏、关联与转发失败检查。
-- `pnpm test:ui`：独立构建并操作实际桌宠与设置；缺少已审阅截图基准会返回失败，不会自动接受截图。
+- `pnpm test:ui` 在隔离的实际桌宠和设置窗口检查操作、布局和状态联动。截图仅供查看。
 - `pnpm verify:desktop`：现有检查、事件通路、生产依赖隔离与桌面界面验收。
 
 ## 发布 Windows 版本
@@ -93,4 +93,4 @@ tools/smoke.ps1 验证真实 CLI→HTTP→native 通路，输入为合成样本�
 - apps/pet：Tauri 系统宿主与 TS 表现/设置。
 - packages/protocol：生成的前端接口与修订过滤。
 
-当前文档见 docs/README.md，接手入口 HANDOFF.md；2026-10-14 方案为现行，旧方案为历史。代码 MIT，导入素材保持原授权，原创正式素材另行确认。
+当前文档见 docs/README.md，接手入口 HANDOFF.md；2026-10-14 方案为现行，旧方案为历史。代码 MIT，第三方素材保持原授权，原创正式素材另行确认。

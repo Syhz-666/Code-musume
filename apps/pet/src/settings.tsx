@@ -2,7 +2,6 @@ import {
   type Agent,
   type AnimationPreview,
   AnimationPreviewStore,
-  type CharacterManifest,
   type CodexSyncFailure,
   type CodexSyncMetrics,
   type Config,
@@ -16,7 +15,7 @@ import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BanterSettings } from "./banter-settings";
 import { invoke, isTauri, preview, watchAnimationPreview, watchProjection } from "./bridge";
-import { builtinManifest } from "./builtin-character";
+import { builtinForm, builtinManifest } from "./builtin-character";
 import { CharacterPortrait, formName } from "./character-portrait";
 import { AgentMark, Icon } from "./settings-art";
 import { ReplayGuide, SettingsGuide, useGuide } from "./settings-guide";
@@ -27,7 +26,6 @@ import "virtual:desktop-test";
 
 const defaults: Config = {
   schemaVersion: 1,
-  characterId: "builtin",
   formLock: null,
   agentForms: {},
   ghost: false,
@@ -87,15 +85,13 @@ function Settings() {
   const [tab, setTab] = useState<Page>("connect"),
     [scope, setScope] = useState<"user" | "project">("user"),
     [cwd, setCwd] = useState("");
-  const [characters, setCharacters] = useState<CharacterManifest[]>([builtinManifest]),
-    [statuses, setStatuses] = useState<HookStatus[]>([]),
+  const [statuses, setStatuses] = useState<HookStatus[]>([]),
     [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]),
     [codexSync, setCodexSync] = useState<CodexSync | null>(null);
   const [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<InstallPreview | null>(null);
-  const [source, setSource] = useState("");
   const { active: guide, send: guideAction } = useGuide(busy ? [] : statuses, setError);
   const guideRef = useRef<HTMLDivElement>(null);
   const [animationPreview, setAnimationPreview] = useState<AnimationPreview | null>(null);
@@ -124,18 +120,14 @@ function Settings() {
       })
       .catch((e: unknown) => setError(String(e)));
     if (isTauri())
-      void Promise.all([
-        invoke<Config>("get_config"),
-        invoke<CharacterManifest[]>("list_characters"),
-      ])
-        .then(([c, chars]) => {
+      void invoke<Config>("get_config")
+        .then((c) => {
           if (!cancel) {
             setConfig({
               ...c,
               manualAnimationEnabled:
                 previewStore.current.current?.enabled ?? c.manualAnimationEnabled,
             });
-            setCharacters(chars);
           }
         })
         .catch((e: unknown) => setError(String(e)));
@@ -178,19 +170,13 @@ function Settings() {
       window.clearTimeout(timer);
     };
   }, [scope, directory]);
-  const character = characters.find((m) => m.id === config.characterId);
   const portraitId =
     config.formLock ??
     (p.dominantAgent &&
-      (config.agentForms[p.dominantAgent] ?? character?.agentForms[p.dominantAgent])) ??
-    character?.defaultForm;
-  const portrait = character?.forms.find((f) => f.id === portraitId) ?? character?.forms[0];
-  const activeCharacter = characters.find((m) => m.id === p.characterId);
-  const activeForm =
-    activeCharacter?.forms.find((f) => f.id === p.formId) ??
-    activeCharacter?.forms.find((f) => f.id === activeCharacter.defaultForm);
+      (config.agentForms[p.dominantAgent] ?? builtinManifest.agentForms[p.dominantAgent])) ??
+    builtinManifest.defaultForm;
+  const portrait = builtinForm(portraitId);
   const previewState = animationPreview?.enabled ? animationPreview.state : null;
-  const missingPreviewClip = previewState && activeForm && !activeForm.clips[previewState];
   async function task(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -214,7 +200,7 @@ function Settings() {
       setPending(null);
       let target = directory;
       if (target === "") {
-        target = await invoke<string | null>("choose_path", { folder: true });
+        target = await invoke<string | null>("choose_project_directory");
         if (!target) return;
         setCwd(target);
       }
@@ -259,27 +245,13 @@ function Settings() {
       );
     });
   }
-  async function choose(folder: boolean, project = false) {
+  async function chooseProject() {
     await task(async () => {
-      const path = await invoke<string | null>("choose_path", { folder });
+      const path = await invoke<string | null>("choose_project_directory");
       if (path) {
-        if (project) {
-          setPending(null);
-          setCwd(path);
-        } else setSource(path);
+        setPending(null);
+        setCwd(path);
       }
-    });
-  }
-  async function importCharacter() {
-    await task(async () => {
-      const m = await invoke<CharacterManifest>("import_character", { source });
-      setCharacters(await invoke<CharacterManifest[]>("list_characters"));
-      setConfig(
-        await invoke<Config>("set_config", {
-          config: { ...config, characterId: m.id, formLock: null, agentForms: {} },
-        }),
-      );
-      setMessage(`已导入并使用「${m.name}」`);
     });
   }
   return (
@@ -374,7 +346,7 @@ function Settings() {
                   className="secondary"
                   type="button"
                   disabled={busy || !isTauri()}
-                  onClick={() => void choose(true, true)}
+                  onClick={() => void chooseProject()}
                 >
                   选择目录
                 </button>
@@ -503,40 +475,9 @@ function Settings() {
       {tab === "character" && (
         <>
           <section className="panel wardrobe">
-            {character && portrait && (
-              <CharacterPortrait
-                key={`${character.id}:${portrait.id}`}
-                id={character.id}
-                form={portrait}
-              />
-            )}
+            <CharacterPortrait key={portrait.id} form={portrait} />
             <div className="form-grid">
-              <label>
-                角色
-                <select
-                  value={config.characterId}
-                  data-testid="character-select"
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      characterId: e.target.value,
-                      formLock: null,
-                      agentForms: {},
-                    })
-                  }
-                >
-                  {characters.length ? (
-                    characters.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))
-                  ) : (
-                    <option value="builtin">{builtinManifest.name}</option>
-                  )}
-                </select>
-              </label>
-              <label>
+              <label className="wide">
                 形态
                 <select
                   value={config.formLock ?? ""}
@@ -544,9 +485,9 @@ function Settings() {
                   onChange={(e) => setConfig({ ...config, formLock: e.target.value || null })}
                 >
                   <option value="">自动切换</option>
-                  {character?.forms.map((f) => (
+                  {builtinManifest.forms.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {formName(config.characterId, f.id)}
+                      {formName(f.id)}
                     </option>
                   ))}
                 </select>
@@ -564,10 +505,12 @@ function Settings() {
                         setConfig({ ...config, agentForms: forms });
                       }}
                     >
-                      <option value="">角色包默认</option>
-                      {character?.forms.map((f) => (
+                      <option value="">
+                        默认 · {formName(builtinManifest.agentForms[agent]).replace(/ 形态$/, "")}
+                      </option>
+                      {builtinManifest.forms.map((f) => (
                         <option key={f.id} value={f.id}>
-                          {formName(config.characterId, f.id)}
+                          {formName(f.id)}
                         </option>
                       ))}
                     </select>
@@ -575,11 +518,10 @@ function Settings() {
                 ))}
               <div className="save-row">
                 <button type="button" disabled={busy || !isTauri()} onClick={() => void save()}>
-                  保存角色选择
+                  保存形态设置
                 </button>
               </div>
             </div>
-            {character?.license && <p className="hint">{character.license}</p>}
           </section>
           <section className="panel" data-testid="animation-preview-panel">
             <label className="toggle-row">
@@ -655,11 +597,6 @@ function Settings() {
                 <p data-testid="animation-preview-real-state">
                   实时工作状态：{STATE_LABELS[p.state]}
                 </p>
-                {missingPreviewClip && (
-                  <p className="notice" data-testid="animation-preview-missing">
-                    缺少对应素材，当前显示待机。
-                  </p>
-                )}
                 <button
                   type="button"
                   data-testid="animation-preview-return"
@@ -679,46 +616,6 @@ function Settings() {
                 <p className="hint">关闭设置窗口后仍保留手动预览；重启代码娘后自动回到真实状态。</p>
               </div>
             )}
-          </section>
-          <section className="panel">
-            <h3>
-              <Icon name="import" />
-              导入角色
-            </h3>
-            <p>支持角色文件夹和 Codex v1 / v2 图集（PNG、WebP）。导入后会保存到本机。</p>
-            <div className="path-input">
-              <input
-                aria-label="角色来源路径"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                placeholder="选择文件或角色文件夹"
-              />
-              <button
-                className="secondary"
-                type="button"
-                disabled={busy || !isTauri()}
-                onClick={() => void choose(false)}
-              >
-                选择图集
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy || !isTauri()}
-                onClick={() => void choose(true)}
-              >
-                选择文件夹
-              </button>
-            </div>
-            <div className="save-row">
-              <button
-                type="button"
-                disabled={busy || !source || !isTauri()}
-                onClick={() => void importCharacter()}
-              >
-                导入并使用
-              </button>
-            </div>
           </section>
         </>
       )}

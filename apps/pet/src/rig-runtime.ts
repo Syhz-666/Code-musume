@@ -86,7 +86,6 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
     claude: claudeCamera(312),
   }[outfit];
   let requested: DisplayState | undefined;
-  let wasAnimated = false;
   let last = 0;
   return {
     outfit,
@@ -94,14 +93,10 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
     reset() {
       requested = undefined;
     },
-    paint(state: DisplayState, now: number, animate: boolean, manual: boolean) {
+    paint(state: DisplayState, now: number, manual: boolean) {
       if (!gl || gl.isContextLost()) throw new Error("Lost rig rendering context");
-      if (!requested || wasAnimated !== animate || !animate) {
-        if (state !== requested || wasAnimated !== animate) {
-          const clip = catalog.find((item) => item.id === state);
-          if (!clip) throw new Error("Missing motion");
-          player.seek(state, animate ? 0 : clip.poster);
-        }
+      if (!requested) {
+        player.seek(state, 0);
       } else {
         // Advance the pose that was on screen before requesting a new gesture.
         player.repeat(manual && player.state.once && player.state.id === requested);
@@ -110,26 +105,24 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
       }
       requested = state;
       last = now;
-      wasAnimated = animate;
       view.draw(actor, camera);
       const clip = player.state;
-      const frames = animate ? Math.ceil(clip.total * 60) : 1;
+      const frames = Math.ceil(clip.total * 60);
       const ready = clip.id === state && !player.transitioning;
       return {
         state: clip.id,
         ready,
         frames,
         frame: Math.min(frames - 1, Math.floor(player.clock * 60)),
-        phase: !animate
-          ? "still"
-          : clip.id !== state
+        phase:
+          clip.id !== state
             ? "exit"
             : player.clock < clip.enter
               ? "enter"
               : clip.once
                 ? "once"
                 : "loop",
-        running: animate && !(ready && clip.once && !manual && player.clock >= clip.total),
+        running: !(ready && clip.once && !manual && player.clock >= clip.total),
       };
     },
     dispose() {

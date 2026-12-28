@@ -69,7 +69,6 @@ const details = [
     ? [`暂缓开窗，按需选取 ${plan.pendingTargets.join(", ")}`]
     : []),
   `跳过 ${plan.skipped.filter((s) => !deferred.includes(s)).join(", ") || "无"}`,
-  ...(plan.reviewSettings ? ["真实桌面截图待复核。发布前必须通过真实比对。"] : []),
   ...(deferred.length ? [`由 CI 验证完整范围 ${deferred.join(", ")}`] : []),
   ...(!plan.files.length && !plan.checks.length && !plan.suites.length
     ? ["没有发现改动，未执行测试"]

@@ -1,4 +1,3 @@
-import type { CharacterManifest, Clip } from "@code-musume/protocol";
 import versions from "../../../art/code-musume/animation/skeletal-lab/base/versions.json";
 import rigStillsUrl from "../assets/builtin/base-rig.png";
 import claudeCodexChangeUrl from "../assets/builtin/claude-codex-change.webp";
@@ -9,28 +8,40 @@ import costumeChangeUrl from "../assets/builtin/costume-change.webp";
 import homewearUrl from "../assets/builtin/homewear-rig.png";
 import manifest from "../assets/builtin/musume.json";
 
-export const builtinManifest: CharacterManifest = {
+export type Clip = {
+  image?: string;
+  row: number;
+  column: number;
+  frames: number;
+  fps: number;
+  looping: boolean;
+};
+
+export const builtinManifest = {
   ...manifest,
-  forms: manifest.forms.map(({ clips, ...form }) => {
+  forms: manifest.forms.map(({ id, clips, ...form }) => {
+    if (id !== "default" && id !== "claude" && id !== "codex" && id !== "base-rig")
+      throw new Error(`Unknown outfit ${id}`);
     const defined: Record<string, Clip> = {};
     for (const [name, clip] of Object.entries(clips)) {
       if (clip) defined[name] = clip;
     }
-    return { ...form, clips: defined };
+    return { ...form, id, clips: defined } as const;
   }),
 };
 export const RIG_VERSION =
   versions.labels[String(versions.current) as keyof typeof versions.labels];
-export function isBaseRig(characterId: string, formId: string | null) {
-  return characterId === "builtin" && formId === "base-rig";
+export type CharacterForm = (typeof builtinManifest.forms)[number];
+export type RigOutfit = CharacterForm["id"];
+
+export function builtinForm(id: string): CharacterForm {
+  const form =
+    builtinManifest.forms.find((item) => item.id === id) ??
+    builtinManifest.forms.find((item) => item.id === builtinManifest.defaultForm);
+  if (!form) throw new Error("Missing default outfit");
+  return form;
 }
-export type RigOutfit = "base-rig" | "default" | "codex" | "claude";
-export function rigOutfit(characterId: string, formId: string | null): RigOutfit | null {
-  return characterId === "builtin" &&
-    (formId === "base-rig" || formId === "default" || formId === "codex" || formId === "claude")
-    ? formId
-    : null;
-}
+
 export function builtinAssetUrl(image: string) {
   if (image === "homewear-rig.png") return homewearUrl;
   if (image === "base-rig.png") return rigStillsUrl;

@@ -39,7 +39,7 @@ export const config = {
   // execute 脚本超时或控件迟迟不显示；失败位置每次都不同。
   mochaOpts: {
     timeout: 90000,
-    ...(only ? { grep: casePattern(only), retries: 0 } : { retries: 5 }),
+    ...(only ? { grep: casePattern(only), retries: 0 } : { retries: 1 }),
   },
   services: [
     [

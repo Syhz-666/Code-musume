@@ -3,7 +3,6 @@ mod banter_api;
 mod banter_credentials;
 mod banter_diagnostics;
 mod banter_service;
-mod characters;
 mod claude_progress;
 #[cfg(windows)]
 mod codex_approval;
@@ -39,22 +38,6 @@ fn mode() -> &'static str {
     } else {
         "release"
     }
-}
-fn validate_config(c: &Config) -> Result<CharacterManifest, String> {
-    if c.schema_version != 1 || c.agent_forms.len() > 8 {
-        return Err("设置格式无效".into());
-    }
-    let m = characters::load(&c.character_id)?;
-    if c.form_lock
-        .as_ref()
-        .is_some_and(|id| !m.forms.iter().any(|f| &f.id == id))
-        || c.agent_forms
-            .values()
-            .any(|id| !m.forms.iter().any(|f| &f.id == id))
-    {
-        return Err("所选形态不属于当前角色".into());
-    }
-    Ok(m)
 }
 fn open_settings(app: &AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("settings") {
@@ -346,48 +329,12 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 #[tauri::command]
-async fn list_characters() -> Result<Vec<CharacterManifest>, String> {
-    tauri::async_runtime::spawn_blocking(characters::list)
-        .await
-        .map_err(|e| e.to_string())
-}
-#[tauri::command]
-async fn get_character(id: String) -> Result<CharacterManifest, String> {
-    tauri::async_runtime::spawn_blocking(move || characters::load(&id))
-        .await
-        .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn get_character_asset(
-    id: String,
-    form: String,
-    image: Option<String>,
-) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        characters::asset_page(&id, &form, image.as_deref())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn import_character(source: String) -> Result<CharacterManifest, String> {
-    tauri::async_runtime::spawn_blocking(move || characters::import(&PathBuf::from(source)))
-        .await
-        .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn choose_path(app: AppHandle, folder: bool) -> Result<Option<String>, String> {
+async fn choose_project_directory(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let picker = app.dialog().file();
-        let chosen = if folder {
-            picker.blocking_pick_folder()
-        } else {
-            picker
-                .add_filter("角色图集", &["png", "webp"])
-                .blocking_pick_file()
-        };
-        chosen
+        app.dialog()
+            .file()
+            .blocking_pick_folder()
             .map(|p| {
                 p.into_path()
                     .map(|p| p.to_string_lossy().into_owned())
@@ -677,11 +624,7 @@ pub fn run() {
             get_diagnostics,
             get_pipeline_diagnostics,
             reset_sessions,
-            list_characters,
-            get_character,
-            get_character_asset,
-            import_character,
-            choose_path,
+            choose_project_directory,
             report_render_stats,
             report_rendered,
             preview_hooks,

@@ -1,7 +1,6 @@
 import type { DisplayState } from "@code-musume/protocol";
 
 type Pose = {
-  characterId: string;
   formId: string;
   state: DisplayState;
 };
@@ -17,7 +16,7 @@ export class WaitingPresentation {
 
   resolve(next: Pose, now: number, immediate: boolean): Pose {
     const current = this.pose;
-    if (!immediate && current?.characterId === next.characterId) {
+    if (!immediate && current) {
       if (current.state === next.state && current.formId === next.formId) {
         this.pending = undefined;
         return current;

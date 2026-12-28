@@ -145,7 +145,8 @@ export function register(initialConfig) {
           assert.equal(expired.text, null, "Summary survived its expiry");
           await selectWindow("settings");
           await nativeInvoke("e2e_recreate_pet");
-          await pet({ state: "thinking", renderer }, { prepare: false });
+          // A newly created window tries the standard renderer again.
+          await pet({ state: "thinking", renderer: "pixi" }, { prepare: false });
           assert.deepEqual(await nativeInvoke("get_banter_projection"), expired);
           assert.equal(await (await browser.$(".bubble")).getAttribute("data-kind"), "");
         }
