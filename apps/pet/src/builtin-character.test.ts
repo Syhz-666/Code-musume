@@ -36,6 +36,7 @@ describe("bundled Code Musume character", () => {
       ["default", "homewear-rig.png"],
       ["base-rig", "base-rig.png"],
       ["codex", "codex-rig.png"],
+      ["claude", "claude-rig.png"],
     ] as const) {
       expect(rigOutfit("imported", id)).toBeNull();
       expect(rigOutfit("builtin", id)).toBe(id);
@@ -54,7 +55,7 @@ describe("bundled Code Musume character", () => {
         });
       }
     }
-    for (const id of ["claude", null]) expect(rigOutfit("builtin", id)).toBeNull();
+    for (const id of ["unknown", null]) expect(rigOutfit("builtin", id)).toBeNull();
   });
 
   it("keeps both recorded departures and excludes the old homewear animation pages", () => {
@@ -89,20 +90,14 @@ describe("bundled Code Musume character", () => {
     expect(codex.clips["form-to-claude"]?.image).toBe("claude-codex-change.webp");
   });
 
-  it("uses the Claude Code outfit for all eight states and all four costume directions", () => {
+  it("keeps all four Claude Code changes without exposing the old animation pages", () => {
     const form = (id: string) => {
       const found = builtinManifest.forms.find((candidate) => candidate.id === id);
       if (!found) throw new Error(`Missing form ${id}`);
       return found;
     };
-    const claude = form("claude");
-    expect(claude.image).toBe("claude-idle.webp");
-    for (const key of Object.keys(STATE_LABELS)) {
-      expect(claude.clips[key]).toMatchObject({
-        fps: 24,
-        looping: !["done", "notification"].includes(key),
-      });
-      expect(claude.clips[key]?.frames).toBeGreaterThan(1);
+    for (const page of ["idle", "reactions", "sleeping", "rest", "thinking", "work"]) {
+      expect(() => builtinAssetUrl(`claude-${page}.webp`)).toThrow();
     }
     for (const [source, target, page] of [
       ["default", "claude", "claude-homewear-change.webp"],
@@ -113,12 +108,6 @@ describe("bundled Code Musume character", () => {
       const change = form(source).clips[`form-to-${target}`];
       expect(change).toMatchObject({ image: page, fps: 24, looping: false });
       expect(change).not.toEqual(form(target).clips[`form-to-${source}`]);
-      expect(builtinAssetUrl(page)).toContain(page);
-    }
-    for (const [key, clip] of Object.entries(claude.clips)) {
-      if (key.startsWith("form-to-")) continue;
-      const page = clip.image ?? claude.image;
-      expect(page).toMatch(/^claude-/);
       expect(builtinAssetUrl(page)).toContain(page);
     }
   });

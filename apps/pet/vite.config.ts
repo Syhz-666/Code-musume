@@ -27,20 +27,24 @@ export default defineConfig({
           },
         );
         // Use the same clip clock as the fitting without shipping the reference atlases.
-        const reference = fileURLToPath(
-          new URL("./assets/codex-original/musume.json", import.meta.url),
-        );
-        this.addWatchFile(reference);
-        const { clips } = JSON.parse(readFileSync(reference, "utf8")).forms[0];
-        const timings = Object.fromEntries(
-          Object.entries<{ frames: number; fps: number }>(clips)
-            .filter(([id]) => !id.endsWith("-still"))
-            .map(([id, { frames, fps }]) => [id, { frames, fps }]),
-        );
+        const timings = (outfit: "codex" | "claude") => {
+          const reference = fileURLToPath(
+            new URL(`./assets/${outfit}-original/musume.json`, import.meta.url),
+          );
+          this.addWatchFile(reference);
+          const { clips } = JSON.parse(readFileSync(reference, "utf8")).forms[0];
+          const clock = Object.fromEntries(
+            Object.entries<{ frames: number; fps: number }>(clips)
+              .filter(([id]) => !id.endsWith("-still") && !id.startsWith("form-to-"))
+              .map(([id, { frames, fps }]) => [id, { frames, fps }]),
+          );
+          return `export const ${outfit}Timings = ${JSON.stringify(clock)};`;
+        };
         return [
           ...source,
           "export { RigPlayer, poseView };",
-          `export const codexTimings = ${JSON.stringify(timings)};`,
+          timings("codex"),
+          timings("claude"),
         ].join("\n");
       },
       generateBundle() {

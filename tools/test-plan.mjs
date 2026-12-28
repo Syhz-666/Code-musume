@@ -161,7 +161,18 @@ const codexMotion =
   /^art\/code-musume\/animation\/skeletal-lab\/codex\/(fitting|garment|performance|timeline)\.mjs$/;
 const codexAssets =
   /^apps\/pet\/assets\/codex-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/codex\/art\/(gown|armlets|limbs|sleeves|veils)\.png$/;
+const claudeMotion =
+  /^art\/code-musume\/animation\/skeletal-lab\/claude\/(garment|performance|timeline)\.mjs$/;
+const claudeAssets =
+  /^apps\/pet\/assets\/claude-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/claude\/art\/(cape|sleeves|turnaround)\.png$/;
 const localRules = [
+  [claudeMotion, "Claude Code 礼裙与动作播放", "syntax frontend build", "animation"],
+  [claudeAssets, "Claude Code 分层素材与动作时长", "frontend build", "animation"],
+  [
+    /^apps\/pet\/assets\/claude-original\/claude-[\w-]+\.webp$/,
+    "原版 Claude Code 逐帧对照素材",
+    "",
+  ],
   [codexMotion, "Codex 礼服与动作播放", "syntax frontend build", "animation"],
   [codexAssets, "Codex 分层素材与动作时长", "frontend build", "animation"],
   [/^apps\/pet\/assets\/codex-original\/codex-[\w-]+\.(png|webp)$/, "原版 Codex 逐帧对照素材", ""],
@@ -214,6 +225,8 @@ const windowTargets = [
   [/^apps\/pet\/assets\/builtin\/(codex-.*\.(png|webp)|costume-change\.webp)$/, "animation/codex"],
   [codexMotion, "animation/codex"],
   [codexAssets, "animation/codex"],
+  [claudeMotion, "animation/claude"],
+  [claudeAssets, "animation/claude"],
   [/^apps\/pet\/assets\/builtin\/claude-.*\.(png|webp)$/, "animation/claude"],
   [/^apps\/pet\/assets\/builtin\/homewear-rig\.png$/, "animation/idle"],
   [/^apps\/pet\/src\/waiting-presentation\.ts$/, "animation/waiting"],

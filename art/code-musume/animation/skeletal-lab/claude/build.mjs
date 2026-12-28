@@ -7,19 +7,20 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../../../..");
 const pet = join(root, "apps/pet");
 const builtin = join(pet, "assets/builtin");
+const archive = join(pet, "assets/claude-original");
 export const out = join(root, "artifacts/design/preprocessed/skeletal-lab/claude-live");
 const raw = (file) => readFileSync(file).toString("base64");
 const png = (path) => "data:image/png;base64," + raw(join(here, path));
 const text = (file) => readFileSync(join(here, file), "utf8");
 
 function build() {
-  const { forms } = JSON.parse(readFileSync(join(builtin, "musume.json")));
+  const { forms } = JSON.parse(readFileSync(join(archive, "musume.json")));
   const source = forms.find((s) => s.id === "claude");
   const files = {};
   for (const [id, clip] of Object.entries(source.clips)) {
     if (id.startsWith("form-to-") || id.endsWith("-still")) continue;
     const image = clip.image ?? source.image;
-    files[image] ??= "data:image/webp;base64," + raw(join(builtin, image));
+    files[image] ??= "data:image/webp;base64," + raw(join(archive, image));
   }
   const art = {
     torso: png("../base/art/torso.png"),

@@ -25,7 +25,6 @@ function expressions(clip, specs) {
   const sources = {
     happy: [curves("idle"), [3.207, 3.552, 3.748, 4.147]],
     soft: [curves("waiting-permission"), [1.858, 2.19, 2.346, 2.647]],
-    chin: [curves("thinking"), [4.591, 4.93, 5.214, 5.65]],
   };
   function blink(id, kind, windows) {
     const [channels, marks] = sources[kind];
@@ -55,7 +54,6 @@ function expressions(clip, specs) {
     }
   }
   blink("idle", "soft", [[117, 123, 137, 145]]);
-  blink("thinking", "chin", [[58, 62, 66.3, 70.3]]);
   blink("waiting-permission", "soft", [[66, 69.5, 72, 76]]);
   blink("done", "happy", [
     [9, 12, 15, 17.5],
@@ -64,14 +62,9 @@ function expressions(clip, specs) {
   // Keep the upward glance after the relocated blink. Discard the old
   // downward saccade, which used to be hidden by the original eyelid.
   for (const side of [".l", ".r"]) {
-    for (const [id, low, high] of [
-      ["thinking", 4.591, 5.65],
-      ["waiting-permission", 1.858, 2.647],
-    ]) {
-      const iris = clip(id).bones["iris" + side];
-      iris.translate = iris.translate.filter((k) => k.time <= low || k.time >= high);
-      iris.translate.find((k) => k.time === low).curve = [1 / 3, 0, 2 / 3, 1, 1 / 3, 0, 2 / 3, 1];
-    }
+    const iris = clip("waiting-permission").bones[`iris${side}`];
+    iris.translate = iris.translate.filter((k) => k.time <= 1.858 || k.time >= 2.647);
+    iris.translate.find((k) => k.time === 1.858).curve = [1 / 3, 0, 2 / 3, 1, 1 / 3, 0, 2 / 3, 1];
   }
   // The hand is moving forward during the half-blink, then rising with
   // the eyes open. Keep the small downward gaze through every keystroke.
@@ -126,7 +119,7 @@ function expressions(clip, specs) {
   for (const k of worry.scalex) k.value[0] += 0.17 * (1 - k.value[0]);
   for (const k of worry.rotate) k.value[0] *= 0.28;
   for (const side of [".r", ".l"]) {
-    for (const k of clip("working").bones["iris" + side].translate)
+    for (const k of clip("working").bones[`iris${side}`].translate)
       k.value[1] += 0.32 * Math.min(0, k.value[1]);
   }
   for (const k of done.bones.smile.scalex) k.value[0] = 1 + 4 * (k.value[0] - 1);
@@ -140,17 +133,14 @@ function expressions(clip, specs) {
   for (const k of clip("sleeping").bones.smile.scalex) k.value[0] **= 2.3;
   for (const k of clip("sleeping").bones.corners.translate)
     k.value[1] -= 4.4 * ease(-k.value[1] / 2.43);
-  for (const id of ["working", "thinking"]) {
-    const { smile, corners } = clip(id).bones;
-    const quiet = id === "thinking";
-    const weight = (k) => clamp(k.value[1] / (quiet ? 0.66 : 3.41));
-    smile.scalex = corners.translate.map((k) => ({
-      time: k.time,
-      value: [1 - (quiet ? 0.5 : 0.24) * weight(k)],
-      curve: k.curve?.slice(4),
-    }));
-    for (const k of corners.translate) k.value[1] = -(quiet ? 5.5 : 3) * weight(k);
-  }
+  const { smile, corners } = clip("working").bones;
+  const weight = (k) => clamp(k.value[1] / 3.41);
+  smile.scalex = corners.translate.map((k) => ({
+    time: k.time,
+    value: [1 - 0.24 * weight(k)],
+    curve: k.curve?.slice(4),
+  }));
+  for (const k of corners.translate) k.value[1] = -3 * weight(k);
 }
 
 // A hand coming towards the camera travels a much shorter distance
@@ -158,16 +148,6 @@ function expressions(clip, specs) {
 // projected lengths for the two links and an independent carpal angle.
 // Rows pair the outward and return keys, then give angles from vertical
 // (positive outwards), upper/forearm length and apparent palm depth.
-const chinLift = [
-  [0.764, 6.644, 20, 32, 46, 0.91, 0.94, 1],
-  [0.832, 6.584, 29, 16, 29, 0.91, 0.68, 0.85],
-  [0.889, 6.537, 35, -27, -8, 0.92, 0.395, 0.64],
-  [0.936, 6.49, 34, -80, -54, 0.92, 0.362, 0.67],
-  [0.981, 6.45, 30, -125, -96, 0.894, 0.535, 0.78],
-  [1.021, 6.414, 24, -149, -121, 0.849, 0.72, 0.9],
-  [1.065, 6.383, 20, -146, -122, 0.76, 0.873, 0.95],
-  [1.099, 6.355, 17, -144, -120, 0.715, 0.955, 1],
-];
 const deskLift = [
   [0.33, 4.756, 24, 35, 49, 0.91, 0.97, 1],
   [0.373, 4.69, 29, 38, 50, 0.92, 0.87, 0.94],
@@ -213,7 +193,7 @@ const strikes = [
   [4.093, -2, -1],
 ];
 
-function projectLift(at, sign, rows) {
+function projectDeskLift(at, sign) {
   // Replace only the approach. Keep the moving contact points, hand
   // attachments, fingering, grip and loop velocities authored on v1.20.
   function replace(track, prop, points, additive = false) {
@@ -221,7 +201,7 @@ function projectLift(at, sign, rows) {
     const changes = new Set();
     for (const [t, v] of points) {
       const i = keys.findIndex((k) => Math.abs(k.time - t) < 0.0005);
-      if (i < 0) throw Error("Missing reach key " + t);
+      if (i < 0) throw Error(`Missing reach key ${t}`);
       keys[i].value[0] = additive ? keys[i].value[0] + v : v;
       changes.add(i);
     }
@@ -273,7 +253,7 @@ function projectLift(at, sign, rows) {
     }
     at(counter).scalex = inv;
   }
-  const keys = rows.flatMap(([a, b, ...values]) => [
+  const keys = deskLift.flatMap(([a, b, ...values]) => [
     [a, ...values],
     [b, ...values],
   ]);
@@ -320,22 +300,20 @@ function projectLift(at, sign, rows) {
       factor * at("palm").scale.find((k) => Math.abs(k.time - t) < 0.0005).value[0],
     ]),
   );
-  if (rows === deskLift) {
-    for (const [id, factor] of [
-      ["forearm", 1],
-      ["elbowRim", 1],
-      ["bend", 0.5],
-      ["inside", 0.5],
-      ["wrist", -0.39],
-      ["carpus", -0.195],
-    ]) {
-      replace(
-        at(id),
-        "rotate",
-        strikes.map(([t, left, right]) => [t, (sign < 0 ? left : -right) * factor]),
-        true,
-      );
-    }
+  for (const [id, factor] of [
+    ["forearm", 1],
+    ["elbowRim", 1],
+    ["bend", 0.5],
+    ["inside", 0.5],
+    ["wrist", -0.39],
+    ["carpus", -0.195],
+  ]) {
+    replace(
+      at(id),
+      "rotate",
+      strikes.map(([t, left, right]) => [t, (sign < 0 ? left : -right) * factor]),
+      true,
+    );
   }
 }
 
@@ -363,7 +341,6 @@ function stance(take, side, sign) {
   const wave = name === "notification" && sign < 0;
   const chest = name === "error" && sign < 0;
   const keys = name === "working";
-  const chin = name === "thinking" && sign < 0;
   const [upper, lower, wrist, projected] = ask
     ? [-13, -2.8, -1, 0.89]
     : wave
@@ -373,12 +350,21 @@ function stance(take, side, sign) {
         : keys
           ? [6 * sign, -17.5 * sign, sign, 0.92]
           : [0, 0, 0, 1];
-  at("clavicle").translate = flat(-2, 6 * sign);
+  // Fade out the dress's standing alignment as the arm bends. The shared
+  // reach then meets the jaw with its authored angles and link lengths.
+  const sharedReach = name === "thinking" && rising;
+  at("clavicle").translate = sharedReach
+    ? bend.map((k) => {
+        const relaxed = 1 - reach(k.time);
+        return { time: k.time, value: [-2 * relaxed, 6 * sign * relaxed] };
+      })
+    : flat(-2, 6 * sign);
   for (const part of ["arm", "upperDepth"]) {
     bones[part + side] ??= {};
     const joint = at(part);
     joint.scalex = (joint.scalex ?? flat(1)).map((k) => {
       const factor = 0.897 + (projected - 0.897) * reach(k.time);
+      if (factor === 1) return k;
       return { ...k, value: [part === "arm" ? k.value[0] * factor : k.value[0] / factor] };
     });
   }
@@ -394,6 +380,7 @@ function stance(take, side, sign) {
     const track = at(joint);
     track.rotate = track.rotate.map((k) => {
       const u = reach(k.time);
+      if (sharedReach && u === 1) return k;
       let angle = k.value[0] + sign * relaxed * (1 - u) + active * u;
       if ((ask || wave) && (joint === "wrist" || joint === "carpus")) {
         // Unfold the fingers while the hand crosses the horizontal.
@@ -415,20 +402,13 @@ function stance(take, side, sign) {
         value: [k.value[0] + shift * sign * reach(k.time)],
       }));
   }
-  if (keys || chin) projectLift(at, sign, keys ? deskLift : chinLift);
+  if (keys) projectDeskLift(at, sign);
   if (ask || wave) {
     at("palm").scale = at("palm").scale.map((k) => ({
       ...k,
       value: [k.value[0], k.value[1] * (1 - (ask ? 0.085 : 0.04) * reach(k.time))],
     }));
   }
-  if (!chin) return;
-  // Leave thumb and index articulation in the shared homewear grip.
-  // Restore the shoulder offset as the fingers meet the jaw.
-  at("clavicle").translate = bend.map((k) => ({
-    time: k.time,
-    value: [-2 * (1 - reach(k.time)), sign * 6 * (1 - reach(k.time))],
-  }));
 }
 
 export function claudePerformance(data, catalog) {
@@ -455,9 +435,11 @@ export function claudePerformance(data, catalog) {
         sleeping: 0.46,
         idle: 0.43,
       }[name] ?? 1;
-    for (const joint of [bones.head, bones.neck, bones.waist, bones.chest]) {
-      const rest = joint.rotate[0].value[0];
-      for (const k of joint.rotate) k.value[0] = rest + weight * (k.value[0] - rest);
+    if (weight !== 1) {
+      for (const joint of [bones.head, bones.neck, bones.waist, bones.chest]) {
+        const rest = joint.rotate[0].value[0];
+        for (const k of joint.rotate) k.value[0] = rest + weight * (k.value[0] - rest);
+      }
     }
     stance(take, ".r", -1);
     stance(take, ".l", 1);
@@ -564,16 +546,6 @@ export function claudePerformance(data, catalog) {
     for (const k of take.bones.waist.scalex) k.value[0] = 1 + (k.value[0] - 1) * factor;
   }
   const ask = clip("waiting-permission");
-  gesture(clip("thinking"), "arm.l", "rotate", [
-    [8, 3.1],
-    [19, 0.1],
-    [33, -2],
-    [52, -2.5],
-    [78, -2.1],
-    [106, -2.5],
-    [119, -2],
-    [129, 3],
-  ]);
   const work = clip("working");
   gesture(work, "chest", "translate", [
     [5, 12],
@@ -686,11 +658,12 @@ export function claudePerformance(data, catalog) {
   // the spring and the separate delayed motion of the tips.
   for (const { bones, name } of data.skeleton.animations) {
     const head = bones.head.rotate;
+    const counter = name === "thinking" ? 0 : 0.68;
     for (const [side, bias] of [
       [".r", -0.65],
       [".l", 6.7],
     ]) {
-      for (const k of bones["hair" + side].rotate) {
+      for (const k of bones[`hair${side}`].rotate) {
         const i = head.findIndex((p) => p.time >= k.time);
         const a = head[i - 1],
           b = head[i];
@@ -698,10 +671,9 @@ export function claudePerformance(data, catalog) {
           i < 1
             ? head[0].value[0]
             : a.value[0] + ((b.value[0] - a.value[0]) * (k.time - a.time)) / (b.time - a.time);
-        const counter = name === "thinking" ? 0.15 : 0.68;
         k.value[0] += bias - counter * (angle - head[0].value[0]);
       }
-      for (const k of bones["hairTip" + side].rotate) k.value[0] += bias;
+      for (const k of bones[`hairTip${side}`].rotate) k.value[0] += bias;
     }
   }
   expressions(clip, specs);

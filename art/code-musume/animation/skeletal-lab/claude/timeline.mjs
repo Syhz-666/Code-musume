@@ -4,23 +4,31 @@ import { fitTimeline } from "../base/retarget.mjs";
 // release. The release may run twice as fast as the loop in the atlas.
 export function claudeTimeline(base, clips) {
   const beats = {
+    // Match the reference with a single clock for the entire shared pose.
+    // Keep the eye and finger tracks together through the blink and release.
     thinking: [
-      [6, 0.663],
-      [9, 0.776],
-      [12, 0.89],
-      [15, 0.988],
-      [18, 1.044],
-      [22, 1.091],
-      [28, 1.135],
+      [4.6, 0.663],
+      [6.8, 0.78],
+      [10.1, 0.89],
+      [14.1, 0.982],
+      [17.8, 1.062],
+      [21.5, 1.105],
+      [26, 1.134],
       [39, 1.198],
-      [119, 6.306],
-      [129, 6.355],
-      [134, 6.398],
-      [138, 6.443],
-      [141, 6.492],
-      [145, 6.566],
-      [149, 6.657],
-      [153, 6.709],
+      [55.6, 1.97],
+      [59.5, 4.591],
+      [62.7, 4.93],
+      [66.3, 5.214],
+      [71.9, 5.65],
+      [87, 5.94],
+      [120, 6.306],
+      [127, 6.355],
+      [132, 6.395],
+      [137.5, 6.449],
+      [143, 6.504],
+      [147, 6.57],
+      [151, 6.657],
+      [154, 6.709],
     ],
     working: [
       [4, 0.23],
@@ -124,8 +132,8 @@ export function claudeTimeline(base, clips) {
   const clocks = new Map();
   for (const { id } of base) {
     const clip = clips[id],
-      entry = clips[id + "-enter"],
-      release = clips[id + "-exit"];
+      entry = clips[`${id}-enter`],
+      release = clips[`${id}-exit`];
     const start = entry?.frames ?? 0,
       end = start + clip.frames;
     const frameTime = (n) =>

@@ -26,8 +26,10 @@ export function register() {
           state: "thinking",
           agent: cc,
           form: "claude",
-          atlas: "claude-thinking.webp",
-          frameCount: 54,
+          visualForm: "claude",
+          atlas: "base.rig",
+          animationPhase: "still",
+          frameCount: 1,
         },
         { latency: true },
       );
@@ -37,18 +39,14 @@ export function register() {
           .map((entry) => new URL(entry.name).pathname.split("/").pop())
           .filter((name) => name?.startsWith("claude-") && name.endsWith(".webp")),
       );
-      assert(claudeImages.some((name) => name.startsWith("claude-thinking")));
-      assert(
-        claudeImages.every((name) => name.startsWith("claude-thinking")),
-        `First Claude frame loaded unrelated artwork: ${claudeImages.join(", ")}`,
-      );
+      assert.deepEqual(claudeImages, [], "Reduced motion must not load recorded Claude animations");
       await hook(cc, "PreToolUse", { tool_use_id: "first-claude-work" });
       await pet(
-        { state: "working", visualForm: "claude", atlas: "claude-work.webp", frameCount: 79 },
+        { state: "working", visualForm: "claude", atlas: "base.rig", frameCount: 1 },
         { latency: true },
       );
       await hook(cc, "PostToolUse", { tool_use_id: "first-claude-work" });
-      await pet({ state: "thinking", visualForm: "claude", atlas: "claude-thinking.webp" });
+      await pet({ state: "thinking", visualForm: "claude", atlas: "base.rig" });
       // Exercise the live homewear rig at its reduced-motion poses.
       const config = await nativeInvoke("get_config");
       await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });

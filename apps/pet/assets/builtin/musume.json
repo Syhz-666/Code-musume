@@ -92,7 +92,7 @@
     },
     {
       "id": "claude",
-      "image": "claude-idle.webp",
+      "image": "claude-rig.png",
       "cellWidth": 192,
       "cellHeight": 208,
       "columns": 16,
@@ -100,160 +100,57 @@
         "idle": {
           "row": 0,
           "column": 0,
-          "frames": 243,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking-enter": {
-          "image": "claude-thinking.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 52,
-          "fps": 24,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "thinking": {
-          "image": "claude-thinking.webp",
-          "row": 3,
-          "column": 4,
-          "frames": 54,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking-exit": {
-          "image": "claude-thinking.webp",
-          "row": 6,
-          "column": 10,
-          "frames": 52,
-          "fps": 48,
-          "looping": false
-        },
-        "working-enter": {
-          "image": "claude-work.webp",
           "row": 0,
-          "column": 0,
-          "frames": 30,
-          "fps": 24,
+          "column": 1,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "working": {
-          "image": "claude-work.webp",
-          "row": 1,
-          "column": 14,
-          "frames": 79,
-          "fps": 24,
-          "looping": true
-        },
-        "working-exit": {
-          "image": "claude-work.webp",
-          "row": 6,
-          "column": 13,
-          "frames": 30,
-          "fps": 48,
-          "looping": false
-        },
-        "waiting-permission-enter": {
-          "image": "claude-work.webp",
-          "row": 8,
-          "column": 11,
-          "frames": 28,
-          "fps": 24,
+          "row": 0,
+          "column": 2,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "waiting-permission": {
-          "image": "claude-work.webp",
-          "row": 10,
-          "column": 7,
-          "frames": 69,
-          "fps": 24,
-          "looping": true
-        },
-        "waiting-permission-exit": {
-          "image": "claude-work.webp",
-          "row": 14,
-          "column": 12,
-          "frames": 28,
-          "fps": 48,
+          "row": 0,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "notification": {
-          "image": "claude-reactions.webp",
           "row": 0,
-          "column": 0,
-          "frames": 76,
-          "fps": 24,
-          "looping": false
-        },
-        "notification-still": {
-          "image": "claude-reactions.webp",
-          "row": 4,
-          "column": 12,
+          "column": 4,
           "frames": 1,
           "fps": 1,
           "looping": false
         },
         "done": {
-          "image": "claude-reactions.webp",
-          "row": 4,
-          "column": 13,
-          "frames": 110,
-          "fps": 24,
-          "looping": false
-        },
-        "done-still": {
-          "image": "claude-reactions.webp",
-          "row": 11,
-          "column": 11,
+          "row": 0,
+          "column": 5,
           "frames": 1,
           "fps": 1,
           "looping": false
         },
-        "error-enter": {
-          "image": "claude-rest.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 50,
-          "fps": 24,
-          "looping": false
-        },
         "error": {
-          "image": "claude-rest.webp",
-          "row": 3,
-          "column": 2,
-          "frames": 41,
-          "fps": 24,
-          "looping": true
-        },
-        "error-exit": {
-          "image": "claude-rest.webp",
-          "row": 5,
-          "column": 11,
-          "frames": 50,
-          "fps": 48,
-          "looping": false
-        },
-        "sleeping-enter": {
-          "image": "claude-sleeping.webp",
           "row": 0,
-          "column": 0,
-          "frames": 63,
-          "fps": 24,
+          "column": 6,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "sleeping": {
-          "image": "claude-sleeping.webp",
-          "row": 3,
-          "column": 15,
-          "frames": 123,
-          "fps": 24,
-          "looping": true
-        },
-        "sleeping-exit": {
-          "image": "claude-sleeping.webp",
-          "row": 11,
-          "column": 10,
-          "frames": 63,
-          "fps": 24,
+          "row": 0,
+          "column": 7,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "form-to-codex": {

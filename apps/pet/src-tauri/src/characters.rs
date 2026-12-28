@@ -242,12 +242,7 @@ pub fn asset_page(id: &str, form: &str, image: Option<&str>) -> Result<String, S
             "claude-homewear-change.webp" => {
                 include_bytes!("../../assets/builtin/claude-homewear-change.webp")
             }
-            "claude-idle.webp" => include_bytes!("../../assets/builtin/claude-idle.webp"),
-            "claude-reactions.webp" => include_bytes!("../../assets/builtin/claude-reactions.webp"),
-            "claude-sleeping.webp" => include_bytes!("../../assets/builtin/claude-sleeping.webp"),
-            "claude-rest.webp" => include_bytes!("../../assets/builtin/claude-rest.webp"),
-            "claude-thinking.webp" => include_bytes!("../../assets/builtin/claude-thinking.webp"),
-            "claude-work.webp" => include_bytes!("../../assets/builtin/claude-work.webp"),
+            "claude-rig.png" => include_bytes!("../../assets/builtin/claude-rig.png"),
             "codex-rig.png" => include_bytes!("../../assets/builtin/codex-rig.png"),
             "costume-change.webp" => include_bytes!("../../assets/builtin/costume-change.webp"),
             _ => return Err("找不到角色图集".into()),
@@ -449,6 +444,9 @@ mod tests {
         let codex_bytes = include_bytes!("../../assets/builtin/codex-rig.png");
         let codex_stills = decode(codex_bytes).unwrap().to_rgba8();
         assert_eq!(codex_stills.dimensions(), (3072, 208));
+        let claude_bytes = include_bytes!("../../assets/builtin/claude-rig.png");
+        let claude_stills = decode(claude_bytes).unwrap().to_rgba8();
+        assert_eq!(claude_stills.dimensions(), (3072, 208));
         let states = [
             "idle",
             "thinking",
@@ -461,9 +459,11 @@ mod tests {
         ];
         let homewear = manifest.forms.iter().find(|f| f.id == "default").unwrap();
         let codex = manifest.forms.iter().find(|f| f.id == "codex").unwrap();
+        let claude = manifest.forms.iter().find(|f| f.id == "claude").unwrap();
         assert_eq!(homewear.image, "homewear-rig.png");
         assert_eq!(codex.image, "codex-rig.png");
-        for form in [homewear, codex] {
+        assert_eq!(claude.image, "claude-rig.png");
+        for form in [homewear, codex, claude] {
             assert_eq!(form.clips.len(), states.len() + 2);
             for (i, state) in states.iter().enumerate() {
                 let clip = &form.clips[*state];
@@ -531,15 +531,14 @@ mod tests {
             }
             frame
         };
-        let claude = manifest
-            .forms
-            .iter()
-            .find(|form| form.id == "claude")
-            .unwrap();
-        assert_eq!(claude.image, "claude-idle.webp");
-        let pages: BTreeMap<_, _> = [codex, claude]
+        assert!(asset_page("builtin", "claude", Some("claude-idle.webp")).is_err());
+        assert_eq!(
+            asset("builtin", "claude").unwrap(),
+            format!("data:image/png;base64,{}", STANDARD.encode(claude_bytes))
+        );
+        let pages: BTreeMap<_, _> = [homewear, codex, claude]
             .into_iter()
-            .flat_map(asset_names)
+            .flat_map(|form| form.clips.values().filter_map(|clip| clip.image.as_deref()))
             .collect::<std::collections::BTreeSet<_>>()
             .into_iter()
             .map(|name| {
@@ -549,21 +548,11 @@ mod tests {
                 (name, page)
             })
             .collect();
-        // The recorded changes retain their original endpoints. Both live
-        // outfits blend into these poses independently of the fallback sheet.
-        let back = &codex.clips["form-to-default"];
-        let poses = BTreeMap::from([
-            ("default", visible_cell(&pages["costume-change.webp"], 0)),
-            (
-                "codex",
-                visible_cell(
-                    &pages["costume-change.webp"],
-                    back.row * codex.columns + back.column,
-                ),
-            ),
-            ("claude", visible_cell(&pages[claude.image.as_str()], 0)),
-        ]);
-        for name in asset_names(claude) {
+        for name in claude
+            .clips
+            .values()
+            .filter_map(|clip| clip.image.as_deref())
+        {
             assert!(
                 asset_page("builtin", "claude", Some(name))
                     .unwrap()
@@ -578,102 +567,20 @@ mod tests {
                 .find(|form| form.id == form_id)
                 .unwrap();
             let clip = &current.clips[key];
-            let page = &pages[clip.image.as_deref().unwrap_or(&current.image)];
+            let page = &pages[clip.image.as_deref().unwrap()];
             let start = clip.row * current.columns + clip.column;
             (
                 visible_cell(page, start),
                 visible_cell(page, start + clip.frames - 1),
             )
         };
-        let claude_pose = &poses["claude"];
-        assert!(bound_clip("claude", "idle") == (claude_pose.clone(), claude_pose.clone()));
-        let idle_page = &pages[claude.image.as_str()];
-        let idle = &claude.clips["idle"];
-        let start = idle.row * claude.columns + idle.column;
-        let last = start + idle.frames - 1;
-        assert_eq!(idle.frames, 243);
-        for (key, count) in [
-            ("idle", 243),
-            ("sleeping-enter", 63),
-            ("sleeping", 123),
-            ("sleeping-exit", 63),
-        ] {
-            let clip = &claude.clips[key];
-            assert_eq!(clip.frames, count);
-            assert_eq!(clip.fps, 24.0);
-            let page = &pages[clip.image.as_deref().unwrap_or(&claude.image)];
-            let first = clip.row * claude.columns + clip.column;
-            let base = visible_cell(page, first);
-            // Hair and clothing must retain silhouette motion outside the face.
-            assert!(
-                (1..count).step_by(5).any(|offset| {
-                    let frame = visible_cell(page, first + offset);
-                    (90..180).any(|y| {
-                        (0..frame.width())
-                            .filter(|&x| {
-                                base.get_pixel(x, y)[3].abs_diff(frame.get_pixel(x, y)[3]) > 80
-                            })
-                            .count()
-                            >= 2
-                    })
-                }),
-                "Claude {key} lost body motion"
-            );
-        }
-        for slot in [start + 1, start + 2, last - 2, last - 1] {
-            let neighbor = visible_cell(idle_page, slot);
-            let (change, samples) = claude_pose
-                .pixels()
-                .zip(neighbor.pixels())
-                .filter(|(a, b)| a[3].max(b[3]) > 5)
-                .fold((0_u64, 0_u64), |(change, samples), (a, b)| {
-                    let rgb = (0..3)
-                        .map(|i| {
-                            let left = u32::from(a[i]) * u32::from(a[3]);
-                            let right = u32::from(b[i]) * u32::from(b[3]);
-                            u64::from(left.abs_diff(right))
-                        })
-                        .sum::<u64>();
-                    let alpha = u64::from(a[3].abs_diff(b[3])) * 255;
-                    (change + rgb + alpha, samples + 4)
-                });
-            let mean = change as f64 / (255 * samples) as f64;
-            assert!(
-                mean < 2.5,
-                "Claude idle frame {slot} flashes at the loop join: {mean}"
-            );
-        }
-        {
-            let form_id = "claude";
-            let pose = claude_pose;
-            for state in [
-                "thinking",
-                "working",
-                "waiting-permission",
-                "error",
-                "sleeping",
-            ] {
-                let (first, last) = bound_clip(form_id, state);
-                assert!(
-                    first == last,
-                    "{form_id} {state} loop must meet at the same pose"
-                );
-                assert!(
-                    bound_clip(form_id, &format!("{state}-enter")) == (pose.clone(), first.clone()),
-                    "{form_id} {state} entry must meet the held pose"
-                );
-                assert!(
-                    bound_clip(form_id, &format!("{state}-exit")) == (first, pose.clone()),
-                    "{form_id} {state} exit must end in idle"
-                );
-            }
-            for state in ["notification", "done"] {
-                assert!(
-                    bound_clip(form_id, state) == (pose.clone(), pose.clone()),
-                    "{form_id} {state} must start and end in idle"
-                );
-            }
-        }
+        // Recorded changes meet at the original neutral poses, which are
+        // independent of each live outfit's fallback stills.
+        let poses = BTreeMap::from([
+            ("default", bound_clip("default", "form-to-codex").0),
+            ("codex", bound_clip("codex", "form-to-default").0),
+            ("claude", bound_clip("claude", "form-to-default").0),
+        ]);
         for source in ["default", "codex", "claude"] {
             for target in ["default", "codex", "claude"]
                 .into_iter()
@@ -691,7 +598,7 @@ mod tests {
                 .unwrap()
                 .starts_with("data:image/webp;base64,")
         );
-        for page in [&image, &codex_stills] {
+        for page in [&image, &codex_stills, &claude_stills] {
             for slot in 8..16 {
                 assert!(cell(page, slot).pixels().all(|pixel| pixel.0 == [0; 4]));
             }

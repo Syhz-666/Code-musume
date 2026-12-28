@@ -1,10 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
-const base = "../../../../../apps/pet/assets/builtin/";
-const archive = "../../../../../apps/pet/assets/homewear-original/";
-const { forms } = JSON.parse(readFileSync(base + "musume.json"));
-const original = JSON.parse(readFileSync(archive + "musume.json")).forms[0];
+const assets = "../../../../../apps/pet/assets/";
 const states = [
   "idle",
   "thinking",
@@ -23,11 +20,10 @@ const w = 192,
   h = 208,
   n = 6;
 const record = {};
-for (const item of forms) {
-  const form = item.id === "default" ? original : item;
-  const dir = item.id === "default" ? archive : base;
-  // Rig posters are derived output, not a reference animation.
-  if (form.id === "base-rig") continue;
+// Use the original sequences for every outfit, never the generated posters.
+for (const outfit of ["homewear", "claude", "codex"]) {
+  const dir = `${assets}${outfit}-original/`;
+  const [form] = JSON.parse(readFileSync(`${dir}musume.json`)).forms;
   const cache = new Map();
   const get = (name, t) => {
     const c = form.clips[name],

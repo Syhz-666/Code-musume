@@ -13,7 +13,9 @@ declare module "virtual:rig-player" {
     data: { catalog: Motion[]; rigVersion: string };
   }
   export const RigPlayer: { loadCharacter(data: unknown): Promise<Actor> };
-  export const codexTimings: Record<string, { frames: number; fps: number }>;
+  export type ClipTimings = Record<string, { frames: number; fps: number }>;
+  export const codexTimings: ClipTimings;
+  export const claudeTimings: ClipTimings;
   export function poseView(canvas: HTMLCanvasElement): {
     draw(actor: Actor, camera: { x: number; y: number; zoom: number }): void;
     dispose(): void;
@@ -40,19 +42,39 @@ declare module "*/homewear/garment.mjs" {
   export function homewearCamera(height: number): { x: number; y: number; zoom: number };
 }
 
-declare module "*/codex/timeline.mjs" {
-  import type { Actor, codexTimings, Motion, makePlayer } from "virtual:rig-player";
-  export function codexCamera(height: number): { x: number; y: number; zoom: number };
-  export function codexTimeline(
-    base: Motion[],
-    timings: typeof codexTimings,
-    full: boolean,
-  ): Motion[];
+declare module "*/base/retarget.mjs" {
+  import type { Actor, Motion, makePlayer } from "virtual:rig-player";
   export function fittingPlayer(
     actor: Actor,
     catalog: Motion[],
     create: typeof makePlayer,
   ): ReturnType<typeof makePlayer>;
+}
+
+declare module "*/claude/garment.mjs" {
+  import type { Actor } from "virtual:rig-player";
+  export function installClaude(
+    data: unknown,
+    images: Record<"dress" | "linen" | "capes", string>,
+  ): void;
+  export function dressClaude(actor: Actor): Actor;
+  export function claudeCamera(height: number): { x: number; y: number; zoom: number };
+}
+
+declare module "*/claude/timeline.mjs" {
+  import type { ClipTimings, Motion } from "virtual:rig-player";
+  export function claudeTimeline(base: Motion[], timings: ClipTimings): Motion[];
+}
+
+declare module "*/claude/performance.mjs" {
+  import type { Motion } from "virtual:rig-player";
+  export function claudePerformance(data: unknown, catalog: Motion[]): void;
+}
+
+declare module "*/codex/timeline.mjs" {
+  import type { ClipTimings, Motion } from "virtual:rig-player";
+  export function codexCamera(height: number): { x: number; y: number; zoom: number };
+  export function codexTimeline(base: Motion[], timings: ClipTimings, full: boolean): Motion[];
 }
 
 declare module "*/codex/fitting.mjs" {

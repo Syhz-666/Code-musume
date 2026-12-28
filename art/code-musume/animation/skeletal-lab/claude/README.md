@@ -1,6 +1,6 @@
 # Claude Code 橙花礼裙
 
-本目录是八态骨骼动画的离线试穿版。左侧按播放时间读取[原版 Claude Code 图集](../../../../../apps/pet/assets/builtin/musume.json)，右侧用共用骨架 v1.20.0 和分件实时绘制。桌宠中的 Claude Code 形态和已有的跨形态换装仍使用原素材。
+桌宠和试穿页共用骨架 v1.20.0、礼裙分件和动作时间轴。试穿页左侧按播放时间读取[原版 Claude Code 图集](../../../../../apps/pet/assets/claude-original/musume.json)，右侧实时绘制八态。桌宠构建只读取原版分段的帧数和帧率。与居家睡衣、Codex 之间的四段换装沿用原片。
 
 ## 实时试穿
 
@@ -23,10 +23,12 @@ node art/code-musume/animation/skeletal-lab/claude/build.mjs
 
 [时间映射](timeline.mjs)按原片的入场、持续、退场分别换算帧率，再把各动作的关键时刻映射到共用骨架。[动作适配](performance.mjs)只修改本形态独立加载的数据。共用的时间换算、抬掌和中断逻辑见 [retarget.mjs](../base/retarget.mjs)。
 
+「思考中」沿用 `base.rig` 的 `thinking` 动作，与基础服装和居家睡衣共用。手从腰前抬到下巴，与原版 Claude Code 图集中朝镜头伸手的路径有区别。礼裙保留八态统一的站姿对齐，屈肘时逐渐解除手臂的站姿偏移。手指、手腕、头部和眼睛沿同一条时间轴运动。泡袖收褶和系带朝向由当前肘腕姿势决定，中途收手也走同一套衣袖变形。
+
 | 动作 | 对照重点 |
 | --- | --- |
 | 陪着你 | 两次呼吸幅度不同，第二次双臂向外舒展 |
-| 思考中 | 抬手托腮、闭眼后略微抬眼，持续时保持指尖接触 |
+| 思考中 | 手经过腰前，系带转向外侧，托腮后略微抬眼再眨眼，持续时保持指尖接触 |
 | 干活中 | 手臂朝前缩短，袖口展开，双手有交替敲击也有同时落指 |
 | 等你处理 | 画面右侧的手翻掌抬起，举手期间完整眨眼 |
 | 有个提醒 | 画面左侧的手挥动两次，手腕换向时披肩仍随上臂 |
@@ -51,5 +53,7 @@ node art/code-musume/animation/skeletal-lab/claude/capture.mjs --film
 | `loops.mp4` | 六个持续动作各播三圈，使用深色背景 |
 | `compare.mp4`、`compare-half.mp4` | 八态加八组中途切换，原速和半速保留相同帧数 |
 | `frames/<片名>/0000.png` | 同一时刻、同一比例的原版与骨架版对照 |
+
+构建试穿页后运行 `node art/code-musume/animation/skeletal-lab/claude/capture.mjs --stills` 可更新设置页和 WebGL 2 不可用时的八态静帧 `apps/pet/assets/builtin/claude-rig.png`。取帧时间与桌宠的「减少动画」一致。
 
 只生成总览和定格图时不加参数。单独重录某段用 `--take working`、`--take working-loop` 或 `--take working-to-done` 等，片名见导出目录内的 `takes.json`。时长不变时，可在单段重录后执行 `--assemble` 更新合并视频和逐帧页。修改分段时长或片段列表后需重新执行 `--film`。

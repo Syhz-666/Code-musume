@@ -1,7 +1,25 @@
-import { codexTimings, type Motion, makePlayer, poseView, RigPlayer } from "virtual:rig-player";
+import {
+  claudeTimings,
+  codexTimings,
+  type Motion,
+  makePlayer,
+  poseView,
+  RigPlayer,
+} from "virtual:rig-player";
 import type { DisplayState } from "@code-musume/protocol";
 import torsoUrl from "../../../art/code-musume/animation/skeletal-lab/base/art/torso.png?url";
+import { fittingPlayer } from "../../../art/code-musume/animation/skeletal-lab/base/retarget.mjs";
 import { installTorso } from "../../../art/code-musume/animation/skeletal-lab/base/torso.mjs";
+import capes from "../../../art/code-musume/animation/skeletal-lab/claude/art/cape.png?url";
+import linen from "../../../art/code-musume/animation/skeletal-lab/claude/art/sleeves.png?url";
+import claudeDress from "../../../art/code-musume/animation/skeletal-lab/claude/art/turnaround.png?url";
+import {
+  claudeCamera,
+  dressClaude,
+  installClaude,
+} from "../../../art/code-musume/animation/skeletal-lab/claude/garment.mjs";
+import { claudePerformance } from "../../../art/code-musume/animation/skeletal-lab/claude/performance.mjs";
+import { claudeTimeline } from "../../../art/code-musume/animation/skeletal-lab/claude/timeline.mjs";
 import armlets from "../../../art/code-musume/animation/skeletal-lab/codex/art/armlets.png?url";
 import gown from "../../../art/code-musume/animation/skeletal-lab/codex/art/gown.png?url";
 import limbs from "../../../art/code-musume/animation/skeletal-lab/codex/art/limbs.png?url";
@@ -15,7 +33,6 @@ import { codexPerformance } from "../../../art/code-musume/animation/skeletal-la
 import {
   codexCamera,
   codexTimeline,
-  fittingPlayer,
 } from "../../../art/code-musume/animation/skeletal-lab/codex/timeline.mjs";
 import pajamasUrl from "../../../art/code-musume/animation/skeletal-lab/homewear/art/pink.png?url";
 import {
@@ -34,20 +51,27 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
   const data = await new Response(stream).json();
   signal.throwIfAborted();
   if (data.rigVersion !== RIG_VERSION) throw new Error("Incompatible rig");
-  const catalog: Motion[] =
-    outfit === "codex" ? codexTimeline(data.catalog, codexTimings, true) : data.catalog;
+  let catalog: Motion[] = data.catalog;
   if (outfit !== "base-rig") installTorso(data, torsoUrl);
-  if (outfit === "default") installGarment(data, pajamasUrl);
-  if (outfit === "codex") {
+  if (outfit === "default") {
+    installGarment(data, pajamasUrl);
+  } else if (outfit === "claude") {
+    catalog = claudeTimeline(data.catalog, claudeTimings);
+    installClaude(data, { dress: claudeDress, linen, capes });
+    claudePerformance(data, catalog);
+  } else if (outfit === "codex") {
+    catalog = codexTimeline(data.catalog, codexTimings, true);
     installFitting(data, { gown, armlets, limbs, sleeves, veils });
     codexPerformance(data, catalog);
   }
   const actor = await RigPlayer.loadCharacter(data);
   signal.throwIfAborted();
   if (outfit === "default") dress(actor);
+  if (outfit === "claude") dressClaude(actor);
+  if (outfit === "codex") fitGarment(actor, catalog);
   const player =
-    outfit === "codex"
-      ? fittingPlayer(fitGarment(actor, catalog), catalog, makePlayer)
+    outfit === "codex" || outfit === "claude"
+      ? fittingPlayer(actor, catalog, makePlayer)
       : makePlayer(actor);
   const canvas = document.createElement("canvas");
   canvas.className = "rig-pet";
@@ -55,12 +79,12 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
   canvas.setAttribute("aria-hidden", "true");
   const view = poseView(canvas);
   const gl = canvas.getContext("webgl2");
-  const camera =
-    outfit === "codex"
-      ? codexCamera(312)
-      : outfit === "default"
-        ? homewearCamera(312)
-        : { x: 0, y: 351, zoom: 312 / 800 };
+  const camera = {
+    "base-rig": { x: 0, y: 351, zoom: 312 / 800 },
+    default: homewearCamera(312),
+    codex: codexCamera(312),
+    claude: claudeCamera(312),
+  }[outfit];
   let requested: DisplayState | undefined;
   let wasAnimated = false;
   let last = 0;

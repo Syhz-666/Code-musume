@@ -1,13 +1,45 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble, fps, recordPairs, reviewTakes, save } from "../base/review.mjs";
 import { out } from "./build.mjs";
 
 const { chromium } = createRequire(import.meta.url)(
   "../../../../../apps/pet/node_modules/playwright-core",
 );
+
+// The settings preview and the WebGL fallback share the live rig's poster times.
+async function exportStills(page, errors) {
+  const dir = fileURLToPath(new URL("../../../../../apps/pet/assets/builtin/", import.meta.url));
+  const { forms } = JSON.parse(readFileSync(join(dir, "musume.json")));
+  const form = forms.find((entry) => entry.id === "claude");
+  if (form?.image !== "claude-rig.png") throw Error("Unexpected Claude outfit");
+  const png = await page.evaluate(({ cellWidth: w, cellHeight: h, columns, clips }) => {
+    const { model, player, catalog } = window.studio;
+    const cell = Object.assign(document.createElement("canvas"), { width: w * 3, height: h * 3 });
+    const sheet = Object.assign(document.createElement("canvas"), {
+      width: columns * w,
+      height: h,
+    });
+    const view = poseView(cell);
+    const ctx = sheet.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    try {
+      for (const spec of catalog) {
+        const clip = clips[spec.id];
+        if (clip.row || clip.frames !== 1 || clip.column >= columns) throw Error("Invalid still");
+        player.seek(spec.id, spec.poster);
+        view.draw(model, claudeCamera(cell.height));
+        ctx.drawImage(cell, clip.column * w, 0, w, h);
+      }
+      return sheet.toDataURL().split(",")[1];
+    } finally {
+      view.dispose();
+    }
+  }, form);
+  if (!errors.length) save(join(dir, form.image), png);
+}
 
 // Interrupt an approach, a held pose, both one-shots and the waking breath.
 // Times are presentation frames. Allow the next take to establish itself.
@@ -185,6 +217,7 @@ if (args.includes("--assemble")) {
     const single = args.includes("--take") ? args[args.indexOf("--take") + 1] : null;
     if (single !== null && !takes.some((t) => t.id === single))
       throw Error("Unknown take " + single);
+    if (args.includes("--stills")) await exportStills(page, errors);
     save(join(out, "overview.png"), await page.evaluate(overview, fps));
     if (!single)
       writeFileSync(join(out, "takes.json"), JSON.stringify({ takes, specs, fps }, null, 2));

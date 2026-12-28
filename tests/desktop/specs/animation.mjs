@@ -328,11 +328,11 @@ export function register(initialConfig) {
       await selectWindow("settings");
       await setRendererConfig(config);
       await pet({ renderer, form: "default", atlas: "base.rig" });
-      for (const [source, target, page, idle] of [
-        ["default", "claude", "claude-homewear-change.webp", "claude-idle.webp"],
-        ["claude", "codex", "claude-codex-change.webp", "base.rig"],
-        ["codex", "claude", "claude-codex-change.webp", "claude-idle.webp"],
-        ["claude", "default", "claude-homewear-change.webp", "base.rig"],
+      for (const [source, target, page] of [
+        ["default", "claude", "claude-homewear-change.webp"],
+        ["claude", "codex", "claude-codex-change.webp"],
+        ["codex", "claude", "claude-codex-change.webp"],
+        ["claude", "default", "claude-homewear-change.webp"],
       ]) {
         await nativeInvoke("set_config", { config: { ...config, formLock: target } });
         await browser.waitUntil(
@@ -348,24 +348,38 @@ export function register(initialConfig) {
           },
           { timeoutMsg: `${renderer}: no dedicated costume animation for ${source} to ${target}` },
         );
-        await pet({ renderer, form: target, atlas: idle });
+        await pet({ renderer, form: target, visualForm: target, atlas: "base.rig" });
       }
       await nativeInvoke("set_config", {
         config: { ...config, formLock: "claude", reducedMotion: true },
       });
-      await pet({ renderer, form: "claude", atlas: "claude-idle.webp", animationRunning: false });
+      await pet({
+        renderer,
+        form: "claude",
+        visualForm: "claude",
+        atlas: "base.rig",
+        animationPhase: "still",
+        animationRunning: false,
+      });
+      assert.deepEqual(
+        await browser.execute(() =>
+          Array.from(document.querySelectorAll(".rig-pet"), (c) => c.dataset.outfit),
+        ),
+        ["claude"],
+      );
+      await browser.saveScreenshot(join(runDir, `claude-idle-${renderer}.png`));
       await nativeInvoke("set_config", { config: { ...config, formLock: "claude" } });
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
-      for (const [state, page] of Object.entries({
-        idle: "idle",
-        thinking: "thinking",
-        working: "work",
-        "waiting-permission": "work",
-        error: "rest",
-        sleeping: "sleeping",
-        notification: "reactions",
-        done: "reactions",
-      })) {
+      for (const state of [
+        "idle",
+        "thinking",
+        "working",
+        "waiting-permission",
+        "notification",
+        "done",
+        "error",
+        "sleeping",
+      ]) {
         await nativeInvoke("set_animation_preview_state", { state });
         await browser.waitUntil(
           async () => {
@@ -373,7 +387,10 @@ export function register(initialConfig) {
             return (
               frame.displayState === state &&
               frame.visualState === state &&
-              frame.atlas === `claude-${page}.webp`
+              frame.visualForm === "claude" &&
+              frame.atlas === "base.rig" &&
+              frame.visualReady === "true" &&
+              frame.animationRunning === "true"
             );
           },
           { timeoutMsg: `${renderer}: wrong Claude Code artwork for ${state}` },

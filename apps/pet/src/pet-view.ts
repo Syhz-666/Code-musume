@@ -455,6 +455,12 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
   if (epoch !== loadEpoch) return;
   let nextRig: Rig | null = null;
   if (wantsRig && selectedForm) {
+    // During a reduced-motion switch the destination poster is already the
+    // requested pose. Paint it now, while the private rig copy is loading.
+    // Keep loadingForm and the epoch so stale loads cannot replace it later.
+    if (previous && !changeClip && reduced()) {
+      presentCharacter(formKey(p), selectedForm, null);
+    }
     const controller = new AbortController();
     rigLoad = controller;
     try {
@@ -471,26 +477,38 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     }
     rigLoad = undefined;
   }
-  const changing = Boolean(previous && changeClip && selectedForm && visible && !reduced());
-  // A recorded change may now have a live actor at both ends. Keep the
-  // source for reversal and install the destination exactly once.
-  if (!changing && (rig || wantsRig)) transition.reset();
-  clearFrames();
-  loadedForm = formKey(p);
   loadingForm = null;
+  const change =
+    changeClip && selectedForm && visible && !reduced()
+      ? { key: changeKey, clip: changeClip }
+      : null;
+  presentCharacter(formKey(p), selectedForm, nextRig, change);
+}
+function presentCharacter(
+  key: string,
+  selectedForm: CharacterForm | null,
+  nextRig: Rig | null,
+  change: { key: string; clip: Clip } | null = null,
+) {
+  const previous = form;
+  // A recorded change may have a live actor at both ends. Keep the source
+  // for reversal and install the destination exactly once.
+  if (!change && (rig || nextRig || rigOutfit(current.characterId, selectedForm?.id ?? null)))
+    transition.reset();
+  clearFrames();
+  loadedForm = key;
   if (previous?.id !== selectedForm?.id) {
     playback.reset();
     poseReady = false;
   }
   form = selectedForm;
-  if (previous && changeClip && changing) {
+  if (previous && change) {
     if (rig) rig.canvas.hidden = true;
     costumeChange = {
       from: previous,
       fromRig: rig,
-      key: changeKey,
-      clip: changeClip,
-      playback: new CostumePlayback(performance.now(), changeClip.frames, changeClip.fps),
+      ...change,
+      playback: new CostumePlayback(performance.now(), change.clip.frames, change.clip.fps),
     };
   } else rig?.dispose();
   rig = nextRig;
@@ -825,8 +843,6 @@ function draw() {
   }
   const action =
     animate && !manualPreviewActive() && elapsed < touchUntil && state === "idle" ? "touch" : state;
-  const sequenced =
-    loadedCharacter === "builtin" && (form.id === "claude" || Boolean(preparingCostume));
   const paintedForm = costumeChange?.from ?? form;
   const requested = preparingCostume ? "idle" : action;
   // Start the clip clock only once its first frame can actually be painted.
@@ -843,7 +859,7 @@ function draw() {
           ready: false,
           transitioning: true,
         }
-      : playback.sample(form.clips, requested, elapsed, animate, sequenced);
+      : playback.sample(form.clips, requested, elapsed, animate);
   if (!sample) return;
   const { clip } = sample;
   const atNeutral = Boolean(
@@ -863,11 +879,12 @@ function draw() {
     elapsed,
     animate,
     config.renderer,
-    sequenced || costumeChange ? 80 : 180,
+    costumeChange || (loadedCharacter === "builtin" && preparingCostume) ? 80 : 180,
   );
   poseReady = sample.ready;
   playbackMoving = sample.transitioning;
   const position = spriteFramePosition(paintedForm.columns, clip, index);
+  const phase = !animate && rigOutfit(current.characterId, paintedForm.id) ? "still" : sample.phase;
   Object.assign(hostNode.dataset, {
     clip: action,
     frame: String(index),
@@ -878,7 +895,7 @@ function draw() {
     systemReducedMotion: String(motion.matches),
     configuredReducedMotion: String(config.reducedMotion),
     segment: sample.key,
-    animationPhase: sample.phase,
+    animationPhase: phase,
     visualState: sample.state,
     visualForm: paintedForm.id,
     visualReady: String(visualReady()),
@@ -932,7 +949,7 @@ function draw() {
   if (costumeChange) costumeChange.playback.markPresented(index);
   else playback.markPresented({ token: sample.token, index });
   if (atNeutral) scheduleCostume();
-  reportFrame(index, clip.frames, clip.fps, state, sample.key, sample.phase);
+  reportFrame(index, clip.frames, clip.fps, state, sample.key, phase);
   if (app) app.ticker.maxFPS = displayFPS();
   submitReceipt();
 }
