@@ -1,3 +1,5 @@
+import { fitGesture, openPalms } from "../base/retarget.mjs";
+
 const lidChannel =
   /^(arc-out|arc-crest|arc-in|lid|lower|lash-depth|wing|glint|canthus|fan|flick|crease|crease-glow)\./;
 
@@ -190,35 +192,7 @@ function fittingEyes(clip, catalog) {
 // beats in this take. Author the turn about the neck, keeping the chin
 // attached. Body keys use the same atlas clock as the face and dress.
 function fittingPoses(clip, catalog, bones) {
-  function gesture(take, bone, channel, keys, index = 0) {
-    const joint = take.bones[bone];
-    const track = joint[channel],
-      neutral = track[0].value;
-    const { rigTime } = catalog.find((s) => s.id === take.name);
-    const points = [
-      [0, neutral[index]],
-      ...keys.map(([n, v]) => [rigTime(n / 60), v]),
-      [take.duration, neutral[index]],
-    ];
-    // Monotone cubics stop at a reversal, not at every drawing.
-    const slopes = points.slice(1).map(([t, v], i) => (v - points[i][1]) / (t - points[i][0]));
-    const speed = points.map((_, i) => {
-      const a = slopes[i - 1],
-        b = slopes[i];
-      return a * b > 0 ? (2 * a * b) / (a + b) : 0;
-    });
-    joint[channel] = points.map(([time, position], i) => {
-      const value = [...neutral];
-      value[index] = position;
-      if (!slopes[i]) return { time, value };
-      const curve = value.flatMap((_, j) =>
-        j === index
-          ? [1 / 3, speed[i] / (3 * slopes[i]), 2 / 3, 1 - speed[i + 1] / (3 * slopes[i])]
-          : [1 / 3, 0, 2 / 3, 1],
-      );
-      return { time, value, curve };
-    });
-  }
+  const gesture = fitGesture(catalog);
   const idle = clip("idle"),
     done = clip("done"),
     error = clip("error");
@@ -438,144 +412,8 @@ function fittingPoses(clip, catalog, bones) {
 // Apply once to a private, unpacked v1.20 instance, before loading it.
 // Retarget the costume's performance without a second rig or baked frames.
 export function codexPerformance(data, fitting = null) {
-  const { animations, skins } = data.skeleton;
-  const skin = skins[0].attachments;
-  const clip = (id) => animations.find((a) => a.name === id);
-  const wave = clip("notification"),
-    ask = clip("waiting-permission");
-  const raise = data.catalog.find((s) => s.id === ask.name);
-  const { enter, hold, total } = raise;
-  const arm =
-    /^(clavicle|fold|arm|upperDepth|deltoid|forearm|elbowRim|bend|inside|depth|carpus|wrist|palm|(?:thumb|index|middle|ring|little)[123])\.[lr]$/;
-  const opposite = (id) => id.replace(/\.[lr](?=-|$)/, (s) => (s === ".l" ? ".r" : ".l"));
-  const channels = (obj, fn) =>
-    Object.fromEntries(Object.entries(obj).map(([id, keys]) => [id, fn(keys, id)]));
-  // Waiting is an open hand beside the shoulder. Use the shared raise through
-  // its first crest and unwind it through the same drawings on release.
-  // A cut must retrace that stretch as well, including the wrist turn.
-  raise.releaseMap = [
-    [0, total],
-    [enter, enter + hold],
-  ];
-  const peak = 0.792;
-  const reverse = (curve) => curve?.map((_, i) => 1 - curve[i + 2 - 4 * Math.floor((i % 4) / 2)]);
-  const stretch = (keys, prop) => {
-    const up = keys.filter((k) => k.time <= peak + 1e-7);
-    const result = up.map((k) => ({ ...k, time: (k.time * enter) / peak }));
-    const discrete = prop === "attachment";
-    for (let i = up.length - 1; i >= (discrete ? 1 : 0); i--) {
-      const time = total - ((total - enter - hold) * up[i].time) / peak;
-      if (discrete) result.push({ time, name: up[i - 1].name });
-      else result.push({ ...up[i], time, curve: reverse(up[i - 1]?.curve) });
-    }
-    return result;
-  };
-  for (const [id, track] of Object.entries(wave.bones)) {
-    if (arm.test(id) && id.endsWith(".l")) ask.bones[id] = channels(track, stretch);
-  }
-  for (const [id, track] of Object.entries(wave.slots)) {
-    if (/^(upper|fore|hand)\.l/.test(id)) ask.slots[id] = channels(track, stretch);
-  }
-  for (const id of ["upper.l", "fore.l"])
-    ask.deform.base[id] = channels(wave.deform.base[id], stretch);
-  // Let the palm relax a little between the lift and the next request.
-  for (const [name, factor] of [
-    ["wrist.l", 1],
-    ["carpus.l", 0.5],
-  ]) {
-    const keys = ask.bones[name].rotate;
-    const i = keys.findIndex((p) => p.time >= enter - 1e-6);
-    const base = keys[i].value[0];
-    keys.splice(
-      i + 1,
-      0,
-      ...[
-        [0.23, -3],
-        [0.53, -1.5],
-        [0.82, -3.4],
-      ].map(([u, v]) => ({
-        time: enter + u * hold,
-        value: [base + factor * v],
-        curve: [0.333, 0, 0.667, 1],
-      })),
-    );
-    keys[i].curve = [0.333, 0, 0.667, 1];
-  }
-  // Mirror arm tracks in local space. Keep the asymmetric dress, hair,
-  // face, torso and lower body in their original orientation.
-  const mirrorTracks = (block, match, transform) => {
-    const entries = Object.entries(block).filter(([id]) => match(id));
-    for (const [id] of entries) delete block[id];
-    for (const [id, track] of entries) block[opposite(id)] = transform(track, id);
-  };
-  mirrorTracks(
-    wave.bones,
-    (id) => arm.test(id),
-    (track) =>
-      channels(track, (keys, prop) =>
-        keys.map((k) => ({
-          ...k,
-          value: k.value.map((v, i) =>
-            prop === "rotate" || (prop === "translate" && i === 1) ? -v : v,
-          ),
-        })),
-      ),
-  );
-  mirrorTracks(
-    wave.slots,
-    (id) => /^(upper|fore|hand)\.[lr]/.test(id),
-    (track, id) => {
-      if (id !== "hand.l") return track;
-      return {
-        attachment: track.attachment.map(({ time, name }) => {
-          const target = opposite(name);
-          if (!skin["hand.r"][target]) {
-            const source = skin["hand.l"][name];
-            skin["hand.r"][target] = {
-              ...source,
-              name: target,
-              weights: source.weights.map((row) =>
-                row.map(([bone, x, y, w]) => [opposite(bone), x, -y, w]),
-              ),
-            };
-          }
-          return { time, name: target };
-        }),
-      };
-    },
-  );
-  // The two upper arms have different numbers of influences at the shoulder.
-  // Match by vertex and local bone, never by a shared flattened array index.
-  const deform = wave.deform.base;
-  mirrorTracks(
-    deform,
-    (id) => /^(upper|fore)\.[lr]$/.test(id),
-    (track, id) => {
-      const to = opposite(id),
-        weights = skin[id][id].weights;
-      let offset = 0;
-      const map = skin[to][to].weights.flatMap((row, j) => {
-        const start = offset;
-        offset += 2 * weights[j].length;
-        return row.map(([bone]) => {
-          const n = weights[j].findIndex(([from]) => opposite(from) === bone);
-          return n < 0 ? -1 : start + 2 * n;
-        });
-      });
-      return {
-        [to]: track[id].map((k) => {
-          const value = new Array(map.length * 2).fill(0);
-          for (let j = 0; j < map.length; j++) {
-            const index = map[j];
-            if (index < 0) continue;
-            value[2 * j] = k.value[index];
-            value[2 * j + 1] = -k.value[index + 1];
-          }
-          return { ...k, value };
-        }),
-      };
-    },
-  );
+  const { animations } = data.skeleton;
+  const { clip, wave, ask } = openPalms(data, 4);
   // Adjust the fitted silhouette once for all takes. Move the shoulder girdle
   // and face together so that the chin contact, eye line and fingers stay paired.
   for (const take of animations) {
@@ -746,26 +584,6 @@ export function codexPerformance(data, fitting = null) {
       }
     }
   }
-  // There are four small outward sweeps in the Codex atlas. Apply the
-  // repeated motion to the right arm only. The head, free hand and face
-  // keep playing once, as does the lift and final release.
-  const finish = 1.586;
-  const sweep = (keys) => {
-    const start = keys.findIndex((k) => k.time === peak);
-    const end = keys.findIndex((k) => k.time === finish);
-    if (start < 0 || end <= start) return keys;
-    const period = (finish - peak) / 4;
-    const repeat = Array.from({ length: 4 }, (_, i) =>
-      keys.slice(start, end).map((k) => ({
-        ...k,
-        time: peak + i * period + (k.time - peak) / 4,
-      })),
-    );
-    return [...keys.slice(0, start), ...repeat.flat(), ...keys.slice(end)];
-  };
-  for (const [id, tracks] of Object.entries(wave.bones))
-    if (arm.test(id) && id.endsWith(".r")) wave.bones[id] = channels(tracks, sweep);
-  for (const id of ["upper.r", "fore.r"]) deform[id] = channels(deform[id], sweep);
   for (const key of wave.bones.head.rotate) {
     const u = Math.max(0, Math.min(1, (key.time - 0.15) / 0.52, (2.31 - key.time) / 0.56));
     key.value[0] += 5 * u * u * (3 - 2 * u);

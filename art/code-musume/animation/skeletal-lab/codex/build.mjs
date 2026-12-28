@@ -61,6 +61,7 @@ function build() {
     "../build/player.js",
     "../base/material.js",
     "../base/motion-player.mjs",
+    "../base/retarget.mjs",
     "performance.mjs",
     "timeline.mjs",
     "garment.mjs",
@@ -72,7 +73,10 @@ function build() {
       const js = text(file);
       if (!file.endsWith(".mjs")) return js;
       return js
-        .replace(/^import \{[^}]+\} from "\.\/garment\.mjs";/m, "")
+        .replace(
+          /^(?:import|export) \{[^}]+\} from "(?:\.\/garment|\.\.\/base\/retarget)\.mjs";/gm,
+          "",
+        )
         .replace(/^export (?=function |const )/gm, "");
     })
     .join("\n");

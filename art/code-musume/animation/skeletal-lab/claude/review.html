@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>橙花礼裙 · 逐帧对照</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f7f4ee;color:#302923;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+  main{max-width:1250px;margin:auto;padding:22px 28px}
+  header,.row,nav,footer,.marks,.links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  header,footer{justify-content:space-between}
+  header{margin-bottom:18px}
+  small{font:600 11px "Segoe UI",sans-serif;color:#9d401f;letter-spacing:2px}
+  h1{margin:2px 0;font-size:24px;letter-spacing:-.5px}
+  a{color:#913e1c;text-underline-offset:4px}
+  .links{gap:16px}
+  aside,.panel{background:#fffdf8;border-radius:14px;border:1px solid #e4dace;overflow:hidden}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:16px;align-items:start}
+  .bar{padding:14px 16px}
+  aside{padding:12px}
+  button{font:inherit;border-radius:8px;border:1px solid #d9cbbf;background:#fffdf9;color:inherit;cursor:pointer;padding:7px 12px}
+  button:hover{background:#f6eee1}
+  button[aria-pressed=true]{color:#903815;background:#fce4cf;border-color:#efb790}
+  button:focus-visible{outline:3px solid #d48758}
+  nav{gap:3px;flex-wrap:nowrap;margin-bottom:10px}
+  nav button{flex:1;padding:7px 4px;font-weight:600;border:0;font-size:13px}
+  nav button[aria-pressed=true],#play{color:white;background:#a94721;border-color:#a94721}
+  #takes{display:grid;gap:4px}
+  #takes button{display:flex;align-items:center;text-align:left;gap:6px;border-color:transparent}
+  #takes button span{font:12px Consolas,monospace;color:#89766c}
+  #takes button span:last-child{margin-left:auto}
+  #play{min-width:70px}
+  .screen{display:grid;place-items:center;background:#e6ebf3;overflow:hidden}
+  .screen.dark{background:#242b38}
+  .screen>*{grid-area:1/1;width:100%;max-height:62vh;object-fit:contain}
+  .actual .screen>*{width:216px;height:165px}
+  .actual .screen{min-height:270px}
+  #slider{flex:1;min-width:96px;cursor:pointer;accent-color:#aa4b22}
+  .track{margin-bottom:12px;flex-wrap:nowrap}
+  output{font:13px Consolas,monospace}
+  .marks{margin-top:10px}
+  .marks button{border:none;background:none;padding:2px;text-decoration:underline;text-underline-offset:3px;font-size:13px;color:#913e1c}
+  #status,footer{font-size:13px;color:#716456;margin-top:12px}
+  #status{border-top:1px solid #ede1d7;padding:12px 4px 4px}
+  @media(min-width:901px) and (max-height:780px){
+    main{padding-block:12px}header{margin-bottom:10px}
+    .bar{padding-block:10px}
+  }
+  @media(max-width:900px){
+    main{padding:12px}
+    .layout{grid-template-columns:1fr;gap:10px}
+    aside{grid-row:1}
+    #takes{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+    #takes.cuts{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+    #takes button{font-size:12px;padding:6px 4px;justify-content:center}
+    #takes span{display:none}
+    .bar{padding:10px}
+    #status{padding:4px 0 0;margin-top:4px}
+    .links{gap:8px;font-size:13px}
+    button{font-size:13px;padding:7px 10px}
+  }
+  @media(max-width:450px){
+    #takes.cuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #takes button{text-align:center;text-wrap:balance}
+    #clock{white-space:nowrap;font-size:11px}
+  }
+</style>
+<main>
+  <header>
+    <div><small>CODE MUSUME　/　CLAUDE CODE</small><h1>橙花礼裙 · 逐帧对照</h1></div>
+    <div class="links">
+      <a href="preview.html">实时试穿</a>
+      <a href="overview.png">八态一览</a>
+      <a href="claude-eight.mp4">八态连播</a>
+      <a href="compare.mp4">含切换</a>
+      <a href="compare-half.mp4">半速</a>
+      <a href="loops.mp4">三圈连播</a>
+    </div>
+  </header>
+  <div class="layout">
+    <section class="panel" id="panel" aria-label="对照播放器">
+      <div class="screen" id="screen">
+        <video id="movie" muted playsinline preload="auto" aria-label="原版和骨骼动画同帧对照"></video>
+        <img id="still" alt="左边原版图集，右边骨骼动画" src="idle.png">
+      </div>
+      <div class="bar">
+        <div class="row track">
+          <input type="range" id="slider" min="0" step="1" value="0" aria-label="选择对照帧">
+          <output id="clock"></output>
+        </div>
+        <div class="row">
+          <button type="button" id="play">播放</button>
+          <button type="button" id="prev">上一帧</button>
+          <button type="button" id="next">下一帧</button>
+          <button type="button" id="slow" aria-pressed="false">半速</button>
+          <button type="button" id="repeat" aria-pressed="false">循环</button>
+          <button type="button" id="actual" aria-pressed="false">桌宠尺寸</button>
+          <a id="png" target="_blank" rel="noreferrer" href="idle.png">查看原尺寸</a>
+        </div>
+        <div class="marks" id="marks"></div>
+      </div>
+    </section>
+    <aside>
+      <nav id="categories" aria-label="片段类型"></nav>
+      <div id="takes"></div>
+      <div id="status"></div>
+    </aside>
+  </div>
+  <footer>
+    <span>空格播放或暂停，左右键逐帧。暂停时读取对应的无损 PNG。</span>
+    <span>60 帧／秒　·　对照帧从 0 开始</span>
+  </footer>
+</main>
+<script>
+  const { takes, specs, fps } = "__FILM__";
+  const $ = id => document.getElementById(id);
+  const movie = $("movie"), still = $("still"), slider = $("slider");
+  const pad = n => String(n).padStart(4,"0");
+  const mode = s => s.loops ? 1 : s.changes ? 2 : 0;
+  const labels = ["完整动作","三圈循环","中途切换"];
+  const details = [
+    "两次呼吸幅度不同。第二次抬肩时，两手向外展开。",
+    "手抬到下巴时留意指尖和袖口。眨眼后视线略微上移。",
+    "手臂向前，袖口露出内衬。两只手交替敲击，收势时手指放松。",
+    "掌心朝前，注意手指和流苏之间的距离。眨眼时手仍然举着。",
+    "抬手后挥两次。注意转腕时袖口和金色系带的朝向。",
+    "点头后睁眼，抬头张嘴笑，笑容中再眨一次眼。",
+    "先收起笑容，再把手放到胸口。留意抬手时肩披和袖口的遮挡。",
+    "双臂收拢，低头闭眼。醒来时先抬头，再慢慢睁眼。"
+  ];
+  const keyFrames = [
+    [["第一次呼吸",148],["闭眼",323],["双手展开",433]],
+    [["翻腕",33],["托腮",82],["眨眼",159],["抬眼",196]],
+    [["抬手",36],["交替敲击",105],["落腕",292]],
+    [["翻掌",36],["举手",66],["眨眼",176]],
+    [["抬手",32],["第一次挥手",60],["第二次挥手",95],["放下",141]],
+    [["点头",39],["张嘴笑",90],["笑眼",141],["收势",206]],
+    [["收起笑容",11],["抬手",28],["手贴胸前",55]],
+    [["闭眼",62],["呼吸",242],["睁眼",572]]
+  ];
+  let take, n=0, serial=0, slow=false;
+  function button(text, action) {
+    const el=document.createElement("button");
+    el.type="button";
+    el.textContent=text;
+    el.onclick=action;
+    return el;
+  }
+  function show(value) {
+    n=Math.min(take.count-1, Math.max(0,Math.round(value)));
+    slider.value=n;
+    $("clock").textContent=(n/fps).toFixed(3)+" s   ·   "+n+" / "+(take.count-1);
+    $("png").href="frames/"+take.id+"/"+pad(n)+".png";
+  }
+  function freeze(value=n) {
+    serial++;
+    movie.pause();
+    show(value);
+    still.src=$("png").href;
+    still.hidden=false;
+    $("play").textContent="播放";
+  }
+  async function toggle() {
+    if(!movie.paused){freeze();return}
+    const token=++serial;
+    if(n===take.count-1)show(0);
+    movie.currentTime=n/fps;
+    movie.playbackRate=slow?0.5:1;
+    try {
+      await movie.play();
+      if(token!==serial)return;
+      still.hidden=true;
+      $("play").textContent="暂停";
+      const tick=(_,frame)=>{
+        if(serial!==token)return;
+        show((frame?.mediaTime ?? movie.currentTime)*fps);
+        if(movie.requestVideoFrameCallback)movie.requestVideoFrameCallback(tick);
+        else requestAnimationFrame(tick);
+      };
+      tick();
+    } catch(err) {
+      if(token===serial){freeze();$("status").textContent="视频无法播放，仍可用方向键逐帧查看。"}
+    }
+  }
+  function choose(selected) {
+    take=selected;
+    const spec=specs[take.i], group=mode(take);
+    [...$("categories").children].forEach((b,i)=>{b.setAttribute("aria-pressed",String(i===group));});
+    $("takes").classList.toggle("cuts",Boolean(take.changes));
+    $("takes").replaceChildren(...takes.filter(t=>mode(t)===group).map((t,i)=>{
+      let label=specs[t.i].label;
+      if(t.changes)label+=" → "+specs[t.changes.at(-1)[1]].label;
+      const b=button(label,()=>choose(t));
+      const num=document.createElement("span"), time=document.createElement("span");
+      num.textContent=String(i+1).padStart(2,"0");
+      time.textContent=(t.count/fps).toFixed(1)+"s";
+      b.prepend(num);b.append(time);
+      b.setAttribute("aria-pressed",String(t===take));
+      return b;
+    }));
+    const marks=[["起始",0]];
+    if(take.changes){
+      for(const [j,i] of take.changes)marks.push(["切到"+specs[i].label,j]);
+      $("status").textContent="两侧同时收到切换请求，各自完成收势。留意切换时手掌、衣袖和表情的连续性。";
+    } else if(take.loops){
+      for(let i=1;i<3;i++)marks.push(["第 "+(i+1)+" 圈接点",Math.ceil(spec.hold*fps*i-1e-8)]);
+      $("status").textContent="只播放持续动作。点击接点后可用方向键前后查看。";
+    } else {
+      marks.push(...keyFrames[take.i]);
+      if(spec.exit)marks.push(["开始收势",Math.ceil((spec.enter+spec.hold)*fps-1e-8)]);
+      $("status").textContent=details[take.i];
+    }
+    marks.push(["末帧",take.count-1]);
+    $("marks").replaceChildren(...marks.map(([label,j])=>button(label,()=>freeze(j))));
+    $("screen").classList.toggle("dark",Boolean(take.loops));
+    slider.max=take.count-1;
+    movie.src=take.id+".mp4";
+    freeze(0);
+  }
+  movie.onended=()=>freeze(take.count-1);
+  $("play").onclick=toggle;
+  $("prev").onclick=()=>freeze(n-1);
+  $("next").onclick=()=>freeze(n+1);
+  slider.oninput=()=>freeze(Number(slider.value));
+  $("slow").onclick=()=>{slow=!slow;movie.playbackRate=slow?0.5:1;$("slow").setAttribute("aria-pressed",String(slow))};
+  $("repeat").onclick=()=>{movie.loop=!movie.loop;$("repeat").setAttribute("aria-pressed",String(movie.loop))};
+  $("actual").onclick=()=>{$("actual").setAttribute("aria-pressed",String($("panel").classList.toggle("actual")))};
+  document.addEventListener("keydown",e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.key===" ")toggle();
+    else if(e.key==="ArrowLeft")freeze(n-1);
+    else if(e.key==="ArrowRight")freeze(n+1);
+    else return;
+    e.preventDefault();
+  });
+  $("categories").replaceChildren(...labels.map((s,k)=>button(s,()=>choose(takes.find(t=>mode(t)===k)))));
+  choose(takes[0]);
+</script>
+</html>
