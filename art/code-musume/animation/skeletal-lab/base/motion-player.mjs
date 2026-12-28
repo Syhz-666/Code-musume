@@ -68,7 +68,10 @@ export function makePlayer(actor) {
     // An early request may still have the previous idle blended into it.
     // Keep the exact visible head, eyes and torso moving into neutral.
     const early =
-      t < 0.205 || (s.id === "thinking" && peak < 0.735) || (s.id === "error" && peak < 0.35);
+      origin !== null ||
+      t < 0.205 ||
+      (s.id === "thinking" && peak < 0.735) ||
+      (s.id === "error" && peak < 0.35);
     let drop = 0;
     if (!early) {
       const map = s.releaseMap;
@@ -137,10 +140,12 @@ export function makePlayer(actor) {
     if (current.once) return;
     if (next === current) return;
     if (current.id === "idle") {
-      // More travel when leaving at the bottom of a dip. Avoid throwing
-      // head and torso back to rest before the arms have started moving.
+      // Carry the breathing pose into the preparation instead of pulling
+      // the neck upright over the same few frames at every depth. Finish
+      // the mix before the wrist turns or the fingers start to open.
       const distance = Math.abs(actor.bone("neck").y - neutralThroat);
-      begin(next, 0.14 + Math.min(0.062, distance * 0.007));
+      const lead = { notification: 0.2, "waiting-permission": 0.25, working: 0.3 }[id] ?? 0.35;
+      begin(next, Math.min(lead, 0.16 + distance * 0.021));
       return;
     }
     release = true;

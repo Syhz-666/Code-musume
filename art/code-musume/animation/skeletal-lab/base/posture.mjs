@@ -187,6 +187,12 @@ function transfer(t, start, end) {
   return u * u * u * (10 + u * (6 * u - 15));
 }
 
+// The tracked channels are displacements from a common standing pose.
+// Fade them in registration space, before the bone lengths are derived.
+function fromRest(p, amount) {
+  for (let i = 1; i < p.length; i++) p[i] *= amount;
+}
+
 function settle(p, id, E, F, T) {
   const t = p[0];
   if (t === 0 || t === T) return;
@@ -230,6 +236,30 @@ function settle(p, id, E, F, T) {
       p[6] *= lift;
       p[7] *= follow;
     }
+  } else if (id === "notification") {
+    // The waist is already 3.25 units left before the first wave and
+    // stays there after the wrist lands. Let the weight follow the lift.
+    const reach = transfer(t, 0, 0.6) * transfer(T - t, 0.14, 0.69);
+    placeHips(p, -0.45 * reach, p[2] * reach);
+  } else if (id === "done") {
+    // Counterbalance the bow, then settle before the smile fades. Keep
+    // the relative nod and the full length of the open-mouth hold.
+    const bow = transfer(t, 0, 0.23) * transfer(T - t, 0.07, 0.45);
+    const depth = Math.max(0, p[2]);
+    placeHips(p, -0.11 * depth, depth);
+    fromRest(p, bow);
+  } else if (id === "error") {
+    // Rebase on the hesitation before the hand leaves the hip. Preserve
+    // the small breath while the hand is resting against the chest.
+    const reach = transfer(t, 0.14, 0.53) * transfer(T - t, 0.06, 0.23);
+    placeHips(p, p[1] + 2, p[2] + 1.25);
+    fromRest(p, reach);
+  } else if (id === "sleeping") {
+    // The take was framed one unit to the right. Keep the rise and fall
+    // during the loop and ease out the small recoil after waking.
+    const relax = transfer(t, 0.1, 0.39) * transfer(T - t, 0.05, 0.2);
+    placeHips(p, p[1] - 1, p[2]);
+    fromRest(p, relax);
   }
 }
 
