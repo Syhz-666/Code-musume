@@ -14,12 +14,28 @@ import {
 
 const cc = "claude-code";
 const cx = "codex";
+// Only the isolated screenshot build can seek the representative pose.
+// Collect the actual render receipt before asking for this repeatable capture.
+async function capturePose(name) {
+  await browser.execute(() => document.querySelector("#app").setAttribute("data-e2e-poster", ""));
+  try {
+    await pet({ atlas: "base.rig", animationPhase: "still", visualReady: true });
+    await screenshot(name);
+  } finally {
+    await browser.execute(() => document.querySelector("#app").removeAttribute("data-e2e-poster"));
+  }
+}
+
 export function register() {
   for (const renderer of ["pixi", "dom"]) {
     it(`[work/${renderer}] ${renderer}: renders eight states through the real CLI and native core`, async () => {
       await chooseRenderer(renderer);
       await pet({ renderer, state: "idle" });
-      await screenshot(`${renderer}-idle`);
+      await capturePose(`${renderer}-idle`);
+      // Time the event's first displayed pose independently of the full costume sequence.
+      const config = await nativeInvoke("get_config");
+      await nativeInvoke("set_config", { config: { ...config, formLock: "claude" } });
+      await pet({ renderer, visualForm: "claude", state: "idle", animationRunning: true });
       await hook(cc, "UserPromptSubmit");
       await pet(
         {
@@ -28,58 +44,74 @@ export function register() {
           form: "claude",
           visualForm: "claude",
           atlas: "base.rig",
-          animationPhase: "still",
-          frameCount: 1,
+          animationRunning: true,
         },
         { latency: true },
       );
+      await nativeInvoke("set_config", { config });
+      await pet({ agent: cc, form: "claude", animationRunning: true });
       const claudeImages = await browser.execute(() =>
         performance
           .getEntriesByType("resource")
           .map((entry) => new URL(entry.name).pathname.split("/").pop())
-          .filter((name) => name?.startsWith("claude-") && name.endsWith(".webp")),
+          .filter(
+            (name) =>
+              name?.startsWith("claude-") &&
+              name.endsWith(".webp") &&
+              !/^claude-(?:homewear|codex)-change(?:-[\w-]+)?\.webp$/.test(name),
+          ),
       );
-      assert.deepEqual(claudeImages, [], "Reduced motion must not load recorded Claude animations");
+      assert.deepEqual(claudeImages, [], "Only costume changes use the legacy Claude WebP pages");
       await hook(cc, "PreToolUse", { tool_use_id: "first-claude-work" });
       await pet(
-        { state: "working", visualForm: "claude", atlas: "base.rig", frameCount: 1 },
+        { state: "working", visualForm: "claude", atlas: "base.rig", animationRunning: true },
         { latency: true },
       );
       await hook(cc, "PostToolUse", { tool_use_id: "first-claude-work" });
       await pet({ state: "thinking", visualForm: "claude", atlas: "base.rig" });
-      // Exercise the live homewear rig at its reduced-motion poses.
-      const config = await nativeInvoke("get_config");
+      // Keep all eight reference screenshots on the same outfit.
       await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });
       await pet({
         state: "thinking",
         agent: cc,
         visualForm: "default",
         atlas: "base.rig",
-        animationPhase: "still",
+        animationRunning: true,
       });
-      await screenshot(`${renderer}-thinking`);
+      await capturePose(`${renderer}-thinking`);
       await hook(cc, "PreToolUse", { tool_use_id: "one", tool_name: "Read" });
       await pet({ state: "working" }, { latency: true });
-      await screenshot(`${renderer}-working`);
+      await capturePose(`${renderer}-working`);
       await hook(cc, "PermissionRequest", { tool_use_id: "one" });
       await pet({ state: "waiting-permission", pending: 1 }, { latency: true });
-      await screenshot(`${renderer}-waiting`);
+      await capturePose(`${renderer}-waiting`);
       await hook(cc, "PostToolUse", { tool_use_id: "one" });
       await pet({ state: "thinking", pending: 0 });
       await hook(cc, "Notification", { notification_type: "idle_prompt" });
       await pet({ state: "notification" }, { latency: true });
-      await screenshot(`${renderer}-notification`);
+      await capturePose(`${renderer}-notification`);
+      // Advancing the host clock cannot fast-forward the WebView's two waves.
+      // Finish them before timing the next unrelated hook.
+      await browser.waitUntil(() =>
+        browser.execute(() => {
+          const d = document.querySelector("#app").dataset;
+          return (
+            d.animationPhase !== "still" &&
+            (d.visualState !== "notification" || d.animationRunning === "false")
+          );
+        }),
+      );
       await nativeInvoke("e2e_advance_clock", { ms: 4001 });
       await hook(cc, "PostToolUseFailure", { tool_use_id: "failed" });
       await pet({ state: "error" }, { latency: true });
-      await screenshot(`${renderer}-error`);
+      await capturePose(`${renderer}-error`);
       await nativeInvoke("e2e_advance_clock", { ms: 30001 });
       await hook(cc, "Stop");
       await pet({ state: "done" }, { latency: true });
-      await screenshot(`${renderer}-done`);
+      await capturePose(`${renderer}-done`);
       await nativeInvoke("e2e_advance_clock", { ms: 600001 });
       await pet({ state: "sleeping" });
-      await screenshot(`${renderer}-sleeping`);
+      await capturePose(`${renderer}-sleeping`);
       await nativeInvoke("reset_sessions");
       await pet({ state: "idle" });
     });
@@ -183,23 +215,17 @@ export function register() {
     await pet({ state: "done", agent: cc });
     await nativeInvoke("e2e_advance_clock", { ms: 3001 });
     await pet({ state: "working", agent: cx, form: "codex" });
-    const config = await nativeInvoke("get_config");
     await nativeInvoke("set_animation_preview_enabled", { enabled: false });
-    await nativeInvoke("set_config", { config: { ...config, reducedMotion: true } });
     await selectWindow("pet");
     await browser.refresh();
-    await pet({ state: "working", agent: cx, form: "codex", animationMode: "real" });
-    await browser.waitUntil(async () =>
-      browser.execute(() => {
-        const app = document.querySelector("#app");
-        return (
-          app.dataset.segment === "working" &&
-          app.dataset.frame === "0" &&
-          app.dataset.animationRunning === "false" &&
-          app.dataset.visualReady === "true"
-        );
-      }),
-    );
-    await screenshot("both-restore-codex");
+    await pet({
+      state: "working",
+      agent: cx,
+      form: "codex",
+      animationMode: "real",
+      visualState: "working",
+      animationRunning: true,
+    });
+    await capturePose("both-restore-codex");
   });
 }

@@ -58,7 +58,7 @@ try {
     for (const file of readdirSync(join(root, "apps/pet/dist/assets"))) {
       if (
         file.endsWith(".js") &&
-        /wdioTauri|WDIO Tauri Plugin|e2e_advance_clock|e2e_set_clock_paused|e2e_banter_fixture|e2e_idle_dice/.test(
+        /wdioTauri|WDIO Tauri Plugin|e2e_advance_clock|e2e_set_clock_paused|e2e_banter_fixture|e2e_idle_dice|data-e2e-poster|code-musume:e2e-frame/.test(
           readFileSync(join(root, "apps/pet/dist/assets", file), "utf8"),
         )
       )
@@ -186,7 +186,8 @@ try {
           join(dir, "config/config.json"),
           JSON.stringify({
             schemaVersion: 1,
-            reducedMotion: true,
+            // Exercise a real legacy profile in the system-motion case.
+            ...(selected.includes("motion") && { reducedMotion: true, renderer: "dom" }),
             fullscreenHide: false,
             autostart: false,
           }),
@@ -244,7 +245,7 @@ try {
           ["pixi", "dom"],
           "Missing renderer motion evidence",
         );
-        assert(motion.every((c) => c.pixelsUnchanged));
+        assert(motion.every((c) => c.animationAdvanced && c.costumePlayed));
       }
       if (visuals.length) report.visual = review ? "pending-human-review" : "passed";
       if (only) report.completedCases.push(...plan.cases);

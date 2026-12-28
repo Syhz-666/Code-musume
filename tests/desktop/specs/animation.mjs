@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PNG } from "pngjs";
 import {
   health,
   hook,
@@ -27,7 +25,7 @@ async function homewear(renderer, auto = false) {
     ...(await nativeInvoke("get_config")),
     formLock: auto ? null : "default",
     agentForms: auto ? { [cc]: "default" } : {},
-    reducedMotion: false,
+
     renderer,
   };
   await setRendererConfig(config);
@@ -42,7 +40,6 @@ async function homewear(renderer, auto = false) {
       if (trace.length > 1800) trace.shift();
     });
   });
-  return config;
 }
 
 async function pose(state, phase, frame = 0) {
@@ -87,33 +84,10 @@ async function loop(state, enter, end) {
   );
 }
 
-async function frozen(renderer, state) {
-  await pose(state, "still");
-  const frame = await shot();
-  const { data, width, height } = PNG.sync.read(frame);
-  let pink = 0;
-  for (let y = Math.floor(height * 0.48); y < height * 0.72; y++)
-    for (let x = Math.floor(width * 0.3); x < width * 0.7; x++) {
-      const i = (y * width + x) * 4;
-      if (
-        data[i + 3] > 60 &&
-        data[i] > 180 &&
-        data[i] - data[i + 1] > 25 &&
-        data[i + 2] > data[i + 1]
-      )
-        pink++;
-    }
-  assert(pink > 80, `${renderer}: missing pink shirt for ${state}`);
-  writeFileSync(join(runDir, `homewear-${renderer}-${state}.png`), frame);
-  await browser.pause(250);
-  assert.deepEqual(await shot(), frame);
-  return frame;
-}
-
 export function register(initialConfig) {
-  it("[animation/idle] loops homewear, follows preview and freezes at the idle poster", async () => {
+  it("[animation/idle] loops homewear, follows preview and resumes live idle", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      const config = await homewear(renderer);
+      await homewear(renderer);
       const first = await shot();
       await pose("idle", "loop", 100);
       assert.notDeepEqual(await shot(), first);
@@ -125,15 +99,13 @@ export function register(initialConfig) {
       await pose("idle", "loop");
       await request(null);
       await pet({ ...live, state: "working", visualState: "working" });
-      await nativeInvoke("set_config", { config: { ...config, reducedMotion: true } });
       await nativeInvoke("reset_sessions");
-      await pet({ renderer, state: "idle", frame: 0, animationRunning: false });
-      await frozen(renderer, "idle");
+      await pet({ ...live, renderer, state: "idle", visualState: "idle" });
     }
   });
-  it("[animation/thinking] holds the chin pose, exits to work, and freezes distinct thinking and sleeping poses", async () => {
+  it("[animation/thinking] holds the chin pose, exits to work, and switches between thinking and sleeping", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      const config = await homewear(renderer);
+      await homewear(renderer);
       await hook(cc, "UserPromptSubmit");
       await pet({ ...live, state: "thinking", visualState: "thinking" });
       await pose("thinking", "loop", 125);
@@ -148,19 +120,15 @@ export function register(initialConfig) {
       await manualPet("sleeping", "working");
       await pose("sleeping", "loop");
       await loop("sleeping", 42, 270);
-      await nativeInvoke("set_config", {
-        config: { ...config, manualAnimationEnabled: true, reducedMotion: true },
-      });
-      const asleep = await frozen(renderer, "sleeping");
       await request("thinking");
-      assert.notDeepEqual(await frozen(renderer, "thinking"), asleep);
+      await pose("thinking", "loop");
       await request(null);
-      await pet({ renderer, state: "working", visualState: "working", animationPhase: "still" });
+      await pet({ ...live, renderer, state: "working", visualState: "working" });
     }
   });
   it("[animation/working] uses the homewear agent override and keeps only the latest interrupted request", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      const config = await homewear(renderer, true);
+      await homewear(renderer, true);
       await hook(cc, "UserPromptSubmit");
       await pet({ ...live, agent: cc, state: "thinking", visualState: "thinking" });
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
@@ -183,13 +151,11 @@ export function register(initialConfig) {
       assert(!trace.slice(exit).some((f) => f.segment === "sleeping"));
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
       await pet({ ...live, animationMode: "real", state: "working", visualState: "working" });
-      await nativeInvoke("set_config", { config: { ...config, reducedMotion: true } });
-      await frozen(renderer, "working");
     }
   });
   it("[animation/waiting] loops approval, finishes both gestures, and keeps the error pose moving", async () => {
     for (const renderer of ["pixi", "dom"]) {
-      const config = await homewear(renderer);
+      await homewear(renderer);
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
       await request("waiting-permission");
       await manualPet("waiting-permission", "idle");
@@ -209,15 +175,6 @@ export function register(initialConfig) {
         assert(last && last.frame >= last.frames - 7, `Truncated ${state}`);
       }
       await loop("error", 82, 293);
-      await nativeInvoke("set_config", {
-        config: { ...config, manualAnimationEnabled: true, reducedMotion: true },
-      });
-      const poses = new Set();
-      for (const state of ["waiting-permission", "notification", "done", "error"]) {
-        await request(state);
-        poses.add((await frozen(renderer, state)).toString("base64"));
-      }
-      assert.equal(poses.size, 4);
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
       await pet({ renderer, state: "idle", animationMode: "real", visualReady: true });
     }
@@ -244,7 +201,6 @@ export function register(initialConfig) {
         ...initialConfig,
         renderer,
         formLock: "default",
-        reducedMotion: false,
       });
       await pet({ renderer, form: "default", atlas: "base.rig" });
       const config = await nativeInvoke("get_config");
@@ -309,31 +265,16 @@ export function register(initialConfig) {
       await nativeInvoke("set_config", { config: { ...config, formLock: "default" } });
       await waitForChange("form-to-default");
       await pet({ renderer, form: "default", atlas: "base.rig" });
-      await nativeInvoke("set_config", {
-        config: { ...config, formLock: "codex", reducedMotion: true },
-      });
-      await pet({
-        renderer,
-        form: "codex",
-        visualForm: "codex",
-        atlas: "base.rig",
-        animationRunning: false,
-      });
     }
   });
   it("[animation/claude] plays all Claude Code costume directions and renders its eight states", async () => {
     const view = () => browser.execute(() => ({ ...document.querySelector("#app").dataset }));
     for (const renderer of ["pixi", "dom"]) {
-      const config = { ...initialConfig, renderer, reducedMotion: false, formLock: "default" };
+      const config = { ...initialConfig, formLock: "default" };
       await selectWindow("settings");
-      await setRendererConfig(config);
+      await setRendererConfig({ ...config, renderer });
       await pet({ renderer, form: "default", atlas: "base.rig" });
-      for (const [source, target, page] of [
-        ["default", "claude", "claude-homewear-change.webp"],
-        ["claude", "codex", "claude-codex-change.webp"],
-        ["codex", "claude", "claude-codex-change.webp"],
-        ["claude", "default", "claude-homewear-change.webp"],
-      ]) {
+      const change = async (source, target, page) => {
         await nativeInvoke("set_config", { config: { ...config, formLock: target } });
         await browser.waitUntil(
           async () => {
@@ -348,19 +289,17 @@ export function register(initialConfig) {
           },
           { timeoutMsg: `${renderer}: no dedicated costume animation for ${source} to ${target}` },
         );
-        await pet({ renderer, form: target, visualForm: target, atlas: "base.rig" });
-      }
-      await nativeInvoke("set_config", {
-        config: { ...config, formLock: "claude", reducedMotion: true },
-      });
-      await pet({
-        renderer,
-        form: "claude",
-        visualForm: "claude",
-        atlas: "base.rig",
-        animationPhase: "still",
-        animationRunning: false,
-      });
+        await pet({
+          renderer,
+          form: target,
+          visualForm: target,
+          atlas: "base.rig",
+          animationRunning: true,
+        });
+      };
+      await change("default", "claude", "claude-homewear-change.webp");
+      await change("claude", "codex", "claude-codex-change.webp");
+      await change("codex", "claude", "claude-codex-change.webp");
       assert.deepEqual(
         await browser.execute(() =>
           Array.from(document.querySelectorAll(".rig-pet"), (c) => c.dataset.outfit),
@@ -368,7 +307,6 @@ export function register(initialConfig) {
         ["claude"],
       );
       await browser.saveScreenshot(join(runDir, `claude-idle-${renderer}.png`));
-      await nativeInvoke("set_config", { config: { ...config, formLock: "claude" } });
       await nativeInvoke("set_animation_preview_enabled", { enabled: true });
       for (const state of [
         "idle",
@@ -397,6 +335,7 @@ export function register(initialConfig) {
         );
       }
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
+      await change("claude", "default", "claude-homewear-change.webp");
     }
   });
   it("[animation/interrupt] keeps Codex gestures held and sequences interrupted state changes", async () => {
@@ -410,7 +349,7 @@ export function register(initialConfig) {
     const requestState = (state) => nativeInvoke("set_animation_preview_state", { state });
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
-      const config = { ...initialConfig, renderer, formLock: "codex", reducedMotion: false };
+      const config = { ...initialConfig, renderer, formLock: "codex" };
       await setRendererConfig(config);
       await pet({ renderer, form: "codex", visualForm: "codex", atlas: "base.rig" });
       await browser.execute(() => {

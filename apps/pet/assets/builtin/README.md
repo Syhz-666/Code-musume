@@ -2,7 +2,7 @@
 
 `musume.json` 指定内置角色「代码娘」的形态。在「设置 → 角色与形态 → 形态」可直接选「基础服装」。选择「自动切换」时，也可分别为 Claude Code 和 Codex 桌面指定「基础服装」。选择「角色包默认」即可恢复各自的原有服装。
 
-「居家睡衣」`default`、「基础服装」`base-rig`、「Codex 形态」`codex` 和「Claude Code 形态」`claude` 共用 `base.rig` 和[骨架播放器](../../../../art/code-musume/animation/skeletal-lab/README.md)。桌宠按当前形态装配衣物，实时绘制工作状态或手动预览动作。设置页和 WebGL 2 不可用时分别读取 `homewear-rig.png`、`base-rig.png`、`codex-rig.png`、`claude-rig.png` 的八态静帧。「减少动画」使用同一组定姿时间。
+「居家睡衣」`default`、「基础服装」`base-rig`、「Codex 形态」`codex` 和「Claude Code 形态」`claude` 共用 `base.rig` 和[骨架播放器](../../../../art/code-musume/animation/skeletal-lab/README.md)。桌宠按当前形态装配衣物，实时绘制工作状态或手动预览动作。标准渲染失效时，兼容模式接管图集和换装，骨架继续独立绘制。设置页预览和骨架无法绘制时使用 `homewear-rig.png`、`base-rig.png`、`codex-rig.png`、`claude-rig.png` 的八态静帧。
 
 Codex 使用[白紫礼服分件与八态动作](../../../../art/code-musume/animation/skeletal-lab/codex/README.md)。[原版清单](../codex-original/musume.json)和五张图集保留用于同帧对照。构建时只提取各动作分段的帧数和帧率，原图集不进入应用。持有原片时运行 `python tools/build-codex-atlas.py --install` 可重建归档动作及睡衣与 Codex 的双向换装，内置八态仍使用骨架。
 
@@ -22,7 +22,6 @@ Claude Code 使用[橙花礼裙分件与八态动作](../../../../art/code-musum
 - 提醒、完成、出错与浅眠各使用一帧，位于基础图集编号 246–249。桌宠显示尺寸为 144×156。
 - `row` 与 `column` 是动作起始格；之后按从左到右、从上到下读取 `frames` 个格子。旧包缺少 `column` 时按 0 处理。
 - `Clip.image` 可选，缺省使用形态的 `image`；有值时使用该页。所有页采用同一帧格与列数；旧单页角色包保持兼容。
-- “减少动画”直接显示对应持续段首帧。思考为手靠下巴，工作为双手在腰前，等待为抬手定姿。
 
 ## 旧版原片来源
 

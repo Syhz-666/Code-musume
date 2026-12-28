@@ -21,8 +21,6 @@ export async function captureUiFailure(name, error) {
           return {
             view,
             preferences: {
-              renderer: config.renderer,
-              reducedMotion: config.reducedMotion,
               hidden: config.userHidden,
               fullscreenHide: config.fullscreenHide,
             },

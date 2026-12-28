@@ -264,14 +264,16 @@ try {
     );
   }
   await tab("preferences");
-  await testId("renderer-select").selectOption("dom");
-  await testId("preference-reducedMotion").check();
+  assert.equal(await testId("renderer-select").count(), 0);
+  assert.equal(await testId("preference-reducedMotion").count(), 0);
+  await testId("preference-ghost").check();
+  await testId("preference-fullscreenHide").uncheck();
   await page.getByRole("button", { name: "保存使用偏好" }).click();
   await page.getByText("设置已保存").waitFor();
   await tab("character");
   await tab("preferences");
-  assert.equal(await testId("renderer-select").inputValue(), "dom");
-  assert(await testId("preference-reducedMotion").isChecked());
+  assert(await testId("preference-ghost").isChecked());
+  assert(!(await testId("preference-fullscreenHide").isChecked()));
   await tab("banter");
   await testId("banter-enabled").check();
   const save = testId("banter-settings").getByRole("button", { name: "保存", exact: true });

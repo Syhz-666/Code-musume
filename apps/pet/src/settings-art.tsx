@@ -22,7 +22,6 @@ const lines = {
   sparkle: "M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9zm9-2v6m-3-3h6",
   refresh: "M3 10a9 9 0 0 1 15.8-4l2.2 3M21 3v6h-6m6 5a9 9 0 0 1-15.8 4L3 15m0 6v-6h6",
   ghost: "M4 3l6 17 2-7 7-2zM14 14l6 6",
-  reducedMotion: "M12 2l2.9 6.5 7.1.9-5.2 4.9 1.3 7-6.1-3.6-6.1 3.6 1.3-7L2 9.4l7.1-.9z",
   fullscreenHide: "M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5",
   autostart: "M12 2v10M6 5.3a9 9 0 1 0 12 0",
   userHidden: "M3 3l18 18m-12-3Q4 16 2 12q1-3 4-5m4-2q7-1 12 7-1 3-3 4m-9-6a3 3 0 0 0 4 4",

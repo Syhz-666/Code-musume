@@ -41,10 +41,7 @@ fn mode() -> &'static str {
     }
 }
 fn validate_config(c: &Config) -> Result<CharacterManifest, String> {
-    if c.schema_version != 1
-        || !matches!(c.renderer.as_str(), "pixi" | "dom")
-        || c.agent_forms.len() > 8
-    {
+    if c.schema_version != 1 || c.agent_forms.len() > 8 {
         return Err("设置格式无效".into());
     }
     let m = characters::load(&c.character_id)?;

@@ -54,6 +54,6 @@ node art/code-musume/animation/skeletal-lab/claude/capture.mjs --film
 | `compare.mp4`、`compare-half.mp4` | 八态加八组中途切换，原速和半速保留相同帧数 |
 | `frames/<片名>/0000.png` | 同一时刻、同一比例的原版与骨架版对照 |
 
-构建试穿页后运行 `node art/code-musume/animation/skeletal-lab/claude/capture.mjs --stills` 可更新设置页和 WebGL 2 不可用时的八态静帧 `apps/pet/assets/builtin/claude-rig.png`。取帧时间与桌宠的「减少动画」一致。
+构建试穿页后运行 `node art/code-musume/animation/skeletal-lab/claude/capture.mjs --stills` 可更新设置页和 WebGL 2 不可用时的八态静帧 `apps/pet/assets/builtin/claude-rig.png`。取帧时间由各动作的 `poster` 指定。
 
 只生成总览和定格图时不加参数。单独重录某段用 `--take working`、`--take working-loop` 或 `--take working-to-done` 等，片名见导出目录内的 `takes.json`。时长不变时，可在单段重录后执行 `--assemble` 更新合并视频和逐帧页。修改分段时长或片段列表后需重新执行 `--film`。

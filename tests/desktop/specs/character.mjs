@@ -51,7 +51,7 @@ export function register() {
     await pet({ form: "codex" });
   });
   it("[character/rig] follows work in either renderer when the base outfit is selected", async () => {
-    const config = { ...(await nativeInvoke("get_config")), reducedMotion: false };
+    const config = await nativeInvoke("get_config");
     for (const renderer of ["pixi", "dom"]) {
       await selectWindow("settings");
       await nativeInvoke("reset_sessions");
@@ -117,17 +117,8 @@ export function register() {
       await selectWindow("settings");
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
       await pet({ ...live, visualState: "thinking", animationMode: "real" });
-      await selectWindow("settings");
-      await nativeInvoke("set_config", {
-        config: { ...config, renderer, formLock: "base-rig", reducedMotion: true },
-      });
       await hook(cx, "PreToolUse", { tool_use_id: "rig-work" });
-      await pet({
-        form: "base-rig",
-        visualState: "working",
-        animationRunning: false,
-        animationPhase: "still",
-      });
+      await pet({ ...live, renderer, visualState: "working" });
       await tab("角色与形态");
       await choose('[data-testid="form-select"]', "");
       await (await browser.$("button=保存角色选择")).click();
@@ -308,7 +299,7 @@ export function register() {
     );
     const config = await nativeInvoke("get_config");
     await nativeInvoke("set_config", {
-      config: { ...config, characterId: imported.id, reducedMotion: true },
+      config: { ...config, characterId: imported.id },
     });
     await nativeInvoke("set_animation_preview_enabled", { enabled: true });
     await nativeInvoke("set_animation_preview_state", { state: "thinking" });
@@ -323,7 +314,7 @@ export function register() {
     });
     await nativeInvoke("set_animation_preview_enabled", { enabled: false });
     await nativeInvoke("set_config", {
-      config: { ...config, characterId: "builtin", reducedMotion: true },
+      config: { ...config, characterId: "builtin" },
     });
     await nativeInvoke("reset_sessions");
     await pet({ character: "builtin", state: "idle" });

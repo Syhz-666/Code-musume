@@ -13,12 +13,12 @@ describe("Isolated restart setup", () => {
   it("[restart/prepare] persists preferences and leaves a real work event active", async () => {
     await browser.setTimeout({ script: 10000 });
     await pet({ state: "idle" });
-    // Switching renderers reloads the pet WebView. Keep the command's caller alive.
+    // A fallback applies to this window only. The next launch should try Pixi again.
     await nativeInvoke("show_settings");
     await selectWindow("settings");
     const config = await nativeInvoke("get_config");
-    await setRendererConfig({ ...config, renderer: "dom", reducedMotion: true });
-    await pet({ state: "idle", renderer: "dom", configuredReducedMotion: true });
+    await setRendererConfig({ ...config, renderer: "dom", fullscreenHide: true });
+    await pet({ state: "idle", renderer: "dom", animationRunning: true });
     await selectWindow("settings");
     await nativeInvoke("set_animation_preview_enabled", { enabled: true });
     await nativeInvoke("set_animation_preview_state", { state: "sleeping" });

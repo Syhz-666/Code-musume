@@ -60,9 +60,6 @@ describe("Actual desktop event chain and settings", () => {
         { timeoutMsg: "Fresh install did not greet the user while idle" },
       );
       assert(!(await browser.getWindowHandles()).includes("settings"));
-      await nativeInvoke("set_config", {
-        config: { ...config, reducedMotion: true, fullscreenHide: false },
-      });
     }
     // Native menus are exercised separately through Windows computer use.
     await nativeInvoke("show_settings");
@@ -95,7 +92,7 @@ describe("Actual desktop event chain and settings", () => {
     await nativeInvoke("reset_sessions");
     await refreshWindow("settings");
     await refreshWindow("pet");
-    await pet({ state: "idle", animationMode: "real", renderer: initialConfig.renderer });
+    await pet({ state: "idle", animationMode: "real", renderer: "pixi" });
     await selectWindow("settings");
   });
   afterEach(function () {

@@ -75,8 +75,6 @@ function prepareReview(fps) {
         sample.index,
         sample.token,
         t * 1000,
-        true,
-        "dom",
         80,
       );
       atlas.markPresented(sample);

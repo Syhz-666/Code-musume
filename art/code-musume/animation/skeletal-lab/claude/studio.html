@@ -156,7 +156,7 @@
     const ms = now * 1000;
     const sample = atlas.sample(source.clips, target, ms, true, true);
     blend.paint(images[sample.clip.image ?? source.image], source, sample.clip, sample.index,
-      sample.token, ms, true, "dom", 80);
+      sample.token, ms, 80);
     atlas.markPresented(sample);
     return { img: blend.canvas, x: 0, y: 0, name: title(sample.state), frame: sample.index,
       total: sample.clip.frames, key: sample.token };

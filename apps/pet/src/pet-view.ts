@@ -4,7 +4,6 @@ import {
   type CharacterForm,
   type CharacterManifest,
   type Clip,
-  type Config,
   DEFAULT_ANIMATION_PREVIEW,
   type GuideSnapshot,
   type Projection,
@@ -31,22 +30,7 @@ import { CostumePlayback, WaitingPresentation } from "./waiting-presentation";
 import "./pet.css";
 import "virtual:desktop-test";
 
-const defaults: Config = {
-  schemaVersion: 1,
-  characterId: "builtin",
-  formLock: null,
-  agentForms: {},
-  ghost: false,
-  userHidden: false,
-  reducedMotion: false,
-  manualAnimationEnabled: false,
-  fullscreenHide: true,
-  autostart: false,
-  renderer: "pixi",
-  position: null,
-};
-let config = { ...defaults },
-  current = preview;
+let current = preview;
 const projectionStore = new ProjectionStore();
 let animationPreview: AnimationPreview = { ...DEFAULT_ANIMATION_PREVIEW };
 let guide: GuideSnapshot | undefined;
@@ -83,7 +67,7 @@ function displayedState() {
   );
 }
 function displayFPS() {
-  if (!visible || reduced()) return 1;
+  if (!visible) return 1;
   if (rig) return 60;
   const state = displayedState();
   if (
@@ -132,7 +116,6 @@ let rigLoad: AbortController | undefined;
 let wakeDOM = () => {};
 let receiptScheduled = false;
 let acknowledged = "";
-const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const host = document.getElementById("app");
 if (!host) throw new Error("Missing pet host");
 host.innerHTML =
@@ -148,6 +131,7 @@ const playback = new SpritePlayback();
 const transition = new SpriteTransition(stageNode);
 let playbackMoving = false;
 let poseReady = false;
+let renderer: "pixi" | "dom" = "pixi";
 let app: Application | null = null,
   blob: Container | null = null,
   body: Graphics | null = null,
@@ -158,20 +142,12 @@ let frames: Texture[] = [],
   frameKey = "",
   domFrame = "";
 const colors: Record<string, number> = { default: 0xb9dce7, claude: 0xf3c6ac, codex: 0xc9c5fa };
-function reduced() {
-  return config.reducedMotion || motion.matches;
-}
 function color() {
   return colors[current.formId] ?? 0xb9dce7;
 }
 function companion() {
   elapsed = performance.now();
-  if (
-    !manualPreviewActive() &&
-    current.state === "idle" &&
-    elapsed - lastTouch >= 5000 &&
-    !reduced()
-  ) {
+  if (!manualPreviewActive() && current.state === "idle" && elapsed - lastTouch >= 5000) {
     lastTouch = elapsed;
     touchUntil = elapsed + 850;
   }
@@ -221,15 +197,45 @@ document.addEventListener(
   },
   { passive: false },
 );
-async function initRenderer() {
-  if (config.renderer === "dom") {
-    stageNode.innerHTML =
-      '<div class="dom-pet"><div class="ear left"></div><div class="ear right"></div><div class="face"><i></i><i></i><span>ω</span></div><div class="bow">✦</div></div><div class="dom-sprite"></div>';
-    stageNode.appendChild(transition.canvas);
-    return;
+function switchToDomRenderer(error: unknown) {
+  if (renderer === "dom") return;
+  console.warn("标准渲染不可用，已自动切换到兼容模式", error);
+  renderer = "dom";
+  hostNode.dataset.renderer = renderer;
+  const failed = app;
+  app = null;
+  failed?.stop?.();
+  stageNode.querySelector(".pixi-pet")?.remove();
+  // Keep the rig, decoded images and in-flight costume clock intact.
+  stageNode.insertAdjacentHTML(
+    "afterbegin",
+    '<div class="dom-pet"><div class="ear left"></div><div class="ear right"></div><div class="face"><i></i><i></i><span>ω</span></div><div class="bow">✦</div></div><div class="dom-sprite"></div>',
+  );
+  blob = body = eyes = hand = sprite = null;
+  showFallback(!form?.image);
+  wakeDOM();
+  // A draw failure can occur inside the ticker that destroy() will release.
+  queueMicrotask(() => {
+    clearFrames();
+    for (const atlas of atlases.values()) {
+      atlas.texture?.destroy(true);
+      atlas.texture = null;
+    }
+    if (failed?.renderer) failed.destroy(true, { children: true });
+  });
+}
+function renderPixi() {
+  try {
+    app?.render();
+  } catch (error) {
+    switchToDomRenderer(error);
   }
+}
+async function initPixi() {
   app = new Application();
   await app.init({
+    autoStart: false,
+    preference: ["webgl"],
     backgroundAlpha: 0,
     width: 160,
     height: 166,
@@ -237,6 +243,8 @@ async function initRenderer() {
     resolution: Math.min(devicePixelRatio || 1, 2),
     autoDensity: true,
   });
+  app.canvas.classList.add("pixi-pet");
+  app.canvas.addEventListener("webglcontextlost", switchToDomRenderer, { once: true });
   stageNode.appendChild(app.canvas);
   blob = new Container();
   blob.position.set(80, 85);
@@ -278,7 +286,12 @@ async function initRenderer() {
   sprite.visible = false;
   app.stage.addChild(sprite);
   app.ticker.maxFPS = 24;
-  app.ticker.add(() => draw());
+  app.ticker.remove(app.render, app);
+  app.ticker.add(() => {
+    draw();
+    renderPixi();
+  });
+  app.start();
 }
 function clearFrames() {
   for (const t of frames) t.destroy(false);
@@ -302,7 +315,7 @@ function refreshVisualTarget(now: number, immediate = false) {
   visualTarget = waitingPresentation.resolve(
     { characterId: current.characterId, formId: current.formId, state: displayedState() },
     now,
-    immediate || reduced() || manualPreviewActive(),
+    immediate || manualPreviewActive(),
   );
   return formKey(previous) !== formKey(visualTarget);
 }
@@ -312,7 +325,6 @@ function syncCharacter(immediate: boolean) {
   if (
     !immediate &&
     visible &&
-    !reduced() &&
     loadedCharacter === visualTarget.characterId &&
     (costumeChange || (characterReady && costumeClip()))
   )
@@ -320,7 +332,15 @@ function syncCharacter(immediate: boolean) {
   characterLoad = loadCharacter(visualTarget);
 }
 function cachePage(key: string, image: HTMLImageElement, url: string) {
-  atlases.set(key, { image, url, texture: config.renderer === "dom" ? null : Texture.from(image) });
+  let texture: Texture | null = null;
+  if (renderer === "pixi") {
+    try {
+      texture = Texture.from(image);
+    } catch (error) {
+      switchToDomRenderer(error);
+    }
+  }
+  atlases.set(key, { image, url, texture });
 }
 const pendingPages = new Map<string, Promise<void>>();
 function loadBuiltinPage(name: string) {
@@ -364,11 +384,8 @@ function showFallback(fallback: boolean) {
   if (el) el.style.display = fallback ? "block" : "none";
   if (ds && fallback) ds.style.display = "none";
 }
-function firstPage(target: CharacterForm, action: string, animate: boolean) {
-  const first =
-    target.clips[`${action}-${animate ? "enter" : "still"}`] ??
-    target.clips[action] ??
-    target.clips.idle;
+function firstPage(target: CharacterForm, action: string) {
+  const first = target.clips[`${action}-enter`] ?? target.clips[action] ?? target.clips.idle;
   return first?.image ?? target.image;
 }
 async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, playCostume = false) {
@@ -407,8 +424,8 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
   const names = new Set<string>();
   if (target?.image) {
     if (p.characterId === "builtin") {
-      names.add(firstPage(target, visualTarget.state, !reduced()));
-      if (changeClip && previous && !reduced()) names.add(changeClip.image ?? previous.image);
+      names.add(firstPage(target, visualTarget.state));
+      if (changeClip && previous) names.add(changeClip.image ?? previous.image);
     } else {
       names.add(target.image);
       for (const clip of Object.values(target.clips)) names.add(clip.image ?? target.image);
@@ -455,12 +472,6 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
   if (epoch !== loadEpoch) return;
   let nextRig: Rig | null = null;
   if (wantsRig && selectedForm) {
-    // During a reduced-motion switch the destination poster is already the
-    // requested pose. Paint it now, while the private rig copy is loading.
-    // Keep loadingForm and the epoch so stale loads cannot replace it later.
-    if (previous && !changeClip && reduced()) {
-      presentCharacter(formKey(p), selectedForm, null);
-    }
     const controller = new AbortController();
     rigLoad = controller;
     try {
@@ -477,38 +488,26 @@ async function loadCharacter(p: Pick<Projection, "characterId" | "formId">, play
     }
     rigLoad = undefined;
   }
-  loadingForm = null;
-  const change =
-    changeClip && selectedForm && visible && !reduced()
-      ? { key: changeKey, clip: changeClip }
-      : null;
-  presentCharacter(formKey(p), selectedForm, nextRig, change);
-}
-function presentCharacter(
-  key: string,
-  selectedForm: CharacterForm | null,
-  nextRig: Rig | null,
-  change: { key: string; clip: Clip } | null = null,
-) {
-  const previous = form;
-  // A recorded change may have a live actor at both ends. Keep the source
-  // for reversal and install the destination exactly once.
-  if (!change && (rig || nextRig || rigOutfit(current.characterId, selectedForm?.id ?? null)))
-    transition.reset();
+  const changing = Boolean(previous && changeClip && selectedForm && visible);
+  // A recorded change may now have a live actor at both ends. Keep the
+  // source for reversal and install the destination exactly once.
+  if (!changing && (rig || wantsRig)) transition.reset();
   clearFrames();
-  loadedForm = key;
+  loadedForm = formKey(p);
+  loadingForm = null;
   if (previous?.id !== selectedForm?.id) {
     playback.reset();
     poseReady = false;
   }
   form = selectedForm;
-  if (previous && change) {
+  if (previous && changeClip && changing) {
     if (rig) rig.canvas.hidden = true;
     costumeChange = {
       from: previous,
       fromRig: rig,
-      ...change,
-      playback: new CostumePlayback(performance.now(), change.clip.frames, change.clip.fps),
+      key: changeKey,
+      clip: changeClip,
+      playback: new CostumePlayback(performance.now(), changeClip.frames, changeClip.fps),
     };
   } else rig?.dispose();
   rig = nextRig;
@@ -522,7 +521,7 @@ function presentCharacter(
   }
   characterReady = true;
   draw();
-  app?.render();
+  renderPixi();
   wakeDOM();
   submitReceipt();
 }
@@ -555,7 +554,7 @@ function submitReceipt() {
       return;
     }
     draw();
-    app?.render();
+    renderPixi();
     // A second frame callback follows submission of both canvas and DOM updates.
     requestAnimationFrame(() => {
       receiptScheduled = false;
@@ -627,13 +626,11 @@ function updateBubble() {
 }
 function apply(p: Projection, immediate = false) {
   current = p;
-  if (immediate || reduced()) {
+  if (immediate) {
     if (costumeChange) finishCostume();
     transition.reset();
-    if (immediate) {
-      playback.reset();
-      rig?.reset();
-    }
+    playback.reset();
+    rig?.reset();
   }
   Object.assign(hostNode.dataset, {
     state: p.state,
@@ -646,7 +643,7 @@ function apply(p: Projection, immediate = false) {
     pending: String(p.pendingCount),
     revision: String(p.revision),
     instance: p.instanceId,
-    renderer: config.renderer,
+    renderer,
     character: p.characterId,
   });
   labelNode.textContent = manualPreviewActive()
@@ -667,7 +664,7 @@ function apply(p: Projection, immediate = false) {
   refreshVisualTarget(performance.now(), immediate);
   syncCharacter(immediate);
   draw();
-  app?.render();
+  renderPixi();
   submitReceipt();
   wakeDOM();
 }
@@ -723,7 +720,6 @@ function scheduleCostume() {
         visible &&
         characterReady &&
         !loadingForm &&
-        !reduced() &&
         target === formKey(visualTarget) &&
         formPending() &&
         costumeClip()
@@ -748,7 +744,6 @@ function draw() {
   // must not be charged to the first frame of a newly requested animation.
   elapsed = performance.now();
   if (refreshVisualTarget(elapsed)) syncCharacter(false);
-  const animate = !reduced();
   const state = visualTarget.state;
   renderFrames++;
   const renderNow = performance.now();
@@ -761,50 +756,48 @@ function draw() {
     renderSince = renderNow;
   }
   const jump =
-    animate && !manualPreviewActive() && elapsed < touchUntil && state === "idle"
+    !manualPreviewActive() && elapsed < touchUntil && state === "idle"
       ? Math.sin(((touchUntil - elapsed) / 850) * Math.PI) * 15
       : 0;
   if (blob && eyes && hand) {
     const active = state === "working";
-    blob.y =
-      85 + (animate ? Math.sin(elapsed / (active ? 250 : 1300)) * (active ? 4 : 2.5) : 0) - jump;
-    blob.rotation = animate && state === "error" ? Math.sin(elapsed / 90) * 0.035 : 0;
-    eyes.scale.y = state === "sleeping" || (animate && elapsed % 4200 > 4020) ? 0.15 : 1;
-    eyes.x = animate && state === "thinking" ? Math.sin(elapsed / 1400) * 3 : 0;
+    blob.y = 85 + Math.sin(elapsed / (active ? 250 : 1300)) * (active ? 4 : 2.5) - jump;
+    blob.rotation = state === "error" ? Math.sin(elapsed / 90) * 0.035 : 0;
+    eyes.scale.y = state === "sleeping" || elapsed % 4200 > 4020 ? 0.15 : 1;
+    eyes.x = state === "thinking" ? Math.sin(elapsed / 1400) * 3 : 0;
     hand.rotation =
-      animate && (state === "waiting-permission" || state === "done")
+      state === "waiting-permission" || state === "done"
         ? Math.sin(elapsed / 280) * 0.45 * (manualPreviewActive() ? 1 : current.intensity)
         : 0;
   }
   const pet = stageNode.querySelector<HTMLElement>(".dom-pet");
-  if (pet)
-    pet.style.transform = `translateY(${animate ? Math.sin(elapsed / 1300) * 2 - jump : 0}px)`;
+  if (pet) pet.style.transform = `translateY(${Math.sin(elapsed / 1300) * 2 - jump}px)`;
   if (!form?.image || !characterReady) return;
   const returning = costumeChange?.from.id === visualTarget.formId;
   const changeSample = costumeChange?.playback.sample(elapsed, returning);
-  if (costumeChange && (!animate || changeSample?.done)) {
+  if (costumeChange && changeSample?.done) {
     if (returning) {
       form = costumeChange.from;
       loadedForm = formKey(visualTarget);
       playback.reset();
     }
     finishCostume(returning);
-    syncCharacter(!animate);
+    syncCharacter(false);
     if (!characterReady) return;
   }
-  const preparingCostume = animate && !costumeChange && formPending() && !!costumeClip();
+  const preparingCostume = !costumeChange && formPending() && !!costumeClip();
   if (rig && !costumeChange) {
     try {
       rig.canvas.hidden = false;
-      rig.canvas.style.top = `${(app ? 5 : 7) - jump}px`;
+      rig.canvas.style.top = `${5 - jump}px`;
       const sample = rig.paint(
         preparingCostume ? "idle" : state,
         elapsed,
-        animate,
+        import.meta.env.VITE_E2E !== "1" || !hostNode.hasAttribute("data-e2e-poster"),
         manualPreviewActive(),
       );
       const atNeutral = preparingCostume && sample.ready;
-      transition.bridgeRig(rig.canvas, form, elapsed, config.renderer, atNeutral);
+      transition.bridgeRig(rig.canvas, form, elapsed, atNeutral);
       rig.canvas.style.visibility = transition.active ? "hidden" : "visible";
       if (sprite) sprite.visible = false;
       const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
@@ -819,8 +812,6 @@ function draw() {
         spriteColumn: "",
         spriteRow: "",
         animationRunning: String(sample.running),
-        systemReducedMotion: String(motion.matches),
-        configuredReducedMotion: String(config.reducedMotion),
         segment: sample.state,
         animationPhase: sample.phase,
         visualState: sample.state,
@@ -842,11 +833,11 @@ function draw() {
     }
   }
   const action =
-    animate && !manualPreviewActive() && elapsed < touchUntil && state === "idle" ? "touch" : state;
+    !manualPreviewActive() && elapsed < touchUntil && state === "idle" ? "touch" : state;
   const paintedForm = costumeChange?.from ?? form;
   const requested = preparingCostume ? "idle" : action;
   // Start the clip clock only once its first frame can actually be painted.
-  if (!costumeChange && !builtinPageReady(firstPage(form, requested, animate))) return;
+  if (!costumeChange && !builtinPageReady(firstPage(form, requested))) return;
   const sample =
     costumeChange && changeSample
       ? {
@@ -859,7 +850,7 @@ function draw() {
           ready: false,
           transitioning: true,
         }
-      : playback.sample(form.clips, requested, elapsed, animate);
+      : playback.sample(form.clips, requested, elapsed, true);
   if (!sample) return;
   const { clip } = sample;
   const atNeutral = Boolean(
@@ -877,23 +868,20 @@ function draw() {
     index,
     `${current.characterId}:${imageName}:${paintedForm.cellWidth}:${paintedForm.cellHeight}:${paintedForm.columns}:${clip.row}:${clip.column}:${clip.frames}:${clip.fps}:${sample.token}`,
     elapsed,
-    animate,
-    config.renderer,
     costumeChange || (loadedCharacter === "builtin" && preparingCostume) ? 80 : 180,
   );
   poseReady = sample.ready;
   playbackMoving = sample.transitioning;
   const position = spriteFramePosition(paintedForm.columns, clip, index);
-  const phase = !animate && rigOutfit(current.characterId, paintedForm.id) ? "still" : sample.phase;
+  const phase =
+    !costumeChange && rigOutfit(current.characterId, paintedForm.id) ? "still" : sample.phase;
   Object.assign(hostNode.dataset, {
     clip: action,
     frame: String(index),
     frameCount: String(clip.frames),
     spriteColumn: String(position.column),
     spriteRow: String(position.row),
-    animationRunning: String(animate && clip.frames > 1),
-    systemReducedMotion: String(motion.matches),
-    configuredReducedMotion: String(config.reducedMotion),
+    animationRunning: String(clip.frames > 1),
     segment: sample.key,
     animationPhase: phase,
     visualState: sample.state,
@@ -902,7 +890,7 @@ function draw() {
     blending: String(transition.active),
     atlas: imageName,
   });
-  if (config.renderer === "dom") {
+  if (renderer === "dom") {
     const el = stageNode.querySelector<HTMLElement>(".dom-sprite");
     const key = `${imageName}:${position.row}:${position.column}`;
     if (el) {
@@ -955,8 +943,6 @@ function draw() {
 }
 async function main() {
   let stopGuide: (() => void) | undefined;
-  if (isTauri()) config = await invoke<Config>("get_config");
-  await initRenderer();
   let stopped = false,
     domTimer: ReturnType<typeof setTimeout> | undefined;
   const domTick = () => {
@@ -964,13 +950,12 @@ async function main() {
     if (visible) draw();
     domTimer = setTimeout(domTick, 1000 / displayFPS());
   };
-  if (config.renderer === "dom") {
-    wakeDOM = () => {
-      clearTimeout(domTimer);
-      domTimer = setTimeout(domTick, 0);
-    };
-    domTick();
-  }
+  wakeDOM = () => {
+    if (stopped || renderer !== "dom") return;
+    clearTimeout(domTimer);
+    domTimer = setTimeout(domTick, 0);
+  };
+  await initPixi().catch(switchToDomRenderer);
   const stopAnimationPreview = await watchAnimationPreview(applyAnimationPreview);
   const stop = await watchProjection(apply, projectionStore);
   const stopBanter = await watchBanter((snapshot) => {
@@ -986,12 +971,6 @@ async function main() {
       visible = e.payload;
       renderFrames = 0;
       renderSince = performance.now();
-      const next = await invoke<Config>("get_config");
-      if (next.renderer !== config.renderer) {
-        location.reload();
-        return;
-      }
-      config = next;
       if (visible) {
         await refreshProjection(true, !wasVisible);
         app?.start();
@@ -1025,7 +1004,6 @@ async function main() {
     },
     { once: true },
   );
-  motion.addEventListener("change", () => apply(current));
 }
 void main().catch((error: unknown) => {
   bubbleNode.textContent = "暂时无法连接，打开设置检查";

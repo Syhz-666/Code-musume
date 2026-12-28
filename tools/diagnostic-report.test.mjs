@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { diagnosticHints, failureCode, readPipelineDiagnostics } from "./diagnostic-report.mjs";
 
-test("explains invalid input and motion preference instead of a generic render timeout", () => {
+test("explains invalid input and rendering fallback instead of a generic render timeout", () => {
   const hints = diagnosticHints(
     {
       pipeline: {
@@ -18,8 +18,9 @@ test("explains invalid input and motion preference instead of a generic render t
       },
     },
     {
-      animationRunning: "false",
-      systemReducedMotion: "true",
+      renderer: "dom",
+      animationPhase: "still",
+      atlas: "homewear-rig.png",
       revision: "2",
       renderedRevision: "1",
     },
@@ -27,7 +28,8 @@ test("explains invalid input and motion preference instead of a generic render t
   assert(hints.some((h) => h.includes("utf8-bom")));
   assert(hints.includes("core:invalid-payload;event=abc"));
   assert(!hints.some((hint) => hint.includes("awaiting-desktop-approval-state")));
-  assert(hints.includes("animation:system-reduced-motion"));
+  assert(hints.includes("display:compatibility-renderer"));
+  assert(hints.includes("animation:rig-fallback"));
   assert(hints.some((h) => h.includes("revision-not-submitted")));
 });
 test("missing runtime and raw exceptions do not expose a local path or secret", async () => {

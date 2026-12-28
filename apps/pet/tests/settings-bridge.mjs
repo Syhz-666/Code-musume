@@ -37,11 +37,9 @@ let config = {
   agentForms: {},
   ghost: false,
   userHidden: false,
-  reducedMotion: false,
   manualAnimationEnabled: false,
   fullscreenHide: true,
   autostart: false,
-  renderer: "pixi",
   position: null,
 };
 let banter = {

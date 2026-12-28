@@ -32,11 +32,9 @@ const defaults: Config = {
   agentForms: {},
   ghost: false,
   userHidden: false,
-  reducedMotion: false,
   manualAnimationEnabled: false,
   fullscreenHide: true,
   autostart: false,
-  renderer: "pixi",
   position: null,
 };
 type CodexSync = {
@@ -425,9 +423,7 @@ function Settings() {
                     <button
                       type="button"
                       disabled={busy || !isTauri()}
-                      data-guide-target={
-                        guide?.step === "connect" && !pending && !config.reducedMotion
-                      }
+                      data-guide-target={guide?.step === "connect" && !pending}
                       onClick={() => void prepare(agent, "install")}
                       data-testid={`preview-${agent}`}
                     >
@@ -470,10 +466,7 @@ function Settings() {
                   type="button"
                   disabled={busy || !pending.changed}
                   data-guide-target={Boolean(
-                    guide &&
-                      guide.step !== "verified" &&
-                      pending.operation === "install" &&
-                      !config.reducedMotion,
+                    guide && guide.step !== "verified" && pending.operation === "install",
                   )}
                   onClick={() => void confirm()}
                 >

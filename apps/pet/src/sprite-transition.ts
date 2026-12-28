@@ -29,25 +29,17 @@ export class SpriteTransition {
     index: number,
     key: string,
     now: number,
-    animate: boolean,
-    renderer: string,
     duration = 180,
   ) {
     const position = spriteFramePosition(form.columns, clip, index);
-    this.mix(image, form, key, now, animate, renderer, duration, position.column, position.row);
+    this.mix(image, form, key, now, true, duration, position.column, position.row);
   }
 
   // Read the WebGL surface only on the handoff to/from a recorded costume clip.
   // Capture it in the same draw call, before the WebGL drawing buffer is cleared.
-  bridgeRig(
-    canvas: HTMLCanvasElement,
-    form: CharacterForm,
-    now: number,
-    renderer: string,
-    leaving: boolean,
-  ) {
+  bridgeRig(canvas: HTMLCanvasElement, form: CharacterForm, now: number, leaving: boolean) {
     if (!leaving && !this.key) return;
-    this.mix(canvas, form, "rig", now, !leaving, renderer, 120, 0, 0);
+    this.mix(canvas, form, "rig", now, !leaving, 120, 0, 0);
     if (!leaving && !this.active) this.reset();
   }
 
@@ -57,7 +49,6 @@ export class SpriteTransition {
     key: string,
     now: number,
     animate: boolean,
-    renderer: string,
     duration: number,
     column: number,
     row: number,
@@ -105,7 +96,6 @@ export class SpriteTransition {
     const height = (144 * form.cellHeight) / form.cellWidth;
     this.canvas.style.width = "144px";
     this.canvas.style.height = `${height}px`;
-    this.canvas.style.top = `${renderer === "dom" ? 7 : 83 - height / 2}px`;
     this.canvas.style.display = this.active ? "block" : "none";
   }
 }

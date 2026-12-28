@@ -283,9 +283,6 @@ impl Native {
                 config.character_id = "builtin".into();
                 config.form_lock = None;
                 config.agent_forms.clear();
-                if !matches!(config.renderer.as_str(), "pixi" | "dom") {
-                    config.renderer = "pixi".into();
-                }
                 super::characters::builtin()
             }
         };

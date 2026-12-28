@@ -743,10 +743,6 @@
     margin-top: 4px;
     font-weight: 400;
   }
-  .toggle-row select {
-    width: 136px;
-    margin-left: auto;
-  }
   .preference-list,
   .banter-switches {
     padding-block: 5px;

@@ -204,11 +204,9 @@ pub struct Config {
     pub agent_forms: BTreeMap<String, String>,
     pub ghost: bool,
     pub user_hidden: bool,
-    pub reduced_motion: bool,
     pub manual_animation_enabled: bool,
     pub fullscreen_hide: bool,
     pub autostart: bool,
-    pub renderer: String,
     pub position: Option<Position>,
 }
 /// First-run help is separate from both work state and generated banter.
@@ -247,11 +245,9 @@ impl Default for Config {
             agent_forms: BTreeMap::new(),
             ghost: false,
             user_hidden: false,
-            reduced_motion: false,
             manual_animation_enabled: false,
             fullscreen_hide: true,
             autostart: false,
-            renderer: "pixi".into(),
             position: None,
         }
     }

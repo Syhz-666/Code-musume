@@ -122,17 +122,18 @@
   transform: scale(0.5);
   pointer-events: none;
 }
-.dom-sprite {
-  display: none;
-  position: absolute;
-  left: 8px;
-  top: 7px;
-  background-repeat: no-repeat;
-}
+.dom-sprite,
 .sprite-transition {
   display: none;
   position: absolute;
   left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.dom-sprite {
+  background-repeat: no-repeat;
+}
+.sprite-transition {
   z-index: 1;
   pointer-events: none;
 }

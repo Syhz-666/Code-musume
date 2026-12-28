@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { startCodexPeer } from "../codex-peer.mjs";
 import {
+  chooseRenderer,
   hook,
   nativeInvoke,
   pet,
@@ -59,8 +60,7 @@ export function register(initialConfig) {
     await new Promise((resolve) => mock.listen(0, "127.0.0.1", resolve));
     let peer;
     const waitForRenderer = async (renderer) => {
-      // Switching renderers reloads the pet WebView. Send hooks only after
-      // the target renderer has submitted the latest idle projection.
+      // Send hooks only after the target renderer has submitted the latest idle projection.
       const { revision } = await nativeInvoke("get_projection");
       await pet({ state: "idle", renderer, revision, visualReady: true }, { prepare: false });
     };
@@ -121,6 +121,7 @@ export function register(initialConfig) {
         );
         await selectWindow("settings");
         await nativeInvoke("e2e_recreate_pet");
+        if (renderer === "dom") await chooseRenderer(renderer);
         await pet({ state: "thinking", renderer }, { prepare: false });
         const restored = await nativeInvoke("get_banter_projection");
         const { capturedAtMs: after } = await nativeInvoke("get_pipeline_diagnostics");
@@ -490,8 +491,8 @@ export function register(initialConfig) {
 
       for (const [index, renderer] of ["pixi", "dom"].entries()) {
         await selectWindow("settings");
-        const visible = { ...initialConfig, renderer, userHidden: false };
-        await setRendererConfig(visible);
+        const visible = { ...initialConfig, userHidden: false };
+        await setRendererConfig({ ...visible, renderer });
         await nativeInvoke("reset_sessions");
         await nativeInvoke("e2e_idle_dice", { faces: [6, 1, 1, 1, 6, 6, 6] });
         await pet({ state: "idle", renderer, visualReady: true });
@@ -503,6 +504,7 @@ export function register(initialConfig) {
 
         await selectWindow("settings");
         await nativeInvoke("e2e_recreate_pet");
+        if (renderer === "dom") await chooseRenderer(renderer);
         await pet({ state: "idle", renderer, visualReady: true }, { prepare: false });
         await browser.waitUntil(async () =>
           (await browser.$(".bubble")).getText().then((text) => text === "想靠一会儿。"),
