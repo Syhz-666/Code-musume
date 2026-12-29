@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { parseSuites } from "../../../tools/test-suites.mjs";
+import { waitForPreviousAttempt } from "../attempt.mjs";
 import { nativeInvoke, pet, refreshWindow, selectWindow, settingsSize } from "../helpers.mjs";
 import { register as animation } from "./animation.mjs";
 import { register as banter } from "./banter.mjs";
@@ -73,7 +74,9 @@ describe("Actual desktop event chain and settings", () => {
   });
   beforeEach(async () => {
     // Each case owns its state, including after a failed assertion.
+    await waitForPreviousAttempt();
     await selectWindow("settings");
+    await nativeInvoke("e2e_set_clock_paused", { paused: false });
     await nativeInvoke("set_config", { config: initialConfig });
     await nativeInvoke("set_animation_preview_enabled", { enabled: false });
     await nativeInvoke("set_animation_preview_state", { state: null });

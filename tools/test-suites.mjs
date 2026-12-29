@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 export const cases = {
   settings: ["navigation", "onboarding"],
   work: ["states", "questions", "concurrent"],
-  banter: ["summaries", "transcript", "idle"],
+  banter: ["summaries", "completion", "missing", "rejected", "transcript", "idle"],
   animation: ["idle", "thinking", "working", "waiting", "codex", "claude", "interrupt"],
   character: ["forms", "rig", "preview"],
   window: ["subscription", "recreate"],

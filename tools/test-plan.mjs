@@ -192,7 +192,7 @@ const localRules = [
   [/^tests\/desktop\/specs\/[\w-]+\.mjs$/, "桌面测试脚本", "selection syntax"],
   [/^art\/code-musume\/animation\/skeletal-lab\/.*\.html$/, "离线预览，按需人工复核", ""],
   [
-    /^tools\/(check|test-plan(\.test)?|test-suites|desktop)\.mjs$|^tests\/desktop\/wdio\.conf\.mjs$/,
+    /^tools\/(check|test-plan(\.test)?|test-suites|desktop)\.mjs$|^tests\/desktop\/(wdio\.conf|attempt|helpers|diagnostics)\.mjs$/,
     "选测与桌面调度",
     "selection syntax",
   ],

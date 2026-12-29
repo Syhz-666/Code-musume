@@ -117,6 +117,9 @@ test("local selection keeps non-UI work headless and refuses uncertain expansion
     "tools/test-plan.mjs",
     "tools/test-suites.mjs",
     "tests/desktop/wdio.conf.mjs",
+    "tests/desktop/attempt.mjs",
+    "tests/desktop/diagnostics.mjs",
+    "tests/desktop/helpers.mjs",
     "tests/desktop/specs/animation.mjs",
     "apps/pet/src-tauri/src/lib.rs",
     "apps/pet/vite.config.ts",
@@ -162,6 +165,11 @@ test("case selection matches literal Mocha IDs and verifies only the matching ev
   ])
     assert.throws(() => parseCases(bad));
   assert.deepEqual(parseCases("character/rig,character/rig"), ["character/rig"]);
+  assert.deepEqual(parseCases("banter/rejected,banter/completion,banter/missing"), [
+    "banter/completion",
+    "banter/missing",
+    "banter/rejected",
+  ]);
   const match = new RegExp(casePattern("character/rig"));
   assert(match.test("Actual desktop [character/rig] plays the rig"));
   assert(!match.test("[character/rig-extra] other"));

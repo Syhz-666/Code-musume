@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { desktopCase as it } from "../attempt.mjs";
 import { hook, nativeInvoke, pet, refreshWindow, runDir, selectWindow, tab } from "../helpers.mjs";
 export function register() {
   it("[settings/navigation] checks the settings navigation, artwork and visible content", async () => {

@@ -3,6 +3,7 @@ import net from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { casePattern } from "../../tools/test-suites.mjs";
+import { finishAttempt } from "./attempt.mjs";
 import { saveUiFailure } from "./diagnostics.mjs";
 import { codexTestPipe, systemMotion } from "./environment.mjs";
 
@@ -35,8 +36,8 @@ export const config = {
   reporters: ["spec"],
   connectionRetryCount: 0,
   waitforTimeout: 10000,
-  // 共享 CI 机器上的渲染尖峰会让 WebView 主线程短暂饿住，表现为随机的
-  // execute 脚本超时或控件迟迟不显示；失败位置每次都不同。
+  // Per-case budgets must be set at registration. WDIO reads the Mocha
+  // timeout before invoking the test function.
   mochaOpts: {
     timeout: 90000,
     ...(only ? { grep: casePattern(only), retries: 0 } : { retries: 1 }),
@@ -67,22 +68,25 @@ export const config = {
     },
   ],
   async afterTest(test, _context, result) {
-    // retries 会让同一个用例多次进入 afterTest。只保留最后一次尝试的结果，
-    // 否则重试成功之后仍会留下一条 passed:false，把 cold-start 的门槛卡死。
+    // Keep one verdict per case and retain the original failure on retry.
     const previous = cases.find((c) => c.name === test.title);
     const attempts = (previous?.attempts ?? 0) + 1;
+    const failures = previous?.failures ?? [];
+    const label = `failure-${previous ? cases.indexOf(previous) + 1 : cases.length + 1}-${attempts}`;
+    if (!result.passed)
+      failures.push({ attempt: attempts, error: result.error?.message ?? "test-failed", label });
     const entry = {
       id: /^\[([a-z]+\/[a-z]+)\]/.exec(test.title)?.[1],
       name: test.title,
       passed: result.passed,
       attempts,
       error: result.error?.message ?? null,
+      failures,
     };
     if (previous) cases[cases.indexOf(previous)] = entry;
     else cases.push(entry);
-    if (!result.passed) {
-      // 每次尝试都要留下证据：重试成功的那次才是最值得看的。
-      const label = `failure-${cases.length}-${attempts}`;
+    await finishAttempt(async () => {
+      if (result.passed) return;
       try {
         await saveUiFailure(label, test.title, result.error?.message ?? "test-failed");
       } catch {
@@ -93,7 +97,7 @@ export const config = {
       } catch {
         /* A crashed webview has no screenshot. */
       }
-    }
+    });
     writeFileSync(
       join(runDir, "functional-results.json"),
       JSON.stringify({ at: new Date().toISOString(), synthetic: true, cases }, null, 2),
@@ -102,7 +106,11 @@ export const config = {
   async afterHook(test, _context, result) {
     if (result.error) {
       try {
-        await saveUiFailure(`hook-${cases.length}`, test.title ?? "hook", result.error.message);
+        await saveUiFailure(
+          `failure-hook-${cases.length}`,
+          test.title ?? "hook",
+          result.error.message,
+        );
       } catch {
         console.error("[diagnostic] Hook failure report unavailable");
       }

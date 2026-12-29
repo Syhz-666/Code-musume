@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { desktopCase as it } from "../attempt.mjs";
 import {
   choose,
   chooseRenderer,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { desktopCase as it } from "../attempt.mjs";
 import {
   health,
   hook,
@@ -159,8 +160,28 @@ export function register() {
       await hook(cx, "PreToolUse", { tool_use_id: "b" });
       await hook(cc, "Stop");
       await pet({ state: "done", agent: cc });
-      await nativeInvoke("e2e_advance_clock", { ms: 3001 });
-      await pet({ state: "working", agent: cx, form: "codex", visualForm: "codex" });
+      const resumed = await nativeInvoke("e2e_advance_clock", { ms: 3001 });
+      // The native state must switch on this tick, independently of the
+      // remaining Claude smile, 104-frame change and final blend.
+      assert.equal(resumed.state, "working");
+      assert.equal(resumed.dominantAgent, cx);
+      assert.equal(resumed.formId, "codex");
+      assert.equal(resumed.pendingCount, 0);
+      assert.equal(resumed.missedEvents, 0);
+      await pet(
+        {
+          state: "working",
+          agent: cx,
+          pending: 0,
+          form: "codex",
+          visualForm: "codex",
+          visualState: "working",
+          visualReady: true,
+          instance: resumed.instanceId,
+          revision: resumed.revision,
+        },
+        { timeout: 15_000 },
+      );
     });
     await selectWindow("pet");
     await browser.refresh();

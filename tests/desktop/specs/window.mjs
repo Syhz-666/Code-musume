@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { desktopCase as it } from "../attempt.mjs";
 import { choose, hook, manualPet, nativeInvoke, pet, selectWindow, tab } from "../helpers.mjs";
 
 const cc = "claude-code";

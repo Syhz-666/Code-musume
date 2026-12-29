@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localRequest } from "../../tools/capture-live-hooks.mjs";
+import { checkAttempt } from "./attempt.mjs";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const runDir = process.env.CODE_MUSUME_UI_RUN_DIR;
@@ -60,23 +61,38 @@ export async function refreshWindow(label) {
 export async function selectWindow(label, { prepare = true } = {}) {
   await browser.waitUntil(async () => (await browser.getWindowHandles()).includes(label));
   await browser.switchToWindow(label);
-  await browser.waitUntil(
-    async () => {
-      try {
-        return await browser.execute(
-          (label) =>
-            label === "pet"
-              ? !!document.querySelector("#app")?.dataset.instance
-              : !!document.querySelector('[data-testid="settings"]'),
-          label,
-        );
-      } catch (error) {
-        if (isNavigationTimeout(error)) return false;
-        throw error;
-      }
-    },
-    { timeoutMsg: `Window ${label} is not initialized` },
-  );
+  let observed;
+  await browser
+    .waitUntil(
+      async () => {
+        try {
+          const result = await browser.execute(
+            (label) => ({
+              label: window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label,
+              ready:
+                label === "pet"
+                  ? !!document.querySelector("#app")?.dataset.instance
+                  : !!document.querySelector('[data-testid="settings"]'),
+            }),
+            label,
+          );
+          observed = result.label;
+          if (observed !== label) {
+            await browser.switchToWindow(label);
+            return false;
+          }
+          return result.ready;
+        } catch (error) {
+          if (isNavigationTimeout(error)) return false;
+          throw error;
+        }
+      },
+      { timeoutMsg: `Window ${label} is not initialized` },
+    )
+    .catch((error) => {
+      error.message += `; current window: ${observed}`;
+      throw error;
+    });
   if (!prepare) return;
   const isPet = label === "pet";
   await browser.waitUntil(
@@ -116,6 +132,7 @@ export async function hook(agent, event, extra = {}, session = "ui-session", tur
   let lastOutcome;
   let attempt = 0;
   while (attempt < HOOK_ATTEMPTS) {
+    checkAttempt();
     attempt++;
     const report = await sendHookAttempt({ agent, event, eventId, input, sequence, attempt });
     if (report?.outcome === "http-delivered" && report.httpStatus === 202) return;
@@ -210,31 +227,62 @@ export async function withPausedClock(run) {
     await nativeInvoke("e2e_set_clock_paused", { paused: false });
   }
 }
-export async function pet(expected, { latency = false, prepare = true } = {}) {
+export async function pet(expected, { latency = false, prepare = true, timeout } = {}) {
+  checkAttempt();
   await selectWindow("pet", { prepare });
-  let lastActual;
+  const start = performance.now();
+  const phases = [];
+  let lastActual, lastLabel;
   await browser
     .waitUntil(
       async () => {
-        let actual;
+        checkAttempt();
+        let sample;
         try {
-          actual = await browser.execute(() => ({ ...document.querySelector("#app")?.dataset }));
+          sample = await browser.execute(() => ({
+            label: window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label,
+            view: { ...document.querySelector("#app")?.dataset },
+          }));
         } catch (error) {
           if (isNavigationTimeout(error)) return false;
           throw error;
         }
+        lastLabel = sample.label;
+        if (lastLabel !== "pet") {
+          await browser.switchToWindow("pet");
+          return false;
+        }
+        const actual = sample.view;
         lastActual = actual;
+        if (timeout) {
+          const phase = [
+            actual.visualForm,
+            actual.segment,
+            actual.animationPhase,
+            actual.visualReady,
+          ].join("/");
+          if (phase !== phases.at(-1)?.phase) {
+            phases.push({ ms: Math.round(performance.now() - start), phase });
+          }
+        }
         return (
+          Boolean(actual.revision) &&
           Object.entries(expected).every(([k, v]) => actual[k] === String(v)) &&
           actual.revision === actual.renderedRevision
         );
       },
-      { timeoutMsg: `Pet did not render ${JSON.stringify(expected)}` },
+      { timeout, timeoutMsg: `Pet did not render ${JSON.stringify(expected)}` },
     )
     .catch((error) => {
-      error.message += `; last view: ${JSON.stringify(lastActual)}`;
+      error.message += `; window: ${lastLabel}; last pet view: ${JSON.stringify(lastActual)}`;
+      if (timeout) error.message += `; phases: ${JSON.stringify(phases)}`;
       throw error;
     });
+  if (timeout)
+    console.log(
+      "[pet-handoff]",
+      JSON.stringify({ phases, elapsedMs: Math.round(performance.now() - start) }),
+    );
   if (latency) {
     const result = await health();
     assert.equal(result.renderReceipt?.instanceId, result.projection.instanceId);
