@@ -15,6 +15,10 @@ type Template = {
 
 let template: Promise<Template> | undefined;
 
+export function clearTemplate() {
+  template = undefined;
+}
+
 async function readTemplate(): Promise<Template> {
   const response = await fetch(rigUrl);
   if (!response.ok || !response.body) throw new Error("Unavailable rig");

@@ -40,7 +40,10 @@ export class SpriteTransition {
   // Capture it in the same draw call, before the WebGL drawing buffer is cleared.
   bridgeRig(canvas: HTMLCanvasElement, form: CharacterForm, now: number, leaving: boolean) {
     if (!leaving && !this.key) return;
-    this.mix(canvas, form, "rig", now, !leaving, 120, 0, 0);
+    // If a third outfit is queued, finish the incoming blend before
+    // capturing this neutral pose for the next recording.
+    const arriving = this.active || (this.key !== "" && this.key !== "rig");
+    this.mix(canvas, form, "rig", now, !leaving || arriving, 120, 0, 0);
     if (!leaving && !this.active) this.reset();
   }
 

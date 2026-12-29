@@ -27,7 +27,7 @@ import {
   type Clip,
 } from "./builtin-character";
 import { spriteFramePosition } from "./sprite-layout";
-import { decodeSheet, type Sheet } from "./sprite-sheet";
+import { closeSheet, decodeSheet, type Sheet } from "./sprite-sheet";
 import { SpriteTransition } from "./sprite-transition";
 import { CostumePlayback, WaitingPresentation } from "./waiting-presentation";
 import "./pet.css";
@@ -35,6 +35,7 @@ import "virtual:desktop-test";
 
 let current = preview;
 const projectionStore = new ProjectionStore();
+const lifetime = new AbortController();
 let animationPreview: AnimationPreview = { ...DEFAULT_ANIMATION_PREVIEW };
 let guide: GuideSnapshot | undefined;
 function guideLine() {
@@ -183,7 +184,7 @@ document.addEventListener(
   { passive: false },
 );
 function switchToDomRenderer(error: unknown) {
-  if (renderer === "dom") return;
+  if (renderer === "dom" || lifetime.signal.aborted) return;
   console.warn("标准渲染不可用，已自动切换到兼容模式", error);
   renderer = "dom";
   hostNode.dataset.renderer = renderer;
@@ -206,6 +207,7 @@ function switchToDomRenderer(error: unknown) {
   });
 }
 function renderPixi() {
+  if (!visible) return;
   try {
     app?.render();
   } catch (error) {
@@ -213,8 +215,8 @@ function renderPixi() {
   }
 }
 async function initPixi() {
-  app = new Application();
-  await app.init({
+  const instance = new Application();
+  await instance.init({
     autoStart: false,
     preference: ["webgl"],
     backgroundAlpha: 0,
@@ -224,6 +226,11 @@ async function initPixi() {
     resolution: Math.min(devicePixelRatio || 1, 2),
     autoDensity: true,
   });
+  if (lifetime.signal.aborted) {
+    instance.destroy(true);
+    return;
+  }
+  app = instance;
   app.canvas.classList.add("pixi-pet");
   app.canvas.addEventListener("webglcontextlost", switchToDomRenderer, { once: true });
   // Compile the sprite program offscreen, before a recorded change is timed.
@@ -259,13 +266,23 @@ function refreshVisualTarget(now: number, immediate = false) {
   return previous.formId !== visualTarget.formId;
 }
 function syncCharacter(immediate: boolean) {
-  if (costumeChange && !immediate) return;
+  // Once a recording is visible, draw() owns the handoff. Returning to its
+  // source reverses the played frames. A third outfit waits for the endpoint.
+  if (!visible || (costumeChange && !immediate)) return;
   const target = builtinForm(visualTarget.formId);
-  if (!immediate && pendingForm?.target === target) return;
+  if (pendingForm?.target === target) {
+    if (immediate) {
+      // Returning from preview can use the work already done on this target.
+      costumeChange = null;
+      pendingForm.change = null;
+      if (pendingForm.ready) activateForm(pendingForm);
+    }
+    return;
+  }
   cancelPreparation();
   if (form === target) return;
   const key = `form-to-${target.id}`;
-  const clip = !immediate && visible ? form?.clips[key] : undefined;
+  const clip = !immediate ? form?.clips[key] : undefined;
   const job: PendingForm = {
     target,
     controller: new AbortController(),
@@ -286,6 +303,10 @@ function cancelPreparation() {
   if (rig) rig.canvas.hidden = false;
 }
 function cachePage(key: string, image: Sheet, url: string) {
+  if (lifetime.signal.aborted) {
+    closeSheet(image);
+    return;
+  }
   let texture: Texture | null = null;
   if (renderer === "pixi") {
     try {
@@ -302,9 +323,11 @@ function loadPage(name: string) {
   const pending = pendingPages.get(name);
   if (pending) return pending;
   const url = builtinAssetUrl(name);
-  const load = decodeSheet(url, renderer === "pixi" ? "premultiply" : "dom")
+  const load = decodeSheet(url, renderer === "pixi" ? "premultiply" : "dom", lifetime.signal)
     .then((image) => cachePage(name, image, url))
-    .catch((error) => console.warn(`无法加载内置图集 ${name}`, error))
+    .catch((error) => {
+      if (!lifetime.signal.aborted) console.warn(`无法加载内置图集 ${name}`, error);
+    })
     .finally(() => pendingPages.delete(name));
   pendingPages.set(name, load);
   return load;
@@ -350,7 +373,7 @@ async function prepareForm(job: PendingForm) {
   await Promise.all([pages(), prepareRig()]);
   if (pendingForm !== job) return;
   job.ready = true;
-  if (!change) activateForm(job);
+  if (!job.change) activateForm(job);
   draw();
   renderPixi();
   wakeDOM();
@@ -463,9 +486,9 @@ function updateBubble() {
   });
 }
 function apply(p: Projection, immediate = false) {
+  if (lifetime.signal.aborted) return;
   current = p;
   if (immediate) {
-    cancelPreparation();
     transition.reset();
     rig?.reset();
   }
@@ -509,7 +532,7 @@ function applyAnimationPreview(next: AnimationPreview) {
   const wasManual = manualPreviewActive();
   animationPreview = next;
   touchUntil = 0;
-  apply(current, !!rig && wasManual && !manualPreviewActive());
+  apply(current, wasManual && !manualPreviewActive());
 }
 function reportFrame(
   index: number,
@@ -549,7 +572,13 @@ function scheduleCostume() {
   switchScheduled = true;
   requestAnimationFrame(() => {
     switchScheduled = false;
-    if (!visible || job !== pendingForm || costumeChange || job.target.id !== visualTarget.formId)
+    if (
+      !visible ||
+      job !== pendingForm ||
+      job.change !== change ||
+      costumeChange ||
+      job.target.id !== visualTarget.formId
+    )
       return;
     if (atlases.has(change.image)) {
       if (rig) rig.canvas.hidden = true;
@@ -603,7 +632,11 @@ function draw() {
     try {
       rig.canvas.hidden = false;
       rig.canvas.style.top = `${5 - jump}px`;
-      const sample = rig.paint(preparingCostume ? "idle" : state, elapsed, manualPreviewActive());
+      const sample = rig.paint(
+        pendingForm ? "idle" : state,
+        elapsed,
+        !pendingForm && manualPreviewActive(),
+      );
       const atNeutral = preparingCostume && sample.ready;
       transition.bridgeRig(rig.canvas, form, elapsed, atNeutral);
       rig.canvas.style.visibility = transition.active ? "hidden" : "visible";
@@ -643,7 +676,7 @@ function draw() {
       ? form
       : builtinManifest.forms.find((item) => atlases.has(item.image));
   if (!paintedForm) return;
-  const segment = costumeChange?.key ?? (preparingCostume ? "idle" : state);
+  const segment = costumeChange?.key ?? (pendingForm ? "idle" : state);
   const clip = costumeChange?.clip ?? paintedForm.clips[segment];
   if (!clip) return;
   const index = costumeChange && changeSample ? changeSample.index : 0;
@@ -728,67 +761,92 @@ function draw() {
   submitReceipt();
 }
 async function main() {
-  let stopGuide: (() => void) | undefined;
-  let stopped = false,
-    domTimer: ReturnType<typeof setTimeout> | undefined;
+  const { signal } = lifetime;
+  let domTimer: ReturnType<typeof setTimeout> | undefined;
   const domTick = () => {
-    if (stopped) return;
-    if (visible) draw();
+    if (!visible) return;
+    draw();
     domTimer = setTimeout(domTick, 1000 / displayFPS());
   };
   wakeDOM = () => {
-    if (stopped || renderer !== "dom") return;
+    if (!visible || renderer !== "dom") return;
     clearTimeout(domTimer);
     domTimer = setTimeout(domTick, 0);
   };
-  await initPixi().catch(switchToDomRenderer);
-  const stopAnimationPreview = await watchAnimationPreview(applyAnimationPreview);
-  const stop = await watchProjection(apply, projectionStore);
-  const stopBanter = await watchBanter((snapshot) => {
-    banter = snapshot;
-    updateBubble();
-  }).catch(() => () => {});
-  syncCharacter(false);
-  await characterLoad;
-  apply(current);
-  if (isTauri()) {
-    await listen<boolean>("pet-visibility", async (e) => {
-      const wasVisible = visible;
-      visible = e.payload;
-      renderFrames = 0;
-      renderSince = performance.now();
-      if (visible) {
-        await refreshProjection(true, !wasVisible);
-        app?.start();
-      } else app?.stop();
-    });
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-    await invoke("pet_ready");
-    stopGuide = await watchGuide("ready", (next) => {
-      guide = next;
-      apply(current);
-    }).catch(() => undefined);
-  }
+  const track = (unlisten: () => void) => {
+    if (signal.aborted) unlisten();
+    else signal.addEventListener("abort", () => unlisten(), { once: true });
+  };
+  // Register before any async work. A window can be rebuilt while its first
+  // rig or the native event subscriptions are still being prepared.
   window.addEventListener(
     "pagehide",
     () => {
-      stopped = true;
-      loadEpoch++;
+      visible = false;
+      lifetime.abort();
       cancelPreparation();
       rig?.dispose();
+      rig = null;
       clearTimeout(domTimer);
-      wakeDOM = () => {};
-      stop();
-      stopAnimationPreview();
-      stopBanter();
-      stopGuide?.();
-      app?.destroy(true);
-      for (const atlas of atlases.values()) atlas.texture?.destroy(true);
+      clearFrames();
+      if (app?.renderer) app.destroy(true, { children: true });
+      app = null;
+      for (const atlas of atlases.values()) {
+        atlas.texture?.destroy(true);
+        closeSheet(atlas.image);
+      }
+      atlases.clear();
     },
     { once: true },
   );
+  await initPixi().catch(switchToDomRenderer);
+  if (signal.aborted) return;
+  track(await watchAnimationPreview(applyAnimationPreview));
+  if (signal.aborted) return;
+  track(await watchProjection(apply, projectionStore));
+  if (signal.aborted) return;
+  track(
+    await watchBanter((snapshot) => {
+      banter = snapshot;
+      updateBubble();
+    }).catch(() => () => {}),
+  );
+  syncCharacter(false);
+  while (!form && pendingForm && characterLoad) await characterLoad;
+  if (signal.aborted) return;
+  apply(current);
+  if (isTauri()) {
+    track(
+      await listen<boolean>("pet-visibility", async (e) => {
+        if (signal.aborted) return;
+        const wasVisible = visible;
+        visible = e.payload;
+        renderFrames = 0;
+        renderSince = performance.now();
+        if (visible) {
+          await refreshProjection(true, !wasVisible);
+          if (visible) app?.start();
+        } else {
+          app?.stop();
+          clearTimeout(domTimer);
+          cancelPreparation();
+          transition.reset();
+        }
+      }),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    if (signal.aborted) return;
+    await invoke("pet_ready");
+    if (signal.aborted) return;
+    track(
+      await watchGuide("ready", (next) => {
+        guide = next;
+        apply(current);
+      }).catch(() => () => {}),
+    );
+  }
 }
 void main().catch((error: unknown) => {
   bubbleNode.textContent = "暂时无法连接，打开设置检查";
