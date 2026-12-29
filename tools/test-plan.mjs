@@ -198,7 +198,12 @@ const localRules = [
   ],
   [/^apps\/pet\/src-tauri\/src\/lib\.rs$/, "宿主入口", "native"],
   [/^apps\/pet\/vite\.config\.ts$/, "桌宠构建配置", "frontend build"],
-  [/^apps\/pet\/src\/rig-(runtime\.ts|player\.d\.ts)$/, "骨骼播放器", "frontend", "character"],
+  [
+    /^apps\/pet\/src\/rig-((runtime|template)\.ts|player\.d\.ts)$/,
+    "骨骼播放器",
+    "frontend",
+    "character",
+  ],
   [
     /^art\/code-musume\/animation\/skeletal-lab\/(build\/player\.js|base\/(motion-player\.mjs|material\.js|versions\.json))$/,
     "桌宠骨架依赖",
@@ -216,7 +221,7 @@ const localRules = [
 // files and configuration contribute checks, never a union of desktop suites.
 const windowTargets = [
   [
-    /^apps\/pet\/src\/rig-runtime\.ts$|^apps\/pet\/assets\/builtin\/base(\.rig|-rig\.png)$|^art\/code-musume\/animation\/skeletal-lab\/(base\/(motion-player\.mjs|material\.js)|build\/player\.js)$/,
+    /^apps\/pet\/src\/rig-(runtime|template)\.ts$|^apps\/pet\/assets\/builtin\/base(\.rig|-rig\.png)$|^art\/code-musume\/animation\/skeletal-lab\/(base\/(motion-player\.mjs|material\.js)|build\/player\.js)$/,
     "character/rig",
   ],
   [/^apps\/pet\/assets\/builtin\/(codex-.*\.(png|webp)|costume-change\.webp)$/, "animation/codex"],

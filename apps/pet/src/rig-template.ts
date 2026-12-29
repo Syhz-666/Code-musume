@@ -1,0 +1,65 @@
+import type { Motion } from "virtual:rig-player";
+import rigUrl from "../assets/builtin/base.rig?url";
+import { RIG_VERSION, type RigOutfit } from "./builtin-character";
+
+// Only the parts that the outfit installers write need independent storage.
+// Keep the original JSON arrays for read-only geometry and deformation samples.
+type Skin = { attachments: Record<string, Record<string, object>> };
+type Take = { deform: { base: Record<string, unknown> } };
+type Template = {
+  rigVersion: string;
+  images: Record<string, string>;
+  catalog: Motion[];
+  skeleton: { skins: Skin[]; animations: Take[] };
+};
+
+let template: Promise<Template> | undefined;
+
+async function readTemplate(): Promise<Template> {
+  const response = await fetch(rigUrl);
+  if (!response.ok || !response.body) throw new Error("Unavailable rig");
+  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+  const data: Template = await new Response(stream).json();
+  if (data.rigVersion !== RIG_VERSION) throw new Error("Incompatible rig");
+  return data;
+}
+
+function copySkin({ attachments, ...skin }: Skin, outfit: RigOutfit): Skin {
+  const copy: Skin["attachments"] = {};
+  for (const [slot, group] of Object.entries(attachments)) {
+    // fitSlitLegs rewrites UVs and bone-local coordinates in place. The
+    // other fittings replace attachment records or add new ones.
+    if (outfit === "codex" && /^(thigh|shin|instep)\.[lr]$/.test(slot)) {
+      copy[slot] = structuredClone(group);
+    } else {
+      copy[slot] = Object.fromEntries(Object.entries(group).map(([id, mesh]) => [id, { ...mesh }]));
+    }
+  }
+  return { ...skin, attachments: copy };
+}
+
+export async function outfitData(outfit: RigOutfit, signal: AbortSignal): Promise<Template> {
+  signal.throwIfAborted();
+  // A cancelled fitting must not abort the shared read for a newer request.
+  template ??= readTemplate().catch((error) => {
+    template = undefined;
+    throw error;
+  });
+  const { images, skeleton, ...metadata } = await template;
+  signal.throwIfAborted();
+  const { skins, animations, ...rest } = skeleton;
+  return {
+    ...structuredClone(metadata),
+    images: { ...images },
+    skeleton: {
+      ...structuredClone(rest),
+      skins: skins.map((skin) => copySkin(skin, outfit)),
+      // openPalms replaces entire channels but edits joint keys. Retargeting
+      // also writes play ranges and the catalog's release map.
+      animations: animations.map(({ deform, ...take }) => ({
+        ...structuredClone(take),
+        deform: { ...deform, base: { ...deform.base } },
+      })),
+    },
+  };
+}

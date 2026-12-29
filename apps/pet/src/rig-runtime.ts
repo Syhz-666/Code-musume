@@ -40,17 +40,11 @@ import {
   homewearCamera,
   installGarment,
 } from "../../../art/code-musume/animation/skeletal-lab/homewear/garment.mjs";
-import rigUrl from "../assets/builtin/base.rig?url";
-import { RIG_VERSION, type RigOutfit } from "./builtin-character";
+import type { RigOutfit } from "./builtin-character";
+import { outfitData } from "./rig-template";
 
-// Each outfit owns a private copy of the shared rig, including its motion tracks.
 export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
-  const response = await fetch(rigUrl, { signal });
-  if (!response.ok || !response.body) throw new Error("Unavailable rig");
-  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-  const data = await new Response(stream).json();
-  signal.throwIfAborted();
-  if (data.rigVersion !== RIG_VERSION) throw new Error("Incompatible rig");
+  const data = await outfitData(outfit, signal);
   let catalog: Motion[] = data.catalog;
   if (outfit !== "base-rig") installTorso(data, torsoUrl);
   if (outfit === "default") {
