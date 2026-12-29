@@ -11,7 +11,7 @@ from PIL import Image
 from video_runtime import ffmpeg
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILTIN = ROOT / "apps/pet/assets/builtin"
+BUILTIN = ROOT / "apps/pet/assets/homewear-original"
 CELL = (192, 208)
 COLUMNS = 16
 ATLAS = "attention.png"

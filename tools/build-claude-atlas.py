@@ -23,6 +23,7 @@ ART = ROOT / "artifacts/design/preprocessed"
 SOURCE = ART / "source-videos/claude-code-form-v1"
 OUTPUT = ART / "frames/runtime-claude-code-v1"
 BUILTIN = ROOT / "apps/pet/assets/builtin"
+ORIGINAL = BUILTIN.parent / "claude-original"
 ROI = (246, 48, 468, 470)
 DECODE = (
     "scale=960:540:force_original_aspect_ratio=decrease,"
@@ -352,15 +353,18 @@ def inspect_sheet(clips, pages, neutral):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--install", action="store_true", help="copy verified pages into the desktop bundle")
+    cli.add_argument("--install", action="store_true", help="update reference sheets and bundled costume changes")
     args = cli.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((BUILTIN / "musume.json").read_text(encoding="utf-8"))
     forms = {form["id"]: form for form in manifest["forms"]}
     neutral = neutral_cell()
     poses = {"claude": neutral}
-    for form_id in ("default", "codex"):
-        with Image.open(BUILTIN / forms[form_id]["image"]) as atlas:
+    for form_id, page in {
+        "default": "homewear-original/spritesheet.png",
+        "codex": "codex-original/codex-idle.png",
+    }.items():
+        with Image.open(BUILTIN.parent / page) as atlas:
             poses[form_id] = atlas.crop((0, 0, *CELL)).convert("RGBA")
 
     report = {}
@@ -422,10 +426,6 @@ def main():
         page.add(path, selected)
         forms[source]["clips"][f"form-to-{target}"] = changes[path]
 
-    claude = forms["claude"]
-    claude["image"] = idle.filename
-    transitions = {key: clip for key, clip in claude["clips"].items() if key.startswith("form-to-")}
-    claude["clips"] = {**clips, **transitions}
     pages = [idle, thinking, work, reactions, rest, sleeping, home_change, codex_change]
     state_names = ("idle", "thinking", "working", "waiting-permission", "notification", "done", "error", "sleeping")
     inspect_sheet({name: clips[name] for name in state_names}, pages, neutral).save(OUTPUT / "states.png")
@@ -434,15 +434,22 @@ def main():
         {name: clip for name, clip in clips.items() if name.endswith(("-enter", "-exit"))}, pages, neutral,
     ).save(OUTPUT / "state-boundaries.png")
     del clips["idle"]["image"]
+    # Keep the live rig and its fallback poses in the desktop manifest.
+    reference = json.loads((ORIGINAL / "musume.json").read_text(encoding="utf-8"))
+    reference["forms"][0].update(image=idle.filename, clips=clips)
     for page in pages:
         page.save(OUTPUT)
-    for name, data in (("musume.json", manifest), ("source-report.json", report)):
+    for name, data in (
+        ("musume.json", manifest), ("claude-original.json", reference), ("source-report.json", report),
+    ):
         (OUTPUT / name).write_text(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n",
         )
     if args.install:
         for page in pages:
-            shutil.copyfile(OUTPUT / page.filename, BUILTIN / page.filename)
+            folder = BUILTIN if page in (home_change, codex_change) else ORIGINAL
+            shutil.copyfile(OUTPUT / page.filename, folder / page.filename)
+        shutil.copyfile(OUTPUT / "claude-original.json", ORIGINAL / "musume.json")
         shutil.copyfile(OUTPUT / "musume.json", BUILTIN / "musume.json")
 
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CostumePlayback, WaitingPresentation } from "./waiting-presentation";
 
-const waiting = { characterId: "builtin", formId: "codex", state: "waiting-permission" } as const;
+const waiting = { formId: "codex", state: "waiting-permission" } as const;
 const working = { ...waiting, formId: "claude", state: "working" } as const;
 
 describe("approval animation", () => {

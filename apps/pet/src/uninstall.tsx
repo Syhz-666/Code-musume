@@ -75,12 +75,9 @@ export function Uninstall({ busy }: { busy: boolean }) {
         <h2 id="uninstall-title">确定彻底卸载代码娘？</h2>
         <div id="uninstall-details">
           <p>将移除程序、开机启动项和已登记的工作接线。</p>
+          <p>同时清除当前用户的设置、缓存和碎碎念保存的所有 API 密钥。旧便携版也会失去这些数据。</p>
           <p>
-            同时清除当前用户的设置、导入的角色副本、缓存和碎碎念保存的所有 API
-            密钥。旧便携版也会失去这些数据。
-          </p>
-          <p>
-            保留原始角色文件、项目和其他工具的接线。<strong>删除后无法恢复。</strong>
+            保留个人文件、项目和其他工具的接线。<strong>删除后无法恢复。</strong>
           </p>
         </div>
         {error && (

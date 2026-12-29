@@ -1,0 +1,3450 @@
+{
+  "batch": [
+    {
+      "id": "idle",
+      "count": 121,
+      "maxInstant": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      },
+      "attachmentChanges": 0,
+      "fastestFace": {
+        "s": "idle",
+        "t": 7.66666667,
+        "target": "thinking",
+        "peak": {
+          "whole": {
+            "d": 4.53309742,
+            "part": "lash.l",
+            "px": 0.883953996,
+            "j": 4
+          },
+          "face": {
+            "d": 4.53309742,
+            "part": "lash.l",
+            "px": 0.883953996,
+            "j": 4
+          },
+          "hand": {
+            "d": 2.1910023,
+            "part": "middle3.r",
+            "px": 0.427245448,
+            "j": 8
+          },
+          "body": {
+            "d": 1.52057818,
+            "part": "crown",
+            "px": 0.296512745,
+            "j": 8
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 3.10570592,
+            "part": "lash.l",
+            "px": 0.605612655
+          },
+          "step": {
+            "whole": {
+              "d": 3.71226245,
+              "part": "lash.l",
+              "px": 0.723891178
+            },
+            "face": {
+              "d": 3.71226245,
+              "part": "lash.l",
+              "px": 0.723891178
+            },
+            "hand": {
+              "d": 2.16973892,
+              "part": "middle3.l",
+              "px": 0.423099089
+            },
+            "body": {
+              "d": 1.18008599,
+              "part": "forearm.l",
+              "px": 0.230116768
+            }
+          },
+          "id": "thinking",
+          "t": 0.0166666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 1,
+          "accel": {
+            "d": 3.10570592,
+            "part": "lash.l",
+            "px": 0.605612655
+          },
+          "step": {
+            "whole": {
+              "d": 3.71226245,
+              "part": "lash.l",
+              "px": 0.723891178
+            },
+            "face": {
+              "d": 3.71226245,
+              "part": "lash.l",
+              "px": 0.723891178
+            },
+            "hand": {
+              "d": 2.16973892,
+              "part": "middle3.l",
+              "px": 0.423099089
+            },
+            "body": {
+              "d": 1.18008599,
+              "part": "forearm.l",
+              "px": 0.230116768
+            }
+          },
+          "id": "thinking",
+          "t": 0.0166666667
+        }
+      },
+      "maxFirst": {
+        "s": "idle",
+        "t": 3.83333333,
+        "target": "thinking",
+        "peak": {
+          "whole": {
+            "d": 4.10751037,
+            "part": "lash.l",
+            "px": 0.800964522,
+            "j": 1
+          },
+          "face": {
+            "d": 4.10751037,
+            "part": "lash.l",
+            "px": 0.800964522,
+            "j": 1
+          },
+          "hand": {
+            "d": 2.31026139,
+            "part": "middle3.l",
+            "px": 0.450500972,
+            "j": 1
+          },
+          "body": {
+            "d": 1.69362785,
+            "part": "crown",
+            "px": 0.330257431,
+            "j": 7
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 2.2897136,
+            "part": "lash.l",
+            "px": 0.446494153
+          },
+          "step": {
+            "whole": {
+              "d": 4.10751037,
+              "part": "lash.l",
+              "px": 0.800964522
+            },
+            "face": {
+              "d": 4.10751037,
+              "part": "lash.l",
+              "px": 0.800964522
+            },
+            "hand": {
+              "d": 2.31026139,
+              "part": "middle3.l",
+              "px": 0.450500972
+            },
+            "body": {
+              "d": 1.41729232,
+              "part": "crown",
+              "px": 0.276372003
+            }
+          },
+          "id": "thinking",
+          "t": 0.0166666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 1,
+          "accel": {
+            "d": 2.2897136,
+            "part": "lash.l",
+            "px": 0.446494153
+          },
+          "step": {
+            "whole": {
+              "d": 4.10751037,
+              "part": "lash.l",
+              "px": 0.800964522
+            },
+            "face": {
+              "d": 4.10751037,
+              "part": "lash.l",
+              "px": 0.800964522
+            },
+            "hand": {
+              "d": 2.31026139,
+              "part": "middle3.l",
+              "px": 0.450500972
+            },
+            "body": {
+              "d": 1.41729232,
+              "part": "crown",
+              "px": 0.276372003
+            }
+          },
+          "id": "thinking",
+          "t": 0.0166666667
+        }
+      },
+      "fastestTorso": {
+        "s": "idle",
+        "t": 3.75,
+        "target": "thinking",
+        "peak": {
+          "whole": {
+            "d": 4.42872918,
+            "part": "lash.l",
+            "px": 0.86360219,
+            "j": 2
+          },
+          "face": {
+            "d": 4.42872918,
+            "part": "lash.l",
+            "px": 0.86360219,
+            "j": 2
+          },
+          "hand": {
+            "d": 2.35506481,
+            "part": "middle3.l",
+            "px": 0.459237638,
+            "j": 1
+          },
+          "body": {
+            "d": 1.69634255,
+            "part": "crown",
+            "px": 0.330786797,
+            "j": 7
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 3.75055026,
+            "part": "lash.l",
+            "px": 0.731357302
+          },
+          "step": {
+            "whole": {
+              "d": 4.05069481,
+              "part": "lash.l",
+              "px": 0.789885487
+            },
+            "face": {
+              "d": 4.05069481,
+              "part": "lash.l",
+              "px": 0.789885487
+            },
+            "hand": {
+              "d": 2.35506481,
+              "part": "middle3.l",
+              "px": 0.459237638
+            },
+            "body": {
+              "d": 1.38992687,
+              "part": "crown",
+              "px": 0.271035739
+            }
+          },
+          "id": "thinking",
+          "t": 0.0166666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 1,
+          "accel": {
+            "d": 3.75055026,
+            "part": "lash.l",
+            "px": 0.731357302
+          },
+          "step": {
+            "whole": {
+              "d": 4.05069481,
+              "part": "lash.l",
+              "px": 0.789885487
+            },
+            "face": {
+              "d": 4.05069481,
+              "part": "lash.l",
+              "px": 0.789885487
+            },
+            "hand": {
+              "d": 2.35506481,
+              "part": "middle3.l",
+              "px": 0.459237638
+            },
+            "body": {
+              "d": 1.38992687,
+              "part": "crown",
+              "px": 0.271035739
+            }
+          },
+          "id": "thinking",
+          "t": 0.0166666667
+        }
+      }
+    },
+    {
+      "id": "thinking",
+      "count": 59,
+      "maxInstant": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      },
+      "attachmentChanges": 0,
+      "fastestFace": {
+        "s": "thinking",
+        "t": 4.83333333,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 7.53897003,
+            "part": "index3.r",
+            "px": 1.47009916,
+            "j": 7
+          },
+          "face": {
+            "d": 4.47029261,
+            "part": "lash.r",
+            "px": 0.871707058,
+            "j": 6
+          },
+          "hand": {
+            "d": 7.53897003,
+            "part": "index3.r",
+            "px": 1.47009916,
+            "j": 7
+          },
+          "body": {
+            "d": 2.99476532,
+            "part": "crown",
+            "px": 0.583979238,
+            "j": 6
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 3.86506179,
+            "part": "lash.r",
+            "px": 0.753687048
+          },
+          "step": {
+            "whole": {
+              "d": 2.27879782,
+              "part": "lash.l",
+              "px": 0.444365574
+            },
+            "face": {
+              "d": 2.27879782,
+              "part": "lash.l",
+              "px": 0.444365574
+            },
+            "hand": {
+              "d": 0.273083711,
+              "part": "wrist.r",
+              "px": 0.0532513237
+            },
+            "body": {
+              "d": 1.10859583,
+              "part": "crown",
+              "px": 0.216176187
+            }
+          },
+          "id": "thinking",
+          "t": 6.26666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 7.65201351,
+            "part": "index3.r",
+            "px": 1.49214264
+          },
+          "step": {
+            "whole": {
+              "d": 7.53897003,
+              "part": "index3.r",
+              "px": 1.47009916
+            },
+            "face": {
+              "d": 0.808853249,
+              "part": "lash.r",
+              "px": 0.157726384
+            },
+            "hand": {
+              "d": 7.53897003,
+              "part": "index3.r",
+              "px": 1.47009916
+            },
+            "body": {
+              "d": 1.83864717,
+              "part": "crown",
+              "px": 0.358536199
+            }
+          },
+          "id": "thinking",
+          "t": 6.36666667
+        }
+      },
+      "maxFirst": {
+        "s": "thinking",
+        "t": 5,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 7.53897003,
+            "part": "index3.r",
+            "px": 1.47009916,
+            "j": 7
+          },
+          "face": {
+            "d": 4.15024326,
+            "part": "lash.r",
+            "px": 0.809297436,
+            "j": 6
+          },
+          "hand": {
+            "d": 7.53897003,
+            "part": "index3.r",
+            "px": 1.47009916,
+            "j": 7
+          },
+          "body": {
+            "d": 2.99476532,
+            "part": "crown",
+            "px": 0.583979238,
+            "j": 6
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 3.82419302,
+            "part": "lash.l",
+            "px": 0.745717639
+          },
+          "step": {
+            "whole": {
+              "d": 3.9931963,
+              "part": "lash.l",
+              "px": 0.778673278
+            },
+            "face": {
+              "d": 3.9931963,
+              "part": "lash.l",
+              "px": 0.778673278
+            },
+            "hand": {
+              "d": 0.272300033,
+              "part": "wrist.r",
+              "px": 0.0530985065
+            },
+            "body": {
+              "d": 1.10859583,
+              "part": "crown",
+              "px": 0.216176187
+            }
+          },
+          "id": "thinking",
+          "t": 6.26666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 7.6521534,
+            "part": "index3.r",
+            "px": 1.49216991
+          },
+          "step": {
+            "whole": {
+              "d": 7.53897003,
+              "part": "index3.r",
+              "px": 1.47009916
+            },
+            "face": {
+              "d": 0.808853249,
+              "part": "lash.r",
+              "px": 0.157726384
+            },
+            "hand": {
+              "d": 7.53897003,
+              "part": "index3.r",
+              "px": 1.47009916
+            },
+            "body": {
+              "d": 1.83864717,
+              "part": "crown",
+              "px": 0.358536199
+            }
+          },
+          "id": "thinking",
+          "t": 6.36666667
+        }
+      },
+      "fastestTorso": {
+        "s": "thinking",
+        "t": 2.08333333,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 7.53897003,
+            "part": "index3.r",
+            "px": 1.47009916,
+            "j": 7
+          },
+          "face": {
+            "d": 1.36726837,
+            "part": "iris.l",
+            "px": 0.266617333,
+            "j": 6
+          },
+          "hand": {
+            "d": 7.53897003,
+            "part": "index3.r",
+            "px": 1.47009916,
+            "j": 7
+          },
+          "body": {
+            "d": 2.99558134,
+            "part": "crown",
+            "px": 0.584138361,
+            "j": 6
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 1.10782306,
+            "part": "crown",
+            "px": 0.216025497
+          },
+          "step": {
+            "whole": {
+              "d": 1.10631256,
+              "part": "crown",
+              "px": 0.215730949
+            },
+            "face": {
+              "d": 0.656501626,
+              "part": "iris.l",
+              "px": 0.128017817
+            },
+            "hand": {
+              "d": 0.279900436,
+              "part": "wrist.r",
+              "px": 0.0545805851
+            },
+            "body": {
+              "d": 1.10631256,
+              "part": "crown",
+              "px": 0.215730949
+            }
+          },
+          "id": "thinking",
+          "t": 6.26666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 7.64242728,
+            "part": "index3.r",
+            "px": 1.49027332
+          },
+          "step": {
+            "whole": {
+              "d": 7.53897003,
+              "part": "index3.r",
+              "px": 1.47009916
+            },
+            "face": {
+              "d": 0.808853249,
+              "part": "lash.r",
+              "px": 0.157726384
+            },
+            "hand": {
+              "d": 7.53897003,
+              "part": "index3.r",
+              "px": 1.47009916
+            },
+            "body": {
+              "d": 1.83864717,
+              "part": "crown",
+              "px": 0.358536199
+            }
+          },
+          "id": "thinking",
+          "t": 6.36666667
+        }
+      }
+    },
+    {
+      "id": "working",
+      "count": 43,
+      "maxInstant": {
+        "d": 1.66533454e-16,
+        "part": "crown",
+        "px": 3.24740235e-17
+      },
+      "attachmentChanges": 0,
+      "fastestFace": {
+        "s": "working",
+        "t": 0.833333333,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 15.399587,
+            "part": "lash.r",
+            "px": 3.00291946,
+            "j": 7
+          },
+          "face": {
+            "d": 15.399587,
+            "part": "lash.r",
+            "px": 3.00291946,
+            "j": 7
+          },
+          "hand": {
+            "d": 8.97345092,
+            "part": "middle3.r",
+            "px": 1.74982293,
+            "j": 7
+          },
+          "body": {
+            "d": 1.67344832,
+            "part": "hairTip.r",
+            "px": 0.326322423,
+            "j": 6
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 1.03458948,
+            "part": "middle3.l",
+            "px": 0.201744949
+          },
+          "step": {
+            "whole": {
+              "d": 0.803016157,
+              "part": "index3.l",
+              "px": 0.156588151
+            },
+            "face": {
+              "d": 0.122097312,
+              "part": "iris.r",
+              "px": 0.0238089758
+            },
+            "hand": {
+              "d": 0.803016157,
+              "part": "index3.l",
+              "px": 0.156588151
+            },
+            "body": {
+              "d": 0.0416434924,
+              "part": "forearm.r",
+              "px": 0.00812048102
+            }
+          },
+          "id": "working",
+          "t": 4.43333333
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 16.6869333,
+            "part": "lash.r",
+            "px": 3.25395199
+          },
+          "step": {
+            "whole": {
+              "d": 15.399587,
+              "part": "lash.r",
+              "px": 3.00291946
+            },
+            "face": {
+              "d": 15.399587,
+              "part": "lash.r",
+              "px": 3.00291946
+            },
+            "hand": {
+              "d": 8.97345092,
+              "part": "middle3.r",
+              "px": 1.74982293
+            },
+            "body": {
+              "d": 1.17183505,
+              "part": "hairTip.l",
+              "px": 0.228507835
+            }
+          },
+          "id": "working",
+          "t": 4.53333333
+        }
+      },
+      "maxFirst": {
+        "s": "working",
+        "t": 3.16666667,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 15.399587,
+            "part": "lash.r",
+            "px": 3.00291946,
+            "j": 7
+          },
+          "face": {
+            "d": 15.399587,
+            "part": "lash.r",
+            "px": 3.00291946,
+            "j": 7
+          },
+          "hand": {
+            "d": 9.77990627,
+            "part": "index3.l",
+            "px": 1.90708172,
+            "j": 6
+          },
+          "body": {
+            "d": 1.7516672,
+            "part": "hairTip.r",
+            "px": 0.341575103,
+            "j": 6
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 1.684688,
+            "part": "index3.l",
+            "px": 0.32851416
+          },
+          "step": {
+            "whole": {
+              "d": 3.42878502,
+              "part": "index3.l",
+              "px": 0.668613079
+            },
+            "face": {
+              "d": 0.12922231,
+              "part": "iris.l",
+              "px": 0.0251983505
+            },
+            "hand": {
+              "d": 3.42878502,
+              "part": "index3.l",
+              "px": 0.668613079
+            },
+            "body": {
+              "d": 0.282979989,
+              "part": "forearm.l",
+              "px": 0.0551810979
+            }
+          },
+          "id": "working",
+          "t": 4.43333333
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 16.6404354,
+            "part": "lash.r",
+            "px": 3.2448849
+          },
+          "step": {
+            "whole": {
+              "d": 15.399587,
+              "part": "lash.r",
+              "px": 3.00291946
+            },
+            "face": {
+              "d": 15.399587,
+              "part": "lash.r",
+              "px": 3.00291946
+            },
+            "hand": {
+              "d": 8.97345092,
+              "part": "middle3.r",
+              "px": 1.74982293
+            },
+            "body": {
+              "d": 1.17183505,
+              "part": "hairTip.l",
+              "px": 0.228507835
+            }
+          },
+          "id": "working",
+          "t": 4.53333333
+        }
+      },
+      "fastestTorso": {
+        "s": "working",
+        "t": 2,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 15.399587,
+            "part": "lash.r",
+            "px": 3.00291946,
+            "j": 7
+          },
+          "face": {
+            "d": 15.399587,
+            "part": "lash.r",
+            "px": 3.00291946,
+            "j": 7
+          },
+          "hand": {
+            "d": 9.0621461,
+            "part": "index3.r",
+            "px": 1.76711849,
+            "j": 6
+          },
+          "body": {
+            "d": 1.80465194,
+            "part": "hairTip.l",
+            "px": 0.351907128,
+            "j": 6
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 1.91959235,
+            "part": "middle3.r",
+            "px": 0.374320508
+          },
+          "step": {
+            "whole": {
+              "d": 1.82887624,
+              "part": "middle3.r",
+              "px": 0.356630866
+            },
+            "face": {
+              "d": 0.127308934,
+              "part": "pupil.l",
+              "px": 0.0248252421
+            },
+            "hand": {
+              "d": 1.82887624,
+              "part": "middle3.r",
+              "px": 0.356630866
+            },
+            "body": {
+              "d": 0.23771951,
+              "part": "hairTip.r",
+              "px": 0.0463553045
+            }
+          },
+          "id": "working",
+          "t": 4.43333333
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 16.590675,
+            "part": "lash.r",
+            "px": 3.23518162
+          },
+          "step": {
+            "whole": {
+              "d": 15.399587,
+              "part": "lash.r",
+              "px": 3.00291946
+            },
+            "face": {
+              "d": 15.399587,
+              "part": "lash.r",
+              "px": 3.00291946
+            },
+            "hand": {
+              "d": 8.97345092,
+              "part": "middle3.r",
+              "px": 1.74982293
+            },
+            "body": {
+              "d": 1.17183505,
+              "part": "hairTip.l",
+              "px": 0.228507835
+            }
+          },
+          "id": "working",
+          "t": 4.53333333
+        }
+      }
+    },
+    {
+      "id": "waiting-permission",
+      "count": 42,
+      "maxInstant": {
+        "d": 1.13686838e-13,
+        "part": "bang.r",
+        "px": 2.21689334e-14
+      },
+      "attachmentChanges": 0,
+      "fastestFace": {
+        "s": "waiting-permission",
+        "t": 2.34090909,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 31.1126243,
+            "part": "middle3.l",
+            "px": 6.06696175,
+            "j": 10
+          },
+          "face": {
+            "d": 5.20953999,
+            "part": "lash.r",
+            "px": 1.0158603,
+            "j": 4
+          },
+          "hand": {
+            "d": 31.1126243,
+            "part": "middle3.l",
+            "px": 6.06696175,
+            "j": 10
+          },
+          "body": {
+            "d": 6.36867854,
+            "part": "crown",
+            "px": 1.24189232,
+            "j": 9
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 3.43952564,
+            "part": "lash.l",
+            "px": 0.670707499
+          },
+          "step": {
+            "whole": {
+              "d": 3.8048146,
+              "part": "lash.l",
+              "px": 0.741938847
+            },
+            "face": {
+              "d": 3.8048146,
+              "part": "lash.l",
+              "px": 0.741938847
+            },
+            "hand": {
+              "d": 0.578782656,
+              "part": "index3.l",
+              "px": 0.112862618
+            },
+            "body": {
+              "d": 0.954161976,
+              "part": "crown",
+              "px": 0.186061585
+            }
+          },
+          "id": "waiting-permission",
+          "t": 4.39924242
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 9.57485706,
+            "part": "middle3.l",
+            "px": 1.86709713
+          },
+          "step": {
+            "whole": {
+              "d": 15.0377047,
+              "part": "middle3.l",
+              "px": 2.93235242
+            },
+            "face": {
+              "d": 2.99072044,
+              "part": "lash.r",
+              "px": 0.583190487
+            },
+            "hand": {
+              "d": 15.0377047,
+              "part": "middle3.l",
+              "px": 2.93235242
+            },
+            "body": {
+              "d": 4.36558697,
+              "part": "crown",
+              "px": 0.851289458
+            }
+          },
+          "id": "waiting-permission",
+          "t": 4.49924242
+        }
+      },
+      "maxFirst": {
+        "s": "waiting-permission",
+        "t": 2.34090909,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 31.1126243,
+            "part": "middle3.l",
+            "px": 6.06696175,
+            "j": 10
+          },
+          "face": {
+            "d": 5.20953999,
+            "part": "lash.r",
+            "px": 1.0158603,
+            "j": 4
+          },
+          "hand": {
+            "d": 31.1126243,
+            "part": "middle3.l",
+            "px": 6.06696175,
+            "j": 10
+          },
+          "body": {
+            "d": 6.36867854,
+            "part": "crown",
+            "px": 1.24189232,
+            "j": 9
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 3.43952564,
+            "part": "lash.l",
+            "px": 0.670707499
+          },
+          "step": {
+            "whole": {
+              "d": 3.8048146,
+              "part": "lash.l",
+              "px": 0.741938847
+            },
+            "face": {
+              "d": 3.8048146,
+              "part": "lash.l",
+              "px": 0.741938847
+            },
+            "hand": {
+              "d": 0.578782656,
+              "part": "index3.l",
+              "px": 0.112862618
+            },
+            "body": {
+              "d": 0.954161976,
+              "part": "crown",
+              "px": 0.186061585
+            }
+          },
+          "id": "waiting-permission",
+          "t": 4.39924242
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 9.57485706,
+            "part": "middle3.l",
+            "px": 1.86709713
+          },
+          "step": {
+            "whole": {
+              "d": 15.0377047,
+              "part": "middle3.l",
+              "px": 2.93235242
+            },
+            "face": {
+              "d": 2.99072044,
+              "part": "lash.r",
+              "px": 0.583190487
+            },
+            "hand": {
+              "d": 15.0377047,
+              "part": "middle3.l",
+              "px": 2.93235242
+            },
+            "body": {
+              "d": 4.36558697,
+              "part": "crown",
+              "px": 0.851289458
+            }
+          },
+          "id": "waiting-permission",
+          "t": 4.49924242
+        }
+      },
+      "fastestTorso": {
+        "s": "waiting-permission",
+        "t": 3.59090909,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 30.9853196,
+            "part": "middle3.l",
+            "px": 6.04213732,
+            "j": 10
+          },
+          "face": {
+            "d": 3.04163822,
+            "part": "lash.l",
+            "px": 0.593119453,
+            "j": 9
+          },
+          "hand": {
+            "d": 30.9853196,
+            "part": "middle3.l",
+            "px": 6.04213732,
+            "j": 10
+          },
+          "body": {
+            "d": 6.93011485,
+            "part": "crown",
+            "px": 1.3513724,
+            "j": 9
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 0.985353287,
+            "part": "hairTip.r",
+            "px": 0.192143891
+          },
+          "step": {
+            "whole": {
+              "d": 0.729882134,
+              "part": "hairTip.l",
+              "px": 0.142327016
+            },
+            "face": {
+              "d": 0.473062209,
+              "part": "iris.r",
+              "px": 0.0922471307
+            },
+            "hand": {
+              "d": 0.124790215,
+              "part": "index3.l",
+              "px": 0.024334092
+            },
+            "body": {
+              "d": 0.729882134,
+              "part": "hairTip.l",
+              "px": 0.142327016
+            }
+          },
+          "id": "waiting-permission",
+          "t": 4.39924242
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 9.52357662,
+            "part": "middle3.l",
+            "px": 1.85709744
+          },
+          "step": {
+            "whole": {
+              "d": 15.1382612,
+              "part": "middle3.l",
+              "px": 2.95196094
+            },
+            "face": {
+              "d": 2.11334619,
+              "part": "lash.l",
+              "px": 0.412102507
+            },
+            "hand": {
+              "d": 15.1382612,
+              "part": "middle3.l",
+              "px": 2.95196094
+            },
+            "body": {
+              "d": 4.96816049,
+              "part": "crown",
+              "px": 0.968791295
+            }
+          },
+          "id": "waiting-permission",
+          "t": 4.49924242
+        }
+      }
+    },
+    {
+      "id": "error",
+      "count": 41,
+      "maxInstant": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      },
+      "attachmentChanges": 0,
+      "fastestFace": {
+        "s": "error",
+        "t": 2.95833333,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 5.56711822,
+            "part": "middle3.r",
+            "px": 1.08558805,
+            "j": 7
+          },
+          "face": {
+            "d": 0.27699834,
+            "part": "iris.r",
+            "px": 0.0540146764,
+            "j": 6
+          },
+          "hand": {
+            "d": 5.56711822,
+            "part": "middle3.r",
+            "px": 1.08558805,
+            "j": 7
+          },
+          "body": {
+            "d": 0.78796039,
+            "part": "forearm.r",
+            "px": 0.153652276,
+            "j": 7
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 0.362483944,
+            "part": "middle3.l",
+            "px": 0.0706843691
+          },
+          "step": {
+            "whole": {
+              "d": 0.355710301,
+              "part": "middle3.l",
+              "px": 0.0693635086
+            },
+            "face": {
+              "d": 0.123932931,
+              "part": "iris.r",
+              "px": 0.0241669216
+            },
+            "hand": {
+              "d": 0.355710301,
+              "part": "middle3.l",
+              "px": 0.0693635086
+            },
+            "body": {
+              "d": 0.190680613,
+              "part": "forearm.l",
+              "px": 0.0371827195
+            }
+          },
+          "id": "error",
+          "t": 4.89166667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 4.33683334,
+            "part": "middle3.r",
+            "px": 0.845682502
+          },
+          "step": {
+            "whole": {
+              "d": 5.56711822,
+              "part": "middle3.r",
+              "px": 1.08558805
+            },
+            "face": {
+              "d": 0.129750061,
+              "part": "lash.l",
+              "px": 0.0253012619
+            },
+            "hand": {
+              "d": 5.56711822,
+              "part": "middle3.r",
+              "px": 1.08558805
+            },
+            "body": {
+              "d": 0.78796039,
+              "part": "forearm.r",
+              "px": 0.153652276
+            }
+          },
+          "id": "error",
+          "t": 4.99166667
+        }
+      },
+      "maxFirst": {
+        "s": "error",
+        "t": 3.04166667,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 5.56711822,
+            "part": "middle3.r",
+            "px": 1.08558805,
+            "j": 7
+          },
+          "face": {
+            "d": 0.276474054,
+            "part": "iris.r",
+            "px": 0.0539124405,
+            "j": 6
+          },
+          "hand": {
+            "d": 5.56711822,
+            "part": "middle3.r",
+            "px": 1.08558805,
+            "j": 7
+          },
+          "body": {
+            "d": 0.78796039,
+            "part": "forearm.r",
+            "px": 0.153652276,
+            "j": 7
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 0.365028488,
+            "part": "middle3.l",
+            "px": 0.0711805551
+          },
+          "step": {
+            "whole": {
+              "d": 0.369593965,
+              "part": "middle3.l",
+              "px": 0.0720708232
+            },
+            "face": {
+              "d": 0.128256641,
+              "part": "iris.r",
+              "px": 0.0250100449
+            },
+            "hand": {
+              "d": 0.369593965,
+              "part": "middle3.l",
+              "px": 0.0720708232
+            },
+            "body": {
+              "d": 0.197678961,
+              "part": "forearm.l",
+              "px": 0.0385473975
+            }
+          },
+          "id": "error",
+          "t": 4.89166667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 4.33893081,
+            "part": "middle3.r",
+            "px": 0.846091508
+          },
+          "step": {
+            "whole": {
+              "d": 5.56711822,
+              "part": "middle3.r",
+              "px": 1.08558805
+            },
+            "face": {
+              "d": 0.129750061,
+              "part": "lash.l",
+              "px": 0.0253012619
+            },
+            "hand": {
+              "d": 5.56711822,
+              "part": "middle3.r",
+              "px": 1.08558805
+            },
+            "body": {
+              "d": 0.78796039,
+              "part": "forearm.r",
+              "px": 0.153652276
+            }
+          },
+          "id": "error",
+          "t": 4.99166667
+        }
+      },
+      "fastestTorso": {
+        "s": "error",
+        "t": 1.45833333,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 5.56711822,
+            "part": "middle3.r",
+            "px": 1.08558805,
+            "j": 7
+          },
+          "face": {
+            "d": 0.26333202,
+            "part": "iris.r",
+            "px": 0.051349744,
+            "j": 6
+          },
+          "hand": {
+            "d": 5.56711822,
+            "part": "middle3.r",
+            "px": 1.08558805,
+            "j": 7
+          },
+          "body": {
+            "d": 0.78796039,
+            "part": "forearm.r",
+            "px": 0.153652276,
+            "j": 7
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 0.0727101311,
+            "part": "middle3.r",
+            "px": 0.0141784756
+          },
+          "step": {
+            "whole": {
+              "d": 0.0756329787,
+              "part": "middle3.r",
+              "px": 0.0147484309
+            },
+            "face": {
+              "d": 0.00379155489,
+              "part": "iris.r",
+              "px": 0.000739353203
+            },
+            "hand": {
+              "d": 0.0756329787,
+              "part": "middle3.r",
+              "px": 0.0147484309
+            },
+            "body": {
+              "d": 0.0248295212,
+              "part": "forearm.r",
+              "px": 0.00484175663
+            }
+          },
+          "id": "error",
+          "t": 4.89166667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 7,
+          "accel": {
+            "d": 4.49842533,
+            "part": "middle3.r",
+            "px": 0.87719294
+          },
+          "step": {
+            "whole": {
+              "d": 5.56711822,
+              "part": "middle3.r",
+              "px": 1.08558805
+            },
+            "face": {
+              "d": 0.129750061,
+              "part": "lash.l",
+              "px": 0.0253012619
+            },
+            "hand": {
+              "d": 5.56711822,
+              "part": "middle3.r",
+              "px": 1.08558805
+            },
+            "body": {
+              "d": 0.78796039,
+              "part": "forearm.r",
+              "px": 0.153652276
+            }
+          },
+          "id": "error",
+          "t": 4.99166667
+        }
+      }
+    },
+    {
+      "id": "sleeping",
+      "count": 45,
+      "maxInstant": {
+        "d": 1.42108547e-14,
+        "part": "iris.l",
+        "px": 2.77111667e-15
+      },
+      "attachmentChanges": 0,
+      "fastestFace": {
+        "s": "sleeping",
+        "t": 4.375,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 3.72226811,
+            "part": "lash.l",
+            "px": 0.725842281,
+            "j": 13
+          },
+          "face": {
+            "d": 3.72226811,
+            "part": "lash.l",
+            "px": 0.725842281,
+            "j": 13
+          },
+          "hand": {
+            "d": 1.09999716,
+            "part": "middle3.r",
+            "px": 0.214499447,
+            "j": 12
+          },
+          "body": {
+            "d": 0.743082285,
+            "part": "forearm.r",
+            "px": 0.144901046,
+            "j": 12
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 0.0870068538,
+            "part": "middle3.r",
+            "px": 0.0169663365
+          },
+          "step": {
+            "whole": {
+              "d": 0.245739421,
+              "part": "middle3.r",
+              "px": 0.0479191872
+            },
+            "face": {
+              "d": 0.0593346674,
+              "part": "pupil.l",
+              "px": 0.0115702602
+            },
+            "hand": {
+              "d": 0.245739421,
+              "part": "middle3.r",
+              "px": 0.0479191872
+            },
+            "body": {
+              "d": 0.109866897,
+              "part": "hairTip.l",
+              "px": 0.0214240449
+            }
+          },
+          "id": "sleeping",
+          "t": 4.51666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 18,
+          "accel": {
+            "d": 1.10577306,
+            "part": "lash.l",
+            "px": 0.215625747
+          },
+          "step": {
+            "whole": {
+              "d": 0.502055956,
+              "part": "hairTip.r",
+              "px": 0.0979009115
+            },
+            "face": {
+              "d": 0.498388276,
+              "part": "lash.l",
+              "px": 0.0971857139
+            },
+            "hand": {
+              "d": 0.459136224,
+              "part": "middle3.r",
+              "px": 0.0895315638
+            },
+            "body": {
+              "d": 0.502055956,
+              "part": "hairTip.r",
+              "px": 0.0979009115
+            }
+          },
+          "id": "sleeping",
+          "t": 4.8
+        }
+      },
+      "maxFirst": {
+        "s": "sleeping",
+        "t": 3.29166667,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 2.84840425,
+            "part": "lash.l",
+            "px": 0.555438829,
+            "j": 13
+          },
+          "face": {
+            "d": 2.84840425,
+            "part": "lash.l",
+            "px": 0.555438829,
+            "j": 13
+          },
+          "hand": {
+            "d": 0.977208237,
+            "part": "middle3.r",
+            "px": 0.190555606,
+            "j": 16
+          },
+          "body": {
+            "d": 0.892008314,
+            "part": "chest",
+            "px": 0.173941621,
+            "j": 1
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 0.797664098,
+            "part": "chest",
+            "px": 0.155544499
+          },
+          "step": {
+            "whole": {
+              "d": 0.892008314,
+              "part": "chest",
+              "px": 0.173941621
+            },
+            "face": {
+              "d": 0.761665197,
+              "part": "pupil.l",
+              "px": 0.148524713
+            },
+            "hand": {
+              "d": 0.884725248,
+              "part": "thumb3.l",
+              "px": 0.172521423
+            },
+            "body": {
+              "d": 0.892008314,
+              "part": "chest",
+              "px": 0.173941621
+            }
+          },
+          "id": "sleeping",
+          "t": 4.51666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 18,
+          "accel": {
+            "d": 1.27191011,
+            "part": "lash.l",
+            "px": 0.248022472
+          },
+          "step": {
+            "whole": {
+              "d": 0.502055956,
+              "part": "hairTip.r",
+              "px": 0.0979009115
+            },
+            "face": {
+              "d": 0.498388276,
+              "part": "lash.l",
+              "px": 0.0971857139
+            },
+            "hand": {
+              "d": 0.459136224,
+              "part": "middle3.r",
+              "px": 0.0895315638
+            },
+            "body": {
+              "d": 0.502055956,
+              "part": "hairTip.r",
+              "px": 0.0979009115
+            }
+          },
+          "id": "sleeping",
+          "t": 4.8
+        }
+      },
+      "fastestTorso": {
+        "s": "sleeping",
+        "t": 1.29166667,
+        "target": "idle",
+        "peak": {
+          "whole": {
+            "d": 3.59679047,
+            "part": "lash.l",
+            "px": 0.701374141,
+            "j": 13
+          },
+          "face": {
+            "d": 3.59679047,
+            "part": "lash.l",
+            "px": 0.701374141,
+            "j": 13
+          },
+          "hand": {
+            "d": 1.82351868,
+            "part": "middle3.r",
+            "px": 0.355586143,
+            "j": 16
+          },
+          "body": {
+            "d": 1.06807089,
+            "part": "forearm.r",
+            "px": 0.208273824,
+            "j": 16
+          }
+        },
+        "first": {
+          "j": 1,
+          "accel": {
+            "d": 0.612333812,
+            "part": "middle3.r",
+            "px": 0.119405093
+          },
+          "step": {
+            "whole": {
+              "d": 0.407494757,
+              "part": "middle3.r",
+              "px": 0.0794614776
+            },
+            "face": {
+              "d": 0.157751625,
+              "part": "lash.r",
+              "px": 0.030761567
+            },
+            "hand": {
+              "d": 0.407494757,
+              "part": "middle3.r",
+              "px": 0.0794614776
+            },
+            "body": {
+              "d": 0.238545034,
+              "part": "forearm.r",
+              "px": 0.0465162817
+            }
+          },
+          "id": "sleeping",
+          "t": 4.51666667
+        },
+        "jump": {
+          "whole": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "face": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "hand": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          },
+          "body": {
+            "d": 0,
+            "part": null,
+            "px": 0
+          }
+        },
+        "attach": [],
+        "accel": {
+          "j": 18,
+          "accel": {
+            "d": 1.61469877,
+            "part": "lash.l",
+            "px": 0.31486626
+          },
+          "step": {
+            "whole": {
+              "d": 0.502055956,
+              "part": "hairTip.r",
+              "px": 0.0979009115
+            },
+            "face": {
+              "d": 0.498388276,
+              "part": "lash.l",
+              "px": 0.0971857139
+            },
+            "hand": {
+              "d": 0.459136224,
+              "part": "middle3.r",
+              "px": 0.0895315638
+            },
+            "body": {
+              "d": 0.502055956,
+              "part": "hairTip.r",
+              "px": 0.0979009115
+            }
+          },
+          "id": "sleeping",
+          "t": 4.8
+        }
+      }
+    }
+  ],
+  "queue": [
+    {
+      "from": "notification",
+      "middle": "idle",
+      "target": "thinking",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "idle",
+      "target": "working",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "idle",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "idle",
+      "target": "done",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "idle",
+      "target": "error",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "idle",
+      "target": "sleeping",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "thinking",
+      "target": "idle",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "thinking",
+      "target": "working",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "thinking",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "thinking",
+      "target": "done",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "thinking",
+      "target": "error",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "thinking",
+      "target": "sleeping",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "working",
+      "target": "idle",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "working",
+      "target": "thinking",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "working",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "working",
+      "target": "done",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "working",
+      "target": "error",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "working",
+      "target": "sleeping",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "waiting-permission",
+      "target": "idle",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "waiting-permission",
+      "target": "thinking",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "waiting-permission",
+      "target": "working",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "waiting-permission",
+      "target": "done",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "waiting-permission",
+      "target": "error",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "waiting-permission",
+      "target": "sleeping",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "done",
+      "target": "idle",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "done",
+      "target": "thinking",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "done",
+      "target": "working",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "done",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "done",
+      "target": "error",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "done",
+      "target": "sleeping",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "error",
+      "target": "idle",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "error",
+      "target": "thinking",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "error",
+      "target": "working",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "error",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "error",
+      "target": "done",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "error",
+      "target": "sleeping",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "sleeping",
+      "target": "idle",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "sleeping",
+      "target": "thinking",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "sleeping",
+      "target": "working",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "sleeping",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "sleeping",
+      "target": "done",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "notification",
+      "middle": "sleeping",
+      "target": "error",
+      "step": {
+        "d": 0.146749298,
+        "part": "middle3.r",
+        "px": 0.0286161131
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "idle",
+      "target": "thinking",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "idle",
+      "target": "working",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "idle",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "idle",
+      "target": "notification",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "idle",
+      "target": "error",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "idle",
+      "target": "sleeping",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "thinking",
+      "target": "idle",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "thinking",
+      "target": "working",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "thinking",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "thinking",
+      "target": "notification",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "thinking",
+      "target": "error",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "thinking",
+      "target": "sleeping",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "working",
+      "target": "idle",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "working",
+      "target": "thinking",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "working",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "working",
+      "target": "notification",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "working",
+      "target": "error",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "working",
+      "target": "sleeping",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "waiting-permission",
+      "target": "idle",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "waiting-permission",
+      "target": "thinking",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "waiting-permission",
+      "target": "working",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "waiting-permission",
+      "target": "notification",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "waiting-permission",
+      "target": "error",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "waiting-permission",
+      "target": "sleeping",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "notification",
+      "target": "idle",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "notification",
+      "target": "thinking",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "notification",
+      "target": "working",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "notification",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "notification",
+      "target": "error",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "notification",
+      "target": "sleeping",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "error",
+      "target": "idle",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "error",
+      "target": "thinking",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "error",
+      "target": "working",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "error",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "error",
+      "target": "notification",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "error",
+      "target": "sleeping",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "sleeping",
+      "target": "idle",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "sleeping",
+      "target": "thinking",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "sleeping",
+      "target": "working",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "sleeping",
+      "target": "waiting-permission",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "sleeping",
+      "target": "notification",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    },
+    {
+      "from": "done",
+      "middle": "sleeping",
+      "target": "error",
+      "step": {
+        "d": 0.090442966,
+        "part": "crown",
+        "px": 0.0176363784
+      },
+      "error": {
+        "d": 0,
+        "part": null,
+        "px": 0
+      }
+    }
+  ]
+}

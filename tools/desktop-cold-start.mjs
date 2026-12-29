@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import { join } from "node:path";
@@ -103,15 +103,18 @@ async function check(name) {
     assert.equal(frame.state, "idle");
     assert.equal(frame.agent, "");
     assert.equal(frame.pending, "0");
-    assert.equal(frame.character, "builtin");
-    assert.equal(frame.renderer, "dom");
+    assert.equal(frame.visualForm, "default");
+    assert.equal(frame.atlas, "base.rig");
+    assert.equal(frame.renderer, "pixi");
+    assert.equal(frame.animationRunning, "true");
     assert.equal(frame.animationMode, "real");
     assert.equal(frame.displayState, "idle");
     const health = JSON.parse((await localRequest(runtime, "GET", "/v2/health")).body);
     assert.equal(health.projection.activeSessions, 0);
     const config = JSON.parse(readFileSync(join(directory, "config/config.json"), "utf8"));
-    assert.equal(config.renderer, "dom");
-    assert.equal(config.reducedMotion, true);
+    assert.equal(config.renderer, undefined);
+    assert.equal(config.reducedMotion, undefined);
+    assert.equal(config.fullscreenHide, true);
     assert.equal(config.manualAnimationEnabled, true);
     assert.equal(config.state, undefined);
     const banterConfig = JSON.parse(readFileSync(join(directory, "config/banter.json"), "utf8"));
@@ -184,17 +187,7 @@ async function check(name) {
 }
 try {
   await check(coldCases[0]);
-  const characterRoot = join(directory, "config/characters");
-  const imported = readdirSync(characterRoot).find((id) => id.startsWith("import-"));
-  assert(imported, "the UI import scenario did not create a test character");
-  const manifest = JSON.parse(readFileSync(join(characterRoot, imported, "musume.json"), "utf8"));
-  const configPath = join(directory, "config/config.json");
-  const config = JSON.parse(readFileSync(configPath, "utf8"));
-  config.characterId = imported;
-  writeFileSync(configPath, JSON.stringify(config));
-  writeFileSync(join(characterRoot, imported, manifest.forms[0].image), "damaged test image");
-  await check(coldCases[1]);
-  console.log("PASS: restart, damaged-character recovery and settings exit button");
+  console.log("PASS: restart, settings recovery and exit button");
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

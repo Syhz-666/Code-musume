@@ -1,16 +1,7 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { assertSet, expected, parseSuites } from "../../../tools/test-suites.mjs";
-import {
-  nativeInvoke,
-  pet,
-  refreshWindow,
-  runDir,
-  selectWindow,
-  settingsSize,
-  visuals,
-} from "../helpers.mjs";
+import { parseSuites } from "../../../tools/test-suites.mjs";
+import { waitForPreviousAttempt } from "../attempt.mjs";
+import { nativeInvoke, pet, refreshWindow, selectWindow, settingsSize } from "../helpers.mjs";
 import { register as animation } from "./animation.mjs";
 import { register as banter } from "./banter.mjs";
 import { register as character } from "./character.mjs";
@@ -60,14 +51,11 @@ describe("Actual desktop event chain and settings", () => {
         { timeoutMsg: "Fresh install did not greet the user while idle" },
       );
       assert(!(await browser.getWindowHandles()).includes("settings"));
-      await nativeInvoke("set_config", {
-        config: { ...config, reducedMotion: true, fullscreenHide: false },
-      });
     }
     // Native menus are exercised separately through Windows computer use.
     await nativeInvoke("show_settings");
     if (groups.includes("settings")) {
-      // Check the actual native default before normalizing the screenshot viewport.
+      // Check the native default before setting the test viewport.
       await selectWindow("settings", { prepare: false });
       await browser.$('[data-testid="guide"][data-step="nickname"]').waitForDisplayed();
       await (await browser.$("button=跳过引导")).click();
@@ -84,23 +72,19 @@ describe("Actual desktop event chain and settings", () => {
     await selectWindow("settings");
     Object.assign(initialConfig, await nativeInvoke("get_config"));
   });
-  let firstShot;
   beforeEach(async () => {
-    firstShot = visuals.length;
-    // Each case owns its state, including after a failed screenshot/assertion.
+    // Each case owns its state, including after a failed assertion.
+    await waitForPreviousAttempt();
     await selectWindow("settings");
+    await nativeInvoke("e2e_set_clock_paused", { paused: false });
     await nativeInvoke("set_config", { config: initialConfig });
     await nativeInvoke("set_animation_preview_enabled", { enabled: false });
     await nativeInvoke("set_animation_preview_state", { state: null });
     await nativeInvoke("reset_sessions");
     await refreshWindow("settings");
     await refreshWindow("pet");
-    await pet({ state: "idle", animationMode: "real", renderer: initialConfig.renderer });
+    await pet({ state: "idle", animationMode: "real", renderer: "pixi" });
     await selectWindow("settings");
-  });
-  afterEach(function () {
-    // Keep only the last attempt, without allowing duplicate shots in one attempt.
-    if (this.currentTest?.state !== "passed") visuals.splice(firstShot);
   });
 
   for (const group of groups) {
@@ -108,12 +92,4 @@ describe("Actual desktop event chain and settings", () => {
     assert(register, `Not a standard group: ${group}`);
     register(initialConfig);
   }
-  after(() => {
-    writeFileSync(join(runDir, "visual-results.json"), JSON.stringify(visuals, null, 2));
-    assertSet(
-      visuals.map((v) => v.name),
-      expected(groups).screenshots,
-      "Missing or duplicate screenshots",
-    );
-  });
 });

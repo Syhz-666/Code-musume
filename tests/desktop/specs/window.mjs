@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { desktopCase as it } from "../attempt.mjs";
 import { choose, hook, manualPet, nativeInvoke, pet, selectWindow, tab } from "../helpers.mjs";
 
 const cc = "claude-code";
@@ -81,7 +82,8 @@ export function register() {
   });
   it("[window/recreate] recovers the latest snapshot after hiding, refreshing and recreating the pet window", async () => {
     await tab("使用偏好");
-    await choose('[data-testid="renderer-select"]', "dom");
+    assert.equal((await browser.$$('[data-testid="renderer-select"]')).length, 0);
+    assert.equal((await browser.$$('[data-testid="preference-reducedMotion"]')).length, 0);
     const hidden = await browser.$('[data-testid="preference-userHidden"]');
     await hidden.click();
     await (await browser.$("button=保存使用偏好")).click();

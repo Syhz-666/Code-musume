@@ -878,11 +878,15 @@ fn all_waiting_sessions_are_protected_from_eviction() {
 #[test]
 fn manual_form_lock_wins_and_wall_clock_is_not_used_for_expiry() {
     let mut e = engine();
-    e.config.form_lock = Some("custom".into());
+    e.config.agent_forms.insert("codex".into(), "claude".into());
+    e.config.form_lock = Some("base-rig".into());
     let mut x = event(Agent::Codex, "Stop", "s", "t", json!({}), "1");
     x.ts = 8_000_000_000_000;
     e.ingest(x, 1);
-    assert_eq!(e.snapshot().form_id, "custom");
+    assert_eq!(e.snapshot().form_id, "base-rig");
+    e.config.form_lock = None;
+    e.tick(2);
+    assert_eq!(e.snapshot().form_id, "claude");
     e.tick(3002);
     assert_eq!(e.snapshot().state, DisplayState::Idle);
 }

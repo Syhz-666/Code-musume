@@ -327,8 +327,6 @@ pub struct Engine {
     missed: u64,
     codex_approval_sync: bool,
     require_confirmed_review: bool,
-    pub character_forms: BTreeMap<String, String>,
-    pub default_form: String,
 }
 impl Engine {
     pub fn new(instance_id: String, config: Config) -> Self {
@@ -345,11 +343,6 @@ impl Engine {
             missed: 0,
             codex_approval_sync: false,
             require_confirmed_review: false,
-            character_forms: BTreeMap::from([
-                ("claude-code".into(), "claude".into()),
-                ("codex".into(), "codex".into()),
-            ]),
-            default_form: "default".into(),
             projection: Projection {
                 v: PROTOCOL_VERSION,
                 instance_id,
@@ -361,7 +354,7 @@ impl Engine {
                 pending_count: 0,
                 active_sessions: 0,
                 form_id: "default".into(),
-                character_id: config.character_id.clone(),
+                character_id: "builtin".into(),
                 bubble_key: None,
                 intensity: 0.25,
                 missed_events: 0,
@@ -1159,8 +1152,11 @@ impl Engine {
             .form_lock
             .clone()
             .or_else(|| agent.and_then(|a| self.config.agent_forms.get(a.as_str()).cloned()))
-            .or_else(|| agent.and_then(|a| self.character_forms.get(a.as_str()).cloned()))
-            .unwrap_or_else(|| self.default_form.clone());
+            .unwrap_or_else(|| match agent {
+                Some(Agent::ClaudeCode) => "claude".into(),
+                Some(Agent::Codex) => "codex".into(),
+                None => "default".into(),
+            });
         let mut p = Projection {
             v: PROTOCOL_VERSION,
             instance_id: self.projection.instance_id.clone(),
@@ -1172,7 +1168,7 @@ impl Engine {
             pending_count: self.sessions.values().map(Session::pending).sum::<usize>() as u32,
             active_sessions: summaries.len() as u32,
             form_id,
-            character_id: self.config.character_id.clone(),
+            character_id: "builtin".into(),
             bubble_key,
             intensity,
             missed_events: self.missed,

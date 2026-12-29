@@ -1,0 +1,112 @@
+[
+  {
+    "i": 0,
+    "n": 0,
+    "sec": 0,
+    "file": "source/detail-0.png",
+    "name": "idle-cutout-v2",
+    "width": 400,
+    "height": 768,
+    "x": 200,
+    "y": 216
+  },
+  {
+    "i": 0,
+    "n": 87,
+    "sec": 3.625,
+    "file": "source/detail-1.png",
+    "name": "idle-cutout-v2",
+    "width": 400,
+    "height": 768,
+    "x": 200,
+    "y": 216
+  },
+  {
+    "i": 1,
+    "n": 106,
+    "sec": 3.166666666666667,
+    "file": "source/detail-2.png",
+    "name": "thinking-cutout-v3",
+    "width": 400,
+    "height": 768,
+    "x": 196,
+    "y": 216
+  },
+  {
+    "i": 2,
+    "n": 60,
+    "sec": 1.75,
+    "file": "source/detail-3.png",
+    "name": "working-cutout-v4",
+    "width": 384,
+    "height": 768,
+    "x": 188,
+    "y": 220
+  },
+  {
+    "i": 3,
+    "n": 52,
+    "sec": 1.5075757575757576,
+    "file": "source/detail-4.png",
+    "name": "attention-v1/waiting",
+    "width": 416,
+    "height": 768,
+    "x": 208,
+    "y": 220
+  },
+  {
+    "i": 3,
+    "n": 70,
+    "sec": 2.257575757575758,
+    "file": "source/detail-5.png",
+    "name": "attention-v1/waiting",
+    "width": 416,
+    "height": 768,
+    "x": 208,
+    "y": 220
+  },
+  {
+    "i": 4,
+    "n": 26,
+    "sec": 0.9166666666666666,
+    "file": "source/detail-6.png",
+    "name": "notification-cutout-v2/refined",
+    "width": 448,
+    "height": 768,
+    "x": 196,
+    "y": 216
+  },
+  {
+    "i": 5,
+    "n": 54,
+    "sec": 1.4166666666666667,
+    "file": "source/detail-7.png",
+    "name": "done-cutout-v1/refined",
+    "width": 400,
+    "height": 768,
+    "x": 206,
+    "y": 216
+  },
+  {
+    "i": 6,
+    "n": 36,
+    "sec": 1.375,
+    "file": "source/detail-8.png",
+    "name": "error-cutout-v1/refined",
+    "width": 400,
+    "height": 768,
+    "x": 202,
+    "y": 216
+  },
+  {
+    "i": 7,
+    "n": 63,
+    "sec": 2.6666666666666665,
+    "file": "source/detail-9.png",
+    "name": "sleeping-cutout-v1/refined",
+    "width": 384,
+    "height": 768,
+    "x": 190,
+    "y": 220
+  }
+]

@@ -1,0 +1,140 @@
+[
+  [
+    {
+      "id": "idle",
+      "t": 0,
+      "laps": 1,
+      "phase": "持续"
+    },
+    {
+      "id": "thinking",
+      "t": 1.25,
+      "laps": 1,
+      "phase": "持续"
+    },
+    {
+      "id": "working",
+      "t": 0.75,
+      "laps": 1,
+      "phase": "持续"
+    },
+    {
+      "id": "waiting-permission",
+      "t": 0.8409090909090909,
+      "laps": 1,
+      "phase": "持续"
+    },
+    {
+      "id": "error",
+      "t": 1.375,
+      "laps": 1,
+      "phase": "持续"
+    },
+    {
+      "id": "sleeping",
+      "t": 0.7083333333333334,
+      "laps": 1,
+      "phase": "持续"
+    }
+  ],
+  [
+    {
+      "id": "thinking",
+      "t": 0,
+      "laps": 0,
+      "phase": "进入"
+    },
+    {
+      "id": "working",
+      "t": 0,
+      "laps": 0,
+      "phase": "进入"
+    },
+    {
+      "id": "waiting-permission",
+      "t": 0,
+      "laps": 0,
+      "phase": "进入"
+    },
+    {
+      "id": "notification",
+      "t": 0,
+      "laps": 0,
+      "phase": "完整动作"
+    },
+    {
+      "id": "done",
+      "t": 0,
+      "laps": 0,
+      "phase": "完整动作"
+    },
+    {
+      "id": "error",
+      "t": 0,
+      "laps": 0,
+      "phase": "进入"
+    },
+    {
+      "id": "sleeping",
+      "t": 0,
+      "laps": 0,
+      "phase": "进入"
+    },
+    {
+      "id": "idle",
+      "t": 0,
+      "laps": 0,
+      "phase": "持续"
+    }
+  ],
+  [
+    {
+      "id": "thinking",
+      "t": 6.25,
+      "laps": 0,
+      "phase": "收势"
+    },
+    {
+      "id": "working",
+      "t": 4.416666666666666,
+      "laps": 0,
+      "phase": "收势"
+    },
+    {
+      "id": "waiting-permission",
+      "t": 4.382575757575758,
+      "laps": 0,
+      "phase": "收势"
+    },
+    {
+      "id": "error",
+      "t": 4.875,
+      "laps": 0,
+      "phase": "收势"
+    },
+    {
+      "id": "thinking",
+      "t": 1.0166666700000009,
+      "laps": 0,
+      "phase": "沿原路收手"
+    },
+    {
+      "id": "working",
+      "t": 0.41666666699999994,
+      "laps": 0,
+      "phase": "沿原路收手"
+    },
+    {
+      "id": "waiting-permission",
+      "t": 0.4666666669999999,
+      "laps": 0,
+      "phase": "沿原路收手"
+    },
+    {
+      "id": "error",
+      "t": 0.5583333330000001,
+      "laps": 0,
+      "phase": "沿原路收手"
+    }
+  ]
+]

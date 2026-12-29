@@ -17,7 +17,7 @@ ART = ROOT / "artifacts/design/preprocessed/frames"
 SOURCE = ART / "workbuddy-thinking-cutout-v3"
 BASE = ART / "runtime-idle-v1"
 OUTPUT = ART / "runtime-thinking-v1"
-BUILTIN = ROOT / "apps/pet/assets/builtin"
+BUILTIN = ROOT / "apps/pet/assets/homewear-original"
 CELL = (192, 208)
 COLUMNS = 16
 # Rows through the head, torso and trousers in the shared neutral pose.

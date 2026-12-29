@@ -1,5 +1,6 @@
-import type { CharacterForm, Clip } from "@code-musume/protocol";
+import type { CharacterForm, Clip } from "./builtin-character";
 import { spriteFramePosition } from "./sprite-layout";
+import type { Sheet } from "./sprite-sheet";
 
 /** Brief premultiplied blend between poses, shared by Pixi and the DOM renderer. */
 export class SpriteTransition {
@@ -23,15 +24,38 @@ export class SpriteTransition {
   }
 
   paint(
-    image: HTMLImageElement,
+    image: Sheet,
     form: CharacterForm,
     clip: Clip,
     index: number,
     key: string,
     now: number,
-    animate: boolean,
-    renderer: string,
     duration = 180,
+  ) {
+    const position = spriteFramePosition(form.columns, clip, index);
+    this.mix(image, form, key, now, true, duration, position.column, position.row);
+  }
+
+  // Read the WebGL surface only on the handoff to/from a recorded costume clip.
+  // Capture it in the same draw call, before the WebGL drawing buffer is cleared.
+  bridgeRig(canvas: HTMLCanvasElement, form: CharacterForm, now: number, leaving: boolean) {
+    if (!leaving && !this.key) return;
+    // If a third outfit is queued, finish the incoming blend before
+    // capturing this neutral pose for the next recording.
+    const arriving = this.active || (this.key !== "" && this.key !== "rig");
+    this.mix(canvas, form, "rig", now, !leaving || arriving, 120, 0, 0);
+    if (!leaving && !this.active) this.reset();
+  }
+
+  private mix(
+    image: Sheet | HTMLCanvasElement,
+    form: CharacterForm,
+    key: string,
+    now: number,
+    animate: boolean,
+    duration: number,
+    column: number,
+    row: number,
   ) {
     if (this.canvas.width !== form.cellWidth || this.canvas.height !== form.cellHeight) {
       this.canvas.width = this.snapshot.width = form.cellWidth;
@@ -51,7 +75,6 @@ export class SpriteTransition {
     this.key = key;
     const context = this.canvas.getContext("2d");
     if (!context) return;
-    const position = spriteFramePosition(form.columns, clip, index);
     const progress = Math.min(1, Math.max(0, (now - this.since) / this.duration));
     const weight = this.active ? progress * progress * (3 - 2 * progress) : 1;
     context.clearRect(0, 0, form.cellWidth, form.cellHeight);
@@ -62,10 +85,10 @@ export class SpriteTransition {
     context.globalAlpha = weight;
     context.drawImage(
       image,
-      position.column * form.cellWidth,
-      position.row * form.cellHeight,
-      form.cellWidth,
-      form.cellHeight,
+      column * form.cellWidth,
+      row * form.cellHeight,
+      image instanceof HTMLCanvasElement ? image.width : form.cellWidth,
+      image instanceof HTMLCanvasElement ? image.height : form.cellHeight,
       0,
       0,
       form.cellWidth,
@@ -77,7 +100,6 @@ export class SpriteTransition {
     const height = (144 * form.cellHeight) / form.cellWidth;
     this.canvas.style.width = "144px";
     this.canvas.style.height = `${height}px`;
-    this.canvas.style.top = `${renderer === "dom" ? 7 : 83 - height / 2}px`;
     this.canvas.style.display = this.active ? "block" : "none";
   }
 }

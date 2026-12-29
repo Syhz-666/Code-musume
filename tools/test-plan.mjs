@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { parseSuites, suites } from "./test-suites.mjs";
+import { parseCases, parseSuites, suites } from "./test-suites.mjs";
 
 const allChecks = [
   "docs",
@@ -109,7 +109,7 @@ const rules = [
     "window restart motion",
   ],
   [
-    /^apps\/pet\/src-tauri\/src\/(characters|animation_preview)\.rs$/,
+    /^apps\/pet\/src-tauri\/src\/animation_preview\.rs$/,
     "角色与预览",
     "native",
     "animation character restart",
@@ -149,12 +149,114 @@ const rules = [
     "诊断工具",
     "tools",
   ],
-  [/^tests\/desktop\/baselines\/settings-[\w-]+\.png$/, "设置基准", "frontend", "settings"],
-  [/^tests\/desktop\/baselines\/(pixi-|dom-|both-)/, "状态基准", "frontend", "work"],
-  [/^tests\/desktop\/baselines\/imported-character\.png$/, "导入基准", "frontend", "character"],
   [/^tools\/desktop-cold-start\.mjs$/, "重启检查", "tools", "restart"],
   ...suites.map((s) => [new RegExp(`^tests/desktop/specs/${s}\\.mjs$`), "桌面用例", "tools", s]),
 ];
+// A shared entry point can require broad CI coverage without justifying a local
+// workspace build, an installer check or a desktop run. Keep CI rules intact.
+const codexMotion =
+  /^art\/code-musume\/animation\/skeletal-lab\/codex\/(fitting|garment|performance|timeline)\.mjs$/;
+const codexAssets =
+  /^apps\/pet\/assets\/codex-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/codex\/art\/(gown|armlets|limbs|sleeves|veils)\.png$/;
+const claudeMotion =
+  /^art\/code-musume\/animation\/skeletal-lab\/claude\/(garment|performance|timeline)\.mjs$/;
+const claudeAssets =
+  /^apps\/pet\/assets\/claude-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/claude\/art\/(cape|sleeves|turnaround)\.png$/;
+const localRules = [
+  [claudeMotion, "Claude Code 礼裙与动作播放", "syntax frontend build", "animation"],
+  [claudeAssets, "Claude Code 分层素材与动作时长", "frontend build", "animation"],
+  [
+    /^apps\/pet\/assets\/claude-original\/claude-[\w-]+\.webp$/,
+    "原版 Claude Code 逐帧对照素材",
+    "",
+  ],
+  [codexMotion, "Codex 礼服与动作播放", "syntax frontend build", "animation"],
+  [codexAssets, "Codex 分层素材与动作时长", "frontend build", "animation"],
+  [/^apps\/pet\/assets\/codex-original\/codex-[\w-]+\.(png|webp)$/, "原版 Codex 逐帧对照素材", ""],
+  [/^tools\/build-(codex|claude)-atlas\.py$/, "离线图集重建，按需复核换装素材", ""],
+  [
+    /^apps\/pet\/assets\/homewear-original\/(musume\.json|[\w-]+\.png)$/,
+    "旧睡衣对照素材",
+    "homewear",
+  ],
+  [
+    /^art\/code-musume\/animation\/skeletal-lab\/(homewear\/art\/(pink\.png|prompt\.txt)|base\/art\/torso\.png)$/,
+    "睡衣分层原画与生成记录，需对照样片复核",
+    "homewear",
+  ],
+  [
+    /^art\/code-musume\/animation\/skeletal-lab\/(homewear\/(build|garment|verify)|base\/torso)\.mjs$/,
+    "睡衣网格与共用骨架",
+    "syntax homewear",
+  ],
+  [/^tests\/desktop\/specs\/[\w-]+\.mjs$/, "桌面测试脚本", "selection syntax"],
+  [/^art\/code-musume\/animation\/skeletal-lab\/.*\.html$/, "离线预览，按需人工复核", ""],
+  [
+    /^tools\/(check|test-plan(\.test)?|test-suites|desktop)\.mjs$|^tests\/desktop\/(wdio\.conf|attempt|helpers|diagnostics)\.mjs$/,
+    "选测与桌面调度",
+    "selection syntax",
+  ],
+  [/^apps\/pet\/src-tauri\/src\/lib\.rs$/, "宿主入口", "native"],
+  [/^apps\/pet\/vite\.config\.ts$/, "桌宠构建配置", "frontend build"],
+  [
+    /^apps\/pet\/src\/rig-((runtime|template)\.ts|player\.d\.ts)$/,
+    "骨骼播放器",
+    "frontend",
+    "character",
+  ],
+  [
+    /^art\/code-musume\/animation\/skeletal-lab\/(build\/player\.js|base\/(motion-player\.mjs|material\.js|versions\.json))$/,
+    "桌宠骨架依赖",
+    "frontend",
+    "character",
+  ],
+  [
+    /^art\/code-musume\/animation\/skeletal-lab\/.*\.(mjs|cjs|js|json)$/,
+    "骨架制作脚本与数据",
+    "syntax",
+  ],
+];
+
+// Only a direct feature signal may open a local window. Shared views, test
+// files and configuration contribute checks, never a union of desktop suites.
+const windowTargets = [
+  [
+    /^apps\/pet\/src\/rig-(runtime|template)\.ts$|^apps\/pet\/assets\/builtin\/base(\.rig|-rig\.png)$|^art\/code-musume\/animation\/skeletal-lab\/(base\/(motion-player\.mjs|material\.js)|build\/player\.js)$/,
+    "character/rig",
+  ],
+  [/^apps\/pet\/assets\/builtin\/(codex-.*\.(png|webp)|costume-change\.webp)$/, "animation/codex"],
+  [codexMotion, "animation/codex"],
+  [codexAssets, "animation/codex"],
+  [claudeMotion, "animation/claude"],
+  [claudeAssets, "animation/claude"],
+  [/^apps\/pet\/assets\/builtin\/claude-.*\.(png|webp)$/, "animation/claude"],
+  [/^apps\/pet\/assets\/builtin\/homewear-rig\.png$/, "animation/idle"],
+  [/^apps\/pet\/src\/waiting-presentation\.ts$/, "animation/waiting"],
+  [/^apps\/pet\/src\/sprite-transition\.ts$/, "animation/interrupt"],
+  [/^apps\/pet\/src\/settings-guide\.tsx$/, "settings/onboarding"],
+  [/^apps\/pet\/src\/(settings-preferences|update-center|uninstall)\.tsx$/, "settings/navigation"],
+  [/^apps\/pet\/src\/banter-settings\.tsx$/, "banter/summaries"],
+];
+
+function localWindows(files, blocked) {
+  const targets = new Set();
+  for (const file of files) {
+    for (const [pattern, target] of windowTargets) {
+      if (pattern.test(file)) targets.add(target);
+    }
+  }
+  const candidates = [...targets];
+  const groups = new Set(candidates.map((id) => id.split("/")[0]));
+  const [group] = groups;
+  if (blocked || groups.size !== 1)
+    return { localSuites: [], localCases: [], pendingTargets: candidates };
+  return {
+    localSuites: parseSuites(group),
+    localCases: parseCases(candidates.join(",")),
+    pendingTargets: [],
+  };
+}
+
 export function changedFiles({ base, head, pr = false, cwd = process.cwd() } = {}) {
   const git = (...args) =>
     execFileSync("git", args, {
@@ -182,41 +284,45 @@ export function changedFiles({ base, head, pr = false, cwd = process.cwd() } = {
     ]),
   ];
 }
-export function select(files, { full = false, manual, reason } = {}) {
+export function select(files, { full = false, manual, reason, local = false, noUI = false } = {}) {
+  const focused = local && !full && !manual;
   const checks = new Set(),
+    deferred = new Set(),
     desktop = new Set(),
-    windows = new Set(),
+    reviewFiles = [],
+    syntaxFiles = [],
     reasons = [];
   if (reason) reasons.push(reason);
   if (manual) {
     for (const s of parseSuites(manual)) desktop.add(s);
     reasons.push("手动指定桌面组");
   }
-  let review = false;
   for (const file of files) {
-    if (
-      file === "tests/desktop/baselines/review.json" &&
-      files.some((path) => /^tests\/desktop\/baselines\/[^/]+\.png$/.test(path))
-    ) {
-      checks.add("tools");
-      reasons.push("审图记录 → 校验全部图片哈希，并按改动的 PNG 选组");
-      continue;
-    }
-    const match = rules.find(([pattern]) => pattern.test(file));
+    const match =
+      (focused ? localRules.find(([pattern]) => pattern.test(file)) : undefined) ??
+      rules.find(([pattern]) => pattern.test(file));
     if (!match) {
+      if (focused) {
+        reviewFiles.push(file);
+        reasons.push(`${file} → 未分类，需判断验证范围`);
+        continue;
+      }
       full = true;
       reasons.push(`${file} → 公共文件或未分类，完整检查`);
       continue;
     }
     const [, label, tasks, groups = "", ui = false] = match;
     reasons.push(`${file} → ${label}`);
-    for (const task of tasks.split(" ")) checks.add(task);
-    if (ui && tasks.includes("settings-web")) review = true;
-    if (groups)
-      for (const s of groups.split(" ")) {
-        desktop.add(s);
-        if (ui) windows.add(s);
+    for (const task of tasks.split(" ").filter(Boolean)) {
+      if (focused && task === "installer") {
+        deferred.add(task);
+        continue;
       }
+      if (focused && task === "tools" && ui) continue;
+      if (task === "syntax") syntaxFiles.push(file);
+      checks.add(task);
+    }
+    if (groups) for (const s of groups.split(" ")) desktop.add(s);
   }
   if (full) {
     for (const task of allChecks) checks.add(task);
@@ -224,28 +330,40 @@ export function select(files, { full = false, manual, reason } = {}) {
   }
   if (checks.has("rust")) for (const item of rust) checks.delete(item);
   if (checks.has("core")) checks.delete("replay");
+  if (checks.has("tools")) checks.delete("selection");
+  const windows = localWindows(files, noUI || reviewFiles.length > 0);
+  if (focused) for (const group of desktop) deferred.add(group);
   const ordered = suites.filter((s) => desktop.has(s));
+  const active = focused ? windows.localSuites : ordered;
   return {
     schemaVersion: 1,
-    mode: full ? "full" : manual ? "manual" : "changed",
+    mode: full ? "full" : manual ? "manual" : reviewFiles.length ? "review" : "changed",
+    local: focused,
     files,
     reasons,
     checks: [...checks],
-    suites: ordered,
-    localSuites: ordered.filter((s) => windows.has(s)),
-    reviewSettings: review && !desktop.has("settings"),
-    skipped: [...allChecks.filter((c) => !checks.has(c)), ...suites.filter((s) => !desktop.has(s))],
+    suites: active,
+    ...windows,
+    reviewFiles,
+    syntaxFiles,
+    deferred: [...deferred],
+    skipped: [
+      ...allChecks.filter((c) => !checks.has(c)),
+      ...suites.filter((s) => !active.includes(s)),
+    ],
   };
 }
 export function planChanges(options = {}) {
   if (options.full || options.manual) return select([], options);
+  let files;
   try {
     if (options.head && !options.base) throw new Error("missing comparison base");
-    const files = changedFiles(options);
-    if (options.head && !files.length)
-      return select([], { full: true, reason: "提交差异为空，保守执行全套" });
-    return select(files);
+    files = changedFiles(options);
   } catch {
+    if (options.local) throw Error("无法确定比较基准，请检查 --base 和 --head，未运行测试");
     return select([], { full: true, reason: "无法确定比较基准，保守执行全套" });
   }
+  if (!options.local && options.head && !files.length)
+    return select([], { full: true, reason: "提交差异为空，保守执行全套" });
+  return select(files, options);
 }

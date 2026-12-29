@@ -111,7 +111,7 @@ impl Guide {
                 }
                 Err(e)
                     if e.kind() == std::io::ErrorKind::NotFound
-                        && !["config.json", "banter.json", "updates.json", "characters"]
+                        && !["config.json", "banter.json", "updates.json"]
                             .iter()
                             .any(|key| root.join(key).exists()) =>
                 {

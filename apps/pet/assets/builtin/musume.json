@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "builtin",
-  "name": "代码娘 · 居家睡衣",
+  "name": "代码娘",
   "defaultForm": "default",
   "agentForms": {
     "claude-code": "claude",
@@ -10,7 +10,7 @@
   "forms": [
     {
       "id": "default",
-      "image": "spritesheet.png",
+      "image": "homewear-rig.png",
       "cellWidth": 192,
       "cellHeight": 208,
       "columns": 16,
@@ -18,159 +18,57 @@
         "idle": {
           "row": 0,
           "column": 0,
-          "frames": 243,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking": {
-          "image": "thinking.png",
-          "row": 3,
-          "column": 12,
-          "frames": 120,
-          "fps": 24,
-          "looping": true
-        },
-        "working": {
-          "image": "working.png",
-          "row": 2,
-          "column": 4,
-          "frames": 88,
-          "fps": 24,
-          "looping": true
-        },
-        "waiting-permission": {
-          "image": "attention.png",
-          "row": 2,
-          "column": 5,
-          "frames": 85,
-          "fps": 24,
-          "looping": true
-        },
-        "notification": {
-          "image": "attention.png",
-          "row": 10,
-          "column": 9,
-          "frames": 43,
-          "fps": 24,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
-        "done": {
-          "row": 13,
-          "column": 2,
-          "frames": 36,
-          "fps": 24,
-          "looping": false,
-          "image": "thinking.png"
-        },
-        "error": {
-          "image": "error.png",
-          "row": 2,
+        "thinking": {
+          "row": 0,
           "column": 1,
           "frames": 1,
           "fps": 1,
           "looping": false
         },
-        "sleeping": {
-          "image": "sleeping.png",
-          "row": 1,
-          "column": 1,
-          "frames": 91,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking-enter": {
-          "image": "thinking.png",
+        "working": {
           "row": 0,
-          "column": 0,
-          "frames": 60,
-          "fps": 48,
+          "column": 2,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
-        "thinking-exit": {
-          "image": "thinking.png",
-          "row": 11,
+        "waiting-permission": {
+          "row": 0,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "notification": {
+          "row": 0,
           "column": 4,
-          "frames": 30,
-          "fps": 60,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
-        "working-enter": {
-          "image": "working.png",
+        "done": {
           "row": 0,
-          "column": 0,
-          "frames": 36,
-          "fps": 48,
-          "looping": false
-        },
-        "working-exit": {
-          "image": "working.png",
-          "row": 7,
-          "column": 12,
-          "frames": 30,
-          "fps": 60,
-          "looping": false
-        },
-        "waiting-permission-enter": {
-          "image": "attention.png",
-          "row": 0,
-          "column": 0,
-          "frames": 37,
-          "fps": 44,
-          "looping": false
-        },
-        "waiting-permission-exit": {
-          "image": "attention.png",
-          "row": 7,
-          "column": 10,
-          "frames": 24,
-          "fps": 48,
-          "looping": false
-        },
-        "notification-enter": {
-          "image": "attention.png",
-          "row": 9,
-          "column": 2,
-          "frames": 23,
-          "fps": 24,
-          "looping": false
-        },
-        "done-enter": {
-          "row": 15,
           "column": 5,
-          "frames": 25,
-          "fps": 24,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
-        "sleeping-enter": {
-          "image": "sleeping.png",
+        "error": {
           "row": 0,
-          "column": 0,
-          "frames": 17,
-          "fps": 24,
+          "column": 6,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
-        "sleeping-exit": {
-          "image": "sleeping.png",
-          "row": 6,
-          "column": 12,
-          "frames": 17,
-          "fps": 48,
-          "looping": false
-        },
-        "error-enter": {
-          "image": "error.png",
+        "sleeping": {
           "row": 0,
-          "column": 0,
-          "frames": 33,
-          "fps": 24,
-          "looping": false
-        },
-        "error-exit": {
-          "image": "error.png",
-          "row": 2,
-          "column": 2,
-          "frames": 33,
-          "fps": 60,
+          "column": 7,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "form-to-codex": {
@@ -194,7 +92,7 @@
     },
     {
       "id": "claude",
-      "image": "claude-idle.webp",
+      "image": "claude-rig.png",
       "cellWidth": 192,
       "cellHeight": 208,
       "columns": 16,
@@ -202,160 +100,57 @@
         "idle": {
           "row": 0,
           "column": 0,
-          "frames": 243,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking-enter": {
-          "image": "claude-thinking.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 52,
-          "fps": 24,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "thinking": {
-          "image": "claude-thinking.webp",
-          "row": 3,
-          "column": 4,
-          "frames": 54,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking-exit": {
-          "image": "claude-thinking.webp",
-          "row": 6,
-          "column": 10,
-          "frames": 52,
-          "fps": 48,
-          "looping": false
-        },
-        "working-enter": {
-          "image": "claude-work.webp",
           "row": 0,
-          "column": 0,
-          "frames": 30,
-          "fps": 24,
+          "column": 1,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "working": {
-          "image": "claude-work.webp",
-          "row": 1,
-          "column": 14,
-          "frames": 79,
-          "fps": 24,
-          "looping": true
-        },
-        "working-exit": {
-          "image": "claude-work.webp",
-          "row": 6,
-          "column": 13,
-          "frames": 30,
-          "fps": 48,
-          "looping": false
-        },
-        "waiting-permission-enter": {
-          "image": "claude-work.webp",
-          "row": 8,
-          "column": 11,
-          "frames": 28,
-          "fps": 24,
+          "row": 0,
+          "column": 2,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "waiting-permission": {
-          "image": "claude-work.webp",
-          "row": 10,
-          "column": 7,
-          "frames": 69,
-          "fps": 24,
-          "looping": true
-        },
-        "waiting-permission-exit": {
-          "image": "claude-work.webp",
-          "row": 14,
-          "column": 12,
-          "frames": 28,
-          "fps": 48,
+          "row": 0,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "notification": {
-          "image": "claude-reactions.webp",
           "row": 0,
-          "column": 0,
-          "frames": 76,
-          "fps": 24,
-          "looping": false
-        },
-        "notification-still": {
-          "image": "claude-reactions.webp",
-          "row": 4,
-          "column": 12,
+          "column": 4,
           "frames": 1,
           "fps": 1,
           "looping": false
         },
         "done": {
-          "image": "claude-reactions.webp",
-          "row": 4,
-          "column": 13,
-          "frames": 110,
-          "fps": 24,
-          "looping": false
-        },
-        "done-still": {
-          "image": "claude-reactions.webp",
-          "row": 11,
-          "column": 11,
+          "row": 0,
+          "column": 5,
           "frames": 1,
           "fps": 1,
           "looping": false
         },
-        "error-enter": {
-          "image": "claude-rest.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 50,
-          "fps": 24,
-          "looping": false
-        },
         "error": {
-          "image": "claude-rest.webp",
-          "row": 3,
-          "column": 2,
-          "frames": 41,
-          "fps": 24,
-          "looping": true
-        },
-        "error-exit": {
-          "image": "claude-rest.webp",
-          "row": 5,
-          "column": 11,
-          "frames": 50,
-          "fps": 48,
-          "looping": false
-        },
-        "sleeping-enter": {
-          "image": "claude-sleeping.webp",
           "row": 0,
-          "column": 0,
-          "frames": 63,
-          "fps": 24,
+          "column": 6,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "sleeping": {
-          "image": "claude-sleeping.webp",
-          "row": 3,
-          "column": 15,
-          "frames": 123,
-          "fps": 24,
-          "looping": true
-        },
-        "sleeping-exit": {
-          "image": "claude-sleeping.webp",
-          "row": 11,
-          "column": 10,
-          "frames": 63,
-          "fps": 24,
+          "row": 0,
+          "column": 7,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "form-to-codex": {
@@ -379,7 +174,7 @@
     },
     {
       "id": "codex",
-      "image": "codex-idle.png",
+      "image": "codex-rig.png",
       "cellWidth": 192,
       "cellHeight": 208,
       "columns": 16,
@@ -387,160 +182,57 @@
         "idle": {
           "row": 0,
           "column": 0,
-          "frames": 243,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking-enter": {
-          "image": "codex-thinking.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 46,
-          "fps": 24,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "thinking": {
-          "image": "codex-thinking.webp",
-          "row": 2,
-          "column": 14,
-          "frames": 90,
-          "fps": 24,
-          "looping": true
-        },
-        "thinking-exit": {
-          "image": "codex-thinking.webp",
-          "row": 8,
-          "column": 8,
-          "frames": 37,
-          "fps": 48,
-          "looping": false
-        },
-        "working-enter": {
-          "image": "codex-work.webp",
           "row": 0,
-          "column": 0,
-          "frames": 34,
-          "fps": 24,
+          "column": 1,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "working": {
-          "image": "codex-work.webp",
-          "row": 2,
+          "row": 0,
           "column": 2,
-          "frames": 76,
-          "fps": 24,
-          "looping": true
-        },
-        "working-exit": {
-          "image": "codex-work.webp",
-          "row": 6,
-          "column": 14,
-          "frames": 34,
-          "fps": 48,
-          "looping": false
-        },
-        "waiting-permission-enter": {
-          "image": "codex-work.webp",
-          "row": 9,
-          "column": 0,
-          "frames": 38,
-          "fps": 24,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "waiting-permission": {
-          "image": "codex-work.webp",
-          "row": 11,
-          "column": 6,
-          "frames": 70,
-          "fps": 24,
-          "looping": true
-        },
-        "waiting-permission-exit": {
-          "image": "codex-work.webp",
-          "row": 15,
-          "column": 12,
-          "frames": 38,
-          "fps": 48,
+          "row": 0,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "notification": {
-          "image": "codex-reactions.webp",
           "row": 0,
-          "column": 0,
-          "frames": 96,
-          "fps": 25,
-          "looping": false
-        },
-        "notification-still": {
-          "image": "codex-reactions.webp",
-          "row": 6,
-          "column": 0,
+          "column": 4,
           "frames": 1,
           "fps": 1,
           "looping": false
         },
         "done": {
-          "image": "codex-reactions.webp",
-          "row": 6,
-          "column": 1,
-          "frames": 91,
-          "fps": 32,
-          "looping": false
-        },
-        "done-still": {
-          "image": "codex-reactions.webp",
-          "row": 11,
-          "column": 12,
+          "row": 0,
+          "column": 5,
           "frames": 1,
           "fps": 1,
           "looping": false
         },
-        "error-enter": {
-          "image": "codex-rest.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 47,
-          "fps": 24,
-          "looping": false
-        },
         "error": {
-          "image": "codex-rest.webp",
-          "row": 2,
-          "column": 15,
-          "frames": 56,
-          "fps": 24,
-          "looping": true
-        },
-        "error-exit": {
-          "image": "codex-rest.webp",
-          "row": 6,
-          "column": 7,
-          "frames": 47,
-          "fps": 60,
-          "looping": false
-        },
-        "sleeping-enter": {
-          "image": "codex-rest.webp",
-          "row": 9,
+          "row": 0,
           "column": 6,
-          "frames": 36,
-          "fps": 24,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "sleeping": {
-          "image": "codex-rest.webp",
-          "row": 11,
-          "column": 10,
-          "frames": 71,
-          "fps": 24,
-          "looping": true
-        },
-        "sleeping-exit": {
-          "image": "codex-rest.webp",
-          "row": 16,
-          "column": 1,
-          "frames": 36,
-          "fps": 48,
+          "row": 0,
+          "column": 7,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         },
         "form-to-default": {
@@ -557,6 +249,72 @@
           "column": 0,
           "frames": 106,
           "fps": 24,
+          "looping": false
+        }
+      },
+      "lookRows": false
+    },
+    {
+      "id": "base-rig",
+      "image": "base-rig.png",
+      "cellWidth": 384,
+      "cellHeight": 416,
+      "columns": 4,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "column": 0,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "thinking": {
+          "row": 0,
+          "column": 1,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "working": {
+          "row": 0,
+          "column": 2,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "waiting-permission": {
+          "row": 0,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "notification": {
+          "row": 1,
+          "column": 0,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "done": {
+          "row": 1,
+          "column": 1,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "error": {
+          "row": 1,
+          "column": 2,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "sleeping": {
+          "row": 1,
+          "column": 3,
+          "frames": 1,
+          "fps": 1,
           "looping": false
         }
       },

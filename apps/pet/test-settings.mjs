@@ -113,6 +113,39 @@ try {
       const name = `${id}-${width}x${height}`;
       await page.screenshot({ path: join(out, `${name}.png`), animations: "disabled" });
       assert.deepEqual(issues, [], `${name} clipped or covered controls`);
+      if (id === "character") {
+        assert.match(await testId("character-portrait").innerText(), /代码娘/);
+        const forms = testId("form-select");
+        assert.deepEqual(await forms.locator("option").allTextContents(), [
+          "自动切换",
+          "居家睡衣",
+          "Claude 形态",
+          "Codex 形态",
+          "基础服装",
+        ]);
+        const auto = page.locator('.wardrobe select:not([data-testid="form-select"])');
+        assert.equal(await forms.inputValue(), "");
+        assert.equal(await auto.count(), 2);
+        for (const name of ["Claude Code 形态", "Codex 桌面 形态"]) {
+          const agent = page.getByRole("combobox", { name, exact: true });
+          assert.equal(await agent.inputValue(), "");
+          await agent.selectOption({ label: "基础服装" });
+          assert.equal(await agent.inputValue(), "base-rig");
+        }
+        const save = page.getByRole("button", { name: "保存形态设置" });
+        await save.click();
+        await page.getByText("设置已保存", { exact: true }).waitFor();
+        await forms.selectOption({ label: "基础服装" });
+        await page.locator('[data-state="ready"] canvas[aria-label="基础服装"]').waitFor();
+        assert.equal(await page.getByText(/骨架 v|仅限手动选择/).count(), 0);
+        assert.equal(await auto.count(), 0);
+        await forms.selectOption("");
+        for (const agent of await auto.all()) {
+          assert.equal(await agent.inputValue(), "base-rig");
+          await agent.selectOption("");
+        }
+        await save.click();
+      }
       if (id === "preferences") {
         await testId("uninstall").click();
         const modal = page.getByRole("dialog", { name: "确定彻底卸载代码娘？" });
@@ -235,14 +268,16 @@ try {
     );
   }
   await tab("preferences");
-  await testId("renderer-select").selectOption("dom");
-  await testId("preference-reducedMotion").check();
+  assert.equal(await testId("renderer-select").count(), 0);
+  assert.equal(await testId("preference-reducedMotion").count(), 0);
+  await testId("preference-ghost").check();
+  await testId("preference-fullscreenHide").uncheck();
   await page.getByRole("button", { name: "保存使用偏好" }).click();
   await page.getByText("设置已保存").waitFor();
   await tab("character");
   await tab("preferences");
-  assert.equal(await testId("renderer-select").inputValue(), "dom");
-  assert(await testId("preference-reducedMotion").isChecked());
+  assert(await testId("preference-ghost").isChecked());
+  assert(!(await testId("preference-fullscreenHide").isChecked()));
   await tab("banter");
   await testId("banter-enabled").check();
   const save = testId("banter-settings").getByRole("button", { name: "保存", exact: true });

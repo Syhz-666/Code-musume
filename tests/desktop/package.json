@@ -11,8 +11,6 @@
     "@wdio/mocha-framework": "^9.19.0",
     "@wdio/spec-reporter": "^9.19.0",
     "@wdio/tauri-service": "1.5.0",
-    "@wdio/tauri-plugin": "1.5.0",
-    "pixelmatch": "^7.1.0",
-    "pngjs": "^7.0.0"
+    "@wdio/tauri-plugin": "1.5.0"
   }
 }

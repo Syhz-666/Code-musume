@@ -1,18 +1,12 @@
 import assert from "node:assert/strict";
-import {
-  hook,
-  nativeInvoke,
-  pet,
-  refreshWindow,
-  screenshot,
-  selectWindow,
-  tab,
-} from "../helpers.mjs";
+import { join } from "node:path";
+import { desktopCase as it } from "../attempt.mjs";
+import { hook, nativeInvoke, pet, refreshWindow, runDir, selectWindow, tab } from "../helpers.mjs";
 export function register() {
   it("[settings/navigation] checks the settings navigation, artwork and visible content", async () => {
     assert(await (await browser.$('[data-testid="exit-app"]')).isDisplayed());
     assert(await (await browser.$('[data-testid="exit-app"]')).isEnabled());
-    // A taller footer shifts the sidebar artwork in all five WebView2 screenshots.
+    // The two footer controls must fit on the same line.
     const footer = await browser.execute(() => {
       const bounds = (id) => {
         const { top, bottom, left, right } = document
@@ -88,7 +82,8 @@ export function register() {
         }),
         `${name} overflows horizontally`,
       );
-      await screenshot(image);
+      // Keep the current page for inspection without comparing pixels.
+      await browser.saveScreenshot(join(runDir, `${image}.png`));
       if (image === "settings-preferences") {
         await (await browser.$('[data-testid="open-updates"]')).click();
         const updates = await browser.$('[data-testid="updates-dialog"]');

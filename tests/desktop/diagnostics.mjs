@@ -10,8 +10,9 @@ export async function captureUiFailure(name, error) {
   const runDir = process.env.CODE_MUSUME_UI_RUN_DIR;
   const host = await readPipelineDiagnostics(join(runDir, "runtime/runtime.dev.json"));
   const windows = {};
+  let activeWindow;
   try {
-    const original = await browser.getWindowHandle().catch(() => null);
+    activeWindow = await browser.getWindowHandle().catch(() => null);
     for (const label of await browser.getWindowHandles()) {
       try {
         await browser.switchToWindow(label);
@@ -19,10 +20,9 @@ export async function captureUiFailure(name, error) {
           const view = { ...document.querySelector("#app")?.dataset };
           const config = await window.__TAURI_INTERNALS__.invoke("get_config");
           return {
+            label: window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label,
             view,
             preferences: {
-              renderer: config.renderer,
-              reducedMotion: config.reducedMotion,
               hidden: config.userHidden,
               fullscreenHide: config.fullscreenHide,
             },
@@ -48,7 +48,7 @@ export async function captureUiFailure(name, error) {
         windows[label] = { unavailable: failureCode(problem) };
       }
     }
-    if (original) await browser.switchToWindow(original);
+    if (activeWindow) await browser.switchToWindow(activeWindow);
   } catch (problem) {
     windows.driver = { unavailable: failureCode(problem) };
   }
@@ -60,6 +60,7 @@ export async function captureUiFailure(name, error) {
     sourceCommit: process.env.CODE_MUSUME_SOURCE_REVISION ?? process.env.GITHUB_SHA ?? null,
     sourceDirty: process.env.CODE_MUSUME_SOURCE_DIRTY === "true",
     nodeVersion: process.version,
+    activeWindow,
     windows,
     host,
     hints,
@@ -67,10 +68,10 @@ export async function captureUiFailure(name, error) {
   // The host request is independent of WebDriver: a failed WebView still leaves a core report.
   return report;
 }
-export async function saveUiFailure(index, name, error) {
+export async function saveUiFailure(label, name, error) {
   const report = await captureUiFailure(name, error);
   writeFileSync(
-    join(process.env.CODE_MUSUME_UI_RUN_DIR, `failure-${index}.json`),
+    join(process.env.CODE_MUSUME_UI_RUN_DIR, `${label}.json`),
     JSON.stringify(report, null, 2),
   );
   console.error(

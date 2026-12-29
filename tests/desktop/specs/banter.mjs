@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import { desktopCase as it } from "../attempt.mjs";
 import { startCodexPeer } from "../codex-peer.mjs";
 import {
+  chooseRenderer,
   hook,
   nativeInvoke,
   pet,
@@ -28,172 +30,215 @@ async function restoreBanterConfig(previousConfig, mockBaseUrl) {
   assert.deepEqual(restored.config, previousConfig);
 }
 
-export function register(initialConfig) {
-  it("[banter/summaries] configures banter and displays progress and completion summaries in both renderers", async function () {
-    this.timeout(150_000);
-    const requests = [];
-    let completionReply = "\n 「登录过啦，保存还待查。」\r\n";
-    const mock = createServer(async (req, res) => {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const request = JSON.parse(Buffer.concat(chunks).toString());
-      requests.push(request);
-      const final = JSON.parse(request.messages.at(-1).content).本轮最终回复;
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          choices: [
-            {
-              finish_reason: "stop",
-              message: { content: final ? completionReply : "登录测试过啦。" },
-            },
-          ],
-          usage: {
-            prompt_tokens: 64,
-            completion_tokens: 7,
-            prompt_tokens_details: { cached_tokens: 16 },
-          },
-        }),
-      );
-    });
-    await new Promise((resolve) => mock.listen(0, "127.0.0.1", resolve));
-    let peer;
-    const waitForRenderer = async (renderer) => {
-      // Switching renderers reloads the pet WebView. Send hooks only after
-      // the target renderer has submitted the latest idle projection.
-      const { revision } = await nativeInvoke("get_projection");
-      await pet({ state: "idle", renderer, revision, visualReady: true }, { prepare: false });
-    };
+async function closeFixture(mock, previousConfig, url, peer) {
+  try {
     try {
-      peer = await startCodexPeer();
+      await peer?.close();
+    } finally {
+      await selectWindow("settings");
+      await restoreBanterConfig(previousConfig, url);
+    }
+  } finally {
+    mock.closeAllConnections();
+    await new Promise((resolve) => mock.close(resolve));
+    await nativeInvoke("e2e_set_clock_paused", { paused: false });
+  }
+}
+
+async function withSummaryFixture(
+  initialConfig,
+  run,
+  { configureFromPanel = false, completionReply = "\n 「登录过啦，保存还待查。」\r\n" } = {},
+) {
+  const { config: previousConfig } = await nativeInvoke("get_banter_status");
+  const requests = [];
+  const mock = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const request = JSON.parse(Buffer.concat(chunks).toString());
+    requests.push(request);
+    const final = JSON.parse(request.messages.at(-1).content).本轮最终回复;
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: final ? completionReply : "登录测试过啦。" },
+          },
+        ],
+        usage: {
+          prompt_tokens: 64,
+          completion_tokens: 7,
+          prompt_tokens_details: { cached_tokens: 16 },
+        },
+      }),
+    );
+  });
+
+  await new Promise((resolve, reject) =>
+    mock.once("error", reject).listen(0, "127.0.0.1", resolve),
+  );
+  const baseUrl = `http://127.0.0.1:${mock.address().port}/v1`;
+  let peer;
+  try {
+    peer = await startCodexPeer();
+    if (configureFromPanel) {
       await tab("碎碎念");
       const panel = await browser.$('[data-testid="banter-settings"]');
       await panel.waitForDisplayed();
       const work = await panel.$('[data-testid="banter-enabled"]');
       assert.equal(await work.isSelected(), false);
       await work.click();
-      await (await panel.$('[data-testid="banter-url"]')).setValue(
-        `http://127.0.0.1:${mock.address().port}/v1`,
-      );
+      await (await panel.$('[data-testid="banter-url"]')).setValue(baseUrl);
       await (await panel.$('[data-testid="banter-model"]')).setValue("mock-model");
       await (await panel.$('[data-testid="banter-key"]')).setValue("synthetic-key");
       await (await panel.$('[data-testid="banter-nickname"]')).setValue("小蓝");
       await (await panel.$("button=保存")).click();
       await browser.waitUntil(async () => (await panel.getText()).includes("已保存"));
-      // WebView startup and atlas loading use real time. Keep the model bubble's
-      // lifetime under test control while those operations complete.
-      await nativeInvoke("e2e_set_clock_paused", { paused: true });
-      const syncAtStart = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync;
-      for (const renderer of ["pixi", "dom"]) {
-        const session = `codex-banter-${renderer}`;
-        await selectWindow("settings");
-        await nativeInvoke("reset_sessions");
-        await setRendererConfig({ ...initialConfig, renderer });
-        await nativeInvoke("e2e_advance_clock", { ms: 30_001 });
-        await waitForRenderer(renderer);
-        await hook(cx, "UserPromptSubmit", {}, session, "id118");
-        await pet({ state: "thinking", renderer });
-        await browser.waitUntil(() => peer.following(session));
-        const beforeReplay = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync;
-        peer.replay(session);
-        const bubble = await browser.$('.bubble[data-kind="banter"]');
-        await bubble.waitForDisplayed();
-        assert.equal(await bubble.getText(), "登录测试过啦。");
-        const afterReplay = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync;
-        assert.equal(
-          afterReplay.messageCapture.progressMessages -
-            beforeReplay.messageCapture.progressMessages,
-          1,
-          `Expected one new progress message for ${renderer}`,
-        );
-        const before = await nativeInvoke("get_banter_projection");
-        await browser.waitUntil(async () => {
-          const { banterPipeline } = await nativeInvoke("get_pipeline_diagnostics");
-          return banterPipeline.trace.entries.some(
-            (entry) => entry.revision === before.revision && entry.reason === "frame-submitted",
+    } else {
+      await nativeInvoke("save_banter", {
+        config: { enabled: true, baseUrl, model: "mock-model", nickname: "小蓝" },
+        key: "synthetic-key",
+        deleteKey: false,
+      });
+    }
+    await nativeInvoke("e2e_set_clock_paused", { paused: true });
+    // Banter has its own lifetime. Exercise both display paths without
+    // spending that lifetime on the wardrobe changes covered by animation/.
+    const prepare = async (renderer) => {
+      await selectWindow("settings");
+      await nativeInvoke("reset_sessions");
+      await setRendererConfig({ ...initialConfig, renderer, formLock: "default" });
+      const { revision } = await nativeInvoke("e2e_advance_clock", { ms: 30_001 });
+      await pet(
+        { state: "idle", form: "default", renderer, revision, visualReady: true },
+        { prepare: false },
+      );
+      return (await nativeInvoke("get_pipeline_diagnostics")).capturedAtMs;
+    };
+    await run({ requests, peer, prepare });
+  } finally {
+    await closeFixture(mock, previousConfig, baseUrl, peer);
+  }
+}
+
+export function register(initialConfig) {
+  it("[banter/summaries] configures progress summaries and restores their lifetime in both renderers", () =>
+    withSummaryFixture(
+      initialConfig,
+      async ({ requests, peer, prepare }) => {
+        const syncAtStart = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync;
+        for (const renderer of ["pixi", "dom"]) {
+          const session = `codex-banter-${renderer}`;
+          await prepare(renderer);
+          await hook(cx, "UserPromptSubmit", {}, session, "id118");
+          await pet({ state: "thinking", renderer });
+          await browser.waitUntil(() => peer.following(session));
+          const beforeReplay = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync;
+          peer.replay(session);
+          const bubble = await browser.$('.bubble[data-kind="banter"]');
+          await bubble.waitForDisplayed();
+          assert.equal(await bubble.getText(), "登录测试过啦。");
+          const afterReplay = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync;
+          assert.equal(
+            afterReplay.messageCapture.progressMessages -
+              beforeReplay.messageCapture.progressMessages,
+            1,
+            `Expected one new progress message for ${renderer}`,
           );
-        });
-        const { capturedAtMs: now } = await nativeInvoke("get_pipeline_diagnostics");
-        assert.equal(
-          before.expiresAtMs - now,
-          8000,
-          "Unexpected summary lifetime before recreation",
-        );
-        await selectWindow("settings");
-        await nativeInvoke("e2e_recreate_pet");
-        await pet({ state: "thinking", renderer }, { prepare: false });
-        const restored = await nativeInvoke("get_banter_projection");
-        const { capturedAtMs: after } = await nativeInvoke("get_pipeline_diagnostics");
-        console.log(
-          `[banter-recreate] ${JSON.stringify({ renderer, before: before.revision, after: restored.revision, remainingMs: (restored.expiresAtMs ?? after) - after })}`,
-        );
-        assert.equal(after, now, "The test clock advanced during window recreation");
-        assert.deepEqual(restored, before, "Window recreation changed the active summary");
-        const restoredBubble = await browser.$('.bubble[data-kind="banter"]');
-        await restoredBubble.waitForDisplayed();
-        assert.equal(await restoredBubble.getText(), "登录测试过啦。");
-        if (renderer === "pixi") {
-          peer.requestApproval(session);
-          await pet({ state: "waiting-permission", pending: 1 });
-          assert.equal(await (await browser.$(".bubble")).getAttribute("data-kind"), "status");
-        } else {
-          await nativeInvoke("e2e_advance_clock", { ms: 7999 });
-          assert.equal((await nativeInvoke("get_banter_projection")).revision, restored.revision);
-          await nativeInvoke("e2e_advance_clock", { ms: 1 });
-          const expired = await nativeInvoke("get_banter_projection");
-          assert.equal(expired.text, null, "Summary survived its expiry");
+          const before = await nativeInvoke("get_banter_projection");
+          await browser.waitUntil(async () => {
+            const { banterPipeline } = await nativeInvoke("get_pipeline_diagnostics");
+            return banterPipeline.trace.entries.some(
+              (entry) => entry.revision === before.revision && entry.reason === "frame-submitted",
+            );
+          });
+          const { capturedAtMs: now } = await nativeInvoke("get_pipeline_diagnostics");
+          assert.equal(
+            before.expiresAtMs - now,
+            8000,
+            "Unexpected summary lifetime before recreation",
+          );
           await selectWindow("settings");
           await nativeInvoke("e2e_recreate_pet");
+          if (renderer === "dom") await chooseRenderer(renderer);
           await pet({ state: "thinking", renderer }, { prepare: false });
-          assert.deepEqual(await nativeInvoke("get_banter_projection"), expired);
-          assert.equal(await (await browser.$(".bubble")).getAttribute("data-kind"), "");
+          const restored = await nativeInvoke("get_banter_projection");
+          const { capturedAtMs: after } = await nativeInvoke("get_pipeline_diagnostics");
+          console.log(
+            `[banter-recreate] ${JSON.stringify({ renderer, before: before.revision, after: restored.revision, remainingMs: (restored.expiresAtMs ?? after) - after })}`,
+          );
+          assert.equal(after, now, "The test clock advanced during window recreation");
+          assert.deepEqual(restored, before, "Window recreation changed the active summary");
+          const restoredBubble = await browser.$('.bubble[data-kind="banter"]');
+          await restoredBubble.waitForDisplayed();
+          assert.equal(await restoredBubble.getText(), "登录测试过啦。");
+          if (renderer === "pixi") {
+            peer.requestApproval(session);
+            await pet({ state: "waiting-permission", pending: 1 });
+            assert.equal(await (await browser.$(".bubble")).getAttribute("data-kind"), "status");
+          } else {
+            await nativeInvoke("e2e_advance_clock", { ms: 7999 });
+            assert.equal((await nativeInvoke("get_banter_projection")).revision, restored.revision);
+            await nativeInvoke("e2e_advance_clock", { ms: 1 });
+            const expired = await nativeInvoke("get_banter_projection");
+            assert.equal(expired.text, null, "Summary survived its expiry");
+            await selectWindow("settings");
+            await nativeInvoke("e2e_recreate_pet");
+            // A newly created window tries the standard renderer again.
+            await pet({ state: "thinking", renderer: "pixi" }, { prepare: false });
+            assert.deepEqual(await nativeInvoke("get_banter_projection"), expired);
+            assert.equal(await (await browser.$(".bubble")).getAttribute("data-kind"), "");
+          }
         }
-      }
-      assert.equal(requests.length, 2);
-      assert(
-        requests.every((request) =>
-          request.messages.at(-1).content.includes("redacted progress text"),
-        ),
-      );
-      const report = await nativeInvoke("get_pipeline_diagnostics");
-      assert.equal(report.codexApprovalSync.metrics.lastReceivedVersion, 13);
-      assert.equal(
-        report.codexApprovalSync.metrics.visibleMessages - syncAtStart.metrics.visibleMessages,
-        2,
-      );
-      assert.equal(
-        report.codexApprovalSync.messageCapture.progressMessages -
-          syncAtStart.messageCapture.progressMessages,
-        2,
-      );
-      assert(report.codexApprovalSync.metrics.lastVisibleAtUnixMs > 0);
-      assert.equal(report.banterOutcome, "总结成功");
-      const progressTrace = report.banterPipeline.trace.entries.filter(
-        (entry) => entry.kind === "progress",
-      );
-      const lastBubble = progressTrace.findLast((entry) => entry.reason === "frame-submitted");
-      assert(lastBubble);
-      assert(
-        progressTrace.some(
-          (entry) => entry.step === "request" && entry.requestId === lastBubble.requestId,
-        ),
-      );
-      assert(
-        progressTrace.some(
-          (entry) => entry.step === "result" && entry.requestId === lastBubble.requestId,
-        ),
-      );
-      assert(!JSON.stringify(report).includes("redacted progress text"));
-      assert(!JSON.stringify(report).includes("synthetic-key"));
-      assert(!JSON.stringify(report).includes("登录测试过啦。"));
+        assert.equal(requests.length, 2);
+        assert(
+          requests.every((request) =>
+            request.messages.at(-1).content.includes("redacted progress text"),
+          ),
+        );
+        const report = await nativeInvoke("get_pipeline_diagnostics");
+        assert.equal(report.codexApprovalSync.metrics.lastReceivedVersion, 13);
+        assert.equal(
+          report.codexApprovalSync.metrics.visibleMessages - syncAtStart.metrics.visibleMessages,
+          2,
+        );
+        assert.equal(
+          report.codexApprovalSync.messageCapture.progressMessages -
+            syncAtStart.messageCapture.progressMessages,
+          2,
+        );
+        assert(report.codexApprovalSync.metrics.lastVisibleAtUnixMs > 0);
+        assert.equal(report.banterOutcome, "总结成功");
+        const progressTrace = report.banterPipeline.trace.entries.filter(
+          (entry) => entry.kind === "progress",
+        );
+        const lastBubble = progressTrace.findLast((entry) => entry.reason === "frame-submitted");
+        assert(lastBubble);
+        assert(
+          progressTrace.some(
+            (entry) => entry.step === "request" && entry.requestId === lastBubble.requestId,
+          ),
+        );
+        assert(
+          progressTrace.some(
+            (entry) => entry.step === "result" && entry.requestId === lastBubble.requestId,
+          ),
+        );
+        assert(!JSON.stringify(report).includes("redacted progress text"));
+        assert(!JSON.stringify(report).includes("synthetic-key"));
+        assert(!JSON.stringify(report).includes("登录测试过啦。"));
+      },
+      { configureFromPanel: true },
+    )).timeout(150_000);
+
+  it("[banter/completion] displays the final reply before or after Stop and yields to parallel work", () =>
+    withSummaryFixture(initialConfig, async ({ requests, peer, prepare }) => {
       for (const [index, renderer] of ["pixi", "dom"].entries()) {
         const session = `complete-${renderer}`;
-        await selectWindow("settings");
-        await nativeInvoke("reset_sessions");
-        await setRendererConfig({ ...initialConfig, renderer });
-        await waitForRenderer(renderer);
+        await prepare(renderer);
         if (renderer === "dom") {
-          await nativeInvoke("e2e_advance_clock", { ms: 30_001 });
           await hook(cc, "UserPromptSubmit", {}, "parallel-work", "parallel-turn");
           await pet({ state: "thinking", agent: cc, renderer });
           await nativeInvoke("e2e_banter_fixture", {
@@ -264,7 +309,7 @@ export function register(initialConfig) {
               entry.revision === completionBubble.revision && entry.reason === "frame-submitted",
           );
         });
-        assert.equal(requests.length, 3 + 2 * index);
+        assert.equal(requests.length, 1 + 2 * index);
         assert.deepEqual(JSON.parse(requests.at(-1).messages.at(-1).content), {
           本轮最终回复: "登录测试通过，保存设置还没验证。",
         });
@@ -288,7 +333,11 @@ export function register(initialConfig) {
           );
         }
       }
-      await nativeInvoke("reset_sessions");
+    })).timeout(150_000);
+
+  it("[banter/missing] skips completion without a final reply", () =>
+    withSummaryFixture(initialConfig, async ({ requests, prepare }) => {
+      const start = await prepare("dom");
       await hook(cx, "UserPromptSubmit", {}, "missing-final", "no-text");
       await pet({ state: "thinking" });
       await hook(cx, "Stop", {}, "missing-final", "no-text");
@@ -298,45 +347,48 @@ export function register(initialConfig) {
         const { banterPipeline } = await nativeInvoke("get_pipeline_diagnostics");
         return banterPipeline.trace.entries.some(
           (entry) =>
-            entry.kind === "completion" && entry.step === "turn" && entry.reason === "no-final",
+            entry.atMs >= start &&
+            entry.kind === "completion" &&
+            entry.step === "turn" &&
+            entry.reason === "no-final",
         );
       });
-      assert.equal(requests.length, 5);
+      assert.equal(requests.length, 0);
+    }));
 
-      completionReply = "字".repeat(21);
-      await nativeInvoke("reset_sessions");
-      await hook(cx, "UserPromptSubmit", {}, "long-summary", "final-turn");
-      await pet({ state: "thinking" });
-      await browser.waitUntil(() => peer.following("long-summary"));
-      peer.beginFinalOnly("long-summary");
-      const previousFinals = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync
-        .messageCapture.finalMessages;
-      peer.finishFinalOnly("long-summary");
-      await browser.waitUntil(async () => {
-        const { codexApprovalSync } = await nativeInvoke("get_pipeline_diagnostics");
-        return codexApprovalSync.messageCapture.finalMessages > previousFinals;
-      });
-      await hook(cx, "Stop", {}, "long-summary", "final-turn");
-      await browser.waitUntil(async () => {
-        const { banterPipeline } = await nativeInvoke("get_pipeline_diagnostics");
-        return banterPipeline.trace.entries.some(
-          (entry) => entry.kind === "completion" && entry.outputRejection === "too-long",
-        );
-      });
-      await nativeInvoke("e2e_advance_clock", { ms: 3000 });
-      await pet({ state: "idle" });
-      assert.equal((await nativeInvoke("get_banter_projection")).text, null);
-      assert.equal(requests.length, 6);
-    } finally {
-      await peer?.close();
-      await selectWindow("settings");
-      await nativeInvoke("e2e_set_clock_paused", { paused: false });
-      const { config } = await nativeInvoke("get_banter_status");
-      await nativeInvoke("save_banter", { config, key: null, deleteKey: true });
-      mock.closeAllConnections();
-      await new Promise((resolve) => mock.close(resolve));
-    }
-  });
+  it("[banter/rejected] rejects an overlong completion without displaying it", () =>
+    withSummaryFixture(
+      initialConfig,
+      async ({ requests, peer, prepare }) => {
+        const start = await prepare("dom");
+        await hook(cx, "UserPromptSubmit", {}, "long-summary", "final-turn");
+        await pet({ state: "thinking" });
+        await browser.waitUntil(() => peer.following("long-summary"));
+        peer.beginFinalOnly("long-summary");
+        const previousFinals = (await nativeInvoke("get_pipeline_diagnostics")).codexApprovalSync
+          .messageCapture.finalMessages;
+        peer.finishFinalOnly("long-summary");
+        await browser.waitUntil(async () => {
+          const { codexApprovalSync } = await nativeInvoke("get_pipeline_diagnostics");
+          return codexApprovalSync.messageCapture.finalMessages > previousFinals;
+        });
+        await hook(cx, "Stop", {}, "long-summary", "final-turn");
+        await browser.waitUntil(async () => {
+          const { banterPipeline } = await nativeInvoke("get_pipeline_diagnostics");
+          return banterPipeline.trace.entries.some(
+            (entry) =>
+              entry.atMs >= start &&
+              entry.kind === "completion" &&
+              entry.outputRejection === "too-long",
+          );
+        });
+        await nativeInvoke("e2e_advance_clock", { ms: 3000 });
+        await pet({ state: "idle" });
+        assert.equal((await nativeInvoke("get_banter_projection")).text, null);
+        assert.equal(requests.length, 1);
+      },
+      { completionReply: "字".repeat(21) },
+    ));
   it("[banter/transcript] follows a live Codex transcript and prefers it over the legacy final message", async () => {
     const { config: previousConfig } = await nativeInvoke("get_banter_status");
     const fixture = readFileSync(
@@ -369,6 +421,7 @@ export function register(initialConfig) {
     const diagnostics = () => nativeInvoke("get_pipeline_diagnostics");
     const advance = (ms) => nativeInvoke("e2e_advance_clock", { ms });
     try {
+      await nativeInvoke("set_config", { config: { ...initialConfig, formLock: "default" } });
       peer = await startCodexPeer();
       await nativeInvoke("e2e_set_clock_paused", { paused: true });
       await nativeInvoke("save_banter", {
@@ -431,19 +484,10 @@ export function register(initialConfig) {
       assert(!JSON.stringify(report).includes("正在检查登录测试。"));
       assert(!JSON.stringify(report).includes(transcriptPath));
     } finally {
-      try {
-        await peer?.close();
-        await selectWindow("settings");
-        await restoreBanterConfig(previousConfig, baseUrl);
-      } finally {
-        mock.closeAllConnections();
-        await new Promise((resolve) => mock.close(resolve));
-        await nativeInvoke("e2e_set_clock_paused", { paused: false });
-      }
+      await closeFixture(mock, previousConfig, baseUrl, peer);
     }
   });
-  it("[banter/idle] rolls for idle chatter, rests, wakes, and yields to work in both renderers", async function () {
-    this.timeout(150_000);
+  it("[banter/idle] rolls for idle chatter, rests, wakes, and yields to work in both renderers", async () => {
     const status = () => nativeInvoke("get_banter_status");
     const { config: previousConfig } = await status();
     const requests = [];
@@ -490,8 +534,8 @@ export function register(initialConfig) {
 
       for (const [index, renderer] of ["pixi", "dom"].entries()) {
         await selectWindow("settings");
-        const visible = { ...initialConfig, renderer, userHidden: false };
-        await setRendererConfig(visible);
+        const visible = { ...initialConfig, formLock: "default", userHidden: false };
+        await setRendererConfig({ ...visible, renderer });
         await nativeInvoke("reset_sessions");
         await nativeInvoke("e2e_idle_dice", { faces: [6, 1, 1, 1, 6, 6, 6] });
         await pet({ state: "idle", renderer, visualReady: true });
@@ -503,6 +547,7 @@ export function register(initialConfig) {
 
         await selectWindow("settings");
         await nativeInvoke("e2e_recreate_pet");
+        if (renderer === "dom") await chooseRenderer(renderer);
         await pet({ state: "idle", renderer, visualReady: true }, { prepare: false });
         await browser.waitUntil(async () =>
           (await browser.$(".bubble")).getText().then((text) => text === "想靠一会儿。"),
@@ -535,14 +580,7 @@ export function register(initialConfig) {
         assert.equal((await idle()).lastSkip, "interrupted");
       }
     } finally {
-      try {
-        await selectWindow("settings");
-        await restoreBanterConfig(previousConfig, mockConfig.baseUrl);
-      } finally {
-        mock.closeAllConnections();
-        await new Promise((resolve) => mock.close(resolve));
-        await nativeInvoke("e2e_set_clock_paused", { paused: false });
-      }
+      await closeFixture(mock, previousConfig, mockConfig.baseUrl);
     }
-  });
+  }).timeout(150_000);
 }

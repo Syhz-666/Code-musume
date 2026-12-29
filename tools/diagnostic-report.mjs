@@ -33,10 +33,9 @@ export function diagnosticHints(report, view = {}) {
     )
       hints.push(`core:${entry.outcome};event=${entry.eventId}`);
   }
-  if (view.animationRunning === "false") {
-    if (view.systemReducedMotion === "true") hints.push("animation:system-reduced-motion");
-    if (view.configuredReducedMotion === "true") hints.push("animation:application-reduced-motion");
-  }
+  if (view.renderer === "dom") hints.push("display:compatibility-renderer");
+  if (view.animationPhase === "still" && view.atlas !== "base.rig")
+    hints.push("animation:rig-fallback");
   if (view.animationMode === "manual") hints.push("display:manual-preview-active");
   if (view.revision && view.revision !== view.renderedRevision)
     hints.push(

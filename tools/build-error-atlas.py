@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILTIN = ROOT / "apps/pet/assets/builtin"
+BUILTIN = ROOT / "apps/pet/assets/homewear-original"
 ATLAS = "error.png"
 helpers = runpy.run_path(str(Path(__file__).with_name("build-attention-atlas.py")))
 

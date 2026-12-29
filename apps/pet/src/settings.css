@@ -721,8 +721,7 @@
     background: #962f4c;
   }
   .wide,
-  .form-grid .save-row,
-  .wardrobe .hint {
+  .form-grid .save-row {
     grid-column: 1 / -1;
   }
 }
@@ -742,10 +741,6 @@
   .toggle-row small {
     margin-top: 4px;
     font-weight: 400;
-  }
-  .toggle-row select {
-    width: 136px;
-    margin-left: auto;
   }
   .preference-list,
   .banter-switches {

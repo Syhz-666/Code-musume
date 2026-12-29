@@ -1,4 +1,4 @@
-import type { Clip } from "@code-musume/protocol";
+import type { Clip } from "./builtin-character";
 
 /** Clips advance across columns, then continue on the next atlas row. */
 export function spriteFramePosition(

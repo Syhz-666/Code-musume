@@ -38,6 +38,39 @@ type Inspection = (
     serde_json::Value,
 );
 
+fn valid_forms(config: &Config) -> bool {
+    let known = |form: &str| matches!(form, "default" | "claude" | "codex" | "base-rig");
+    config.form_lock.as_deref().is_none_or(known)
+        && config
+            .agent_forms
+            .iter()
+            .all(|(agent, form)| Agent::parse(agent).is_some() && known(form))
+}
+
+fn saved_config(bytes: &[u8]) -> Option<Config> {
+    #[derive(serde::Deserialize)]
+    struct Saved {
+        #[serde(rename = "characterId")]
+        legacy_character: Option<String>,
+        #[serde(flatten)]
+        config: Config,
+    }
+
+    let Saved {
+        legacy_character,
+        mut config,
+    } = serde_json::from_slice(bytes).ok()?;
+    if config.schema_version != 1 {
+        return None;
+    }
+    // An old pack can use the same form names for unrelated outfits.
+    if legacy_character.is_some_and(|id| id != "builtin") || !valid_forms(&config) {
+        config.form_lock = None;
+        config.agent_forms.clear();
+    }
+    Some(config)
+}
+
 enum Message {
     Guide(Action, oneshot::Sender<Result<GuideSnapshot, String>>),
     Event(EnvelopeV2, usize, Instant),
@@ -82,11 +115,7 @@ enum Message {
     BanterFixture(VisibleProgress, oneshot::Sender<()>),
     #[cfg(feature = "e2e")]
     IdleDice(Vec<u8>, oneshot::Sender<Result<(), String>>),
-    Config(
-        Config,
-        CharacterManifest,
-        oneshot::Sender<Result<Config, String>>,
-    ),
+    Config(Config, oneshot::Sender<Result<Config, String>>),
     Diagnostics(oneshot::Sender<Vec<Diagnostic>>),
     Inspect(oneshot::Sender<Inspection>),
     Reset,
@@ -260,11 +289,8 @@ impl Native {
     ) -> Result<Arc<Self>, String> {
         let mut guide = Guide::load(&config_dir(), app.is_some());
         let path = config_dir().join("config.json");
-        let mut config = match fs::read(&path) {
-            Ok(b) => match serde_json::from_slice::<Config>(&b)
-                .ok()
-                .filter(|c| c.schema_version == 1)
-            {
+        let config = match fs::read(&path) {
+            Ok(b) => match saved_config(&b) {
                 Some(c) => c,
                 None => {
                     atomic_write(
@@ -276,18 +302,6 @@ impl Native {
             },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::default(),
             Err(e) => return Err(e.to_string()),
-        };
-        let character = match super::validate_config(&config) {
-            Ok(m) => m,
-            Err(_) => {
-                config.character_id = "builtin".into();
-                config.form_lock = None;
-                config.agent_forms.clear();
-                if !matches!(config.renderer.as_str(), "pixi" | "dom") {
-                    config.renderer = "pixi".into();
-                }
-                super::characters::builtin()
-            }
         };
         let listener = (47921..47931)
             .find_map(|port| std::net::TcpListener::bind(("127.0.0.1", port)).ok())
@@ -367,8 +381,6 @@ impl Native {
             let mut engine = Engine::new(instance, config)
                 .with_codex_approval_sync(codex_approval_sync)
                 .require_confirmed_codex_review();
-            engine.character_forms = character.agent_forms;
-            engine.default_form = character.default_form;
             let mut subscribers = SnapshotSubscriptions::<Projection>::default();
             let mut banter_subscribers = SnapshotSubscriptions::<BanterProjection>::default();
             let mut last_banter = 0;
@@ -524,7 +536,7 @@ impl Native {
                             })();
                             let _=reply.send(result);
                         },
-                        Some(Message::Config(mut c,character,reply))=>{
+                        Some(Message::Config(mut c,reply))=>{
                             c.position=engine.config.position.clone();
                             let result=(||{
                                 if c.autostart!=engine.config.autostart{super::platform::autostart(c.autostart)?;}
@@ -532,7 +544,7 @@ impl Native {
                                     if c.autostart!=engine.config.autostart{let _=super::platform::autostart(engine.config.autostart);}return Err(e);
                                 }Ok(c)
                             })();
-                            if let Ok(c)=&result{engine.config=c.clone();engine.character_forms=character.agent_forms;engine.default_form=character.default_form;*state.config.lock().unwrap()=c.clone();let (changed,snapshot)={let mut preview=state.animation_preview.lock().unwrap();let changed=preview.set_enabled(c.manual_animation_enabled);(changed,preview.snapshot())};if changed{if let Some(app)=&app{let _=app.emit("animation-preview-changed",&snapshot);}}engine.tick(now);if let Some(app)=&app{fullscreen=c.fullscreen_hide&&super::platform::fullscreen(app);super::apply_visibility(app,&state,fullscreen);}}
+                            if let Ok(c)=&result{engine.config=c.clone();*state.config.lock().unwrap()=c.clone();let (changed,snapshot)={let mut preview=state.animation_preview.lock().unwrap();let changed=preview.set_enabled(c.manual_animation_enabled);(changed,preview.snapshot())};if changed{if let Some(app)=&app{let _=app.emit("animation-preview-changed",&snapshot);}}engine.tick(now);if let Some(app)=&app{fullscreen=c.fullscreen_hide&&super::platform::fullscreen(app);super::apply_visibility(app,&state,fullscreen);}}
                             let _=reply.send(result);
                         },
                         None=>break,
@@ -803,14 +815,12 @@ impl Native {
         let _ = self.tx.send(Message::Unsubscribe(window, token)).await;
     }
     pub async fn configure(&self, c: Config) -> Result<Config, String> {
-        let verify = c.clone();
-        let character =
-            tauri::async_runtime::spawn_blocking(move || super::validate_config(&verify))
-                .await
-                .map_err(|e| e.to_string())??;
+        if c.schema_version != 1 || !valid_forms(&c) {
+            return Err("设置格式或所选形态无效".into());
+        }
         let (tx, rx) = oneshot::channel();
         self.tx
-            .send(Message::Config(c, character, tx))
+            .send(Message::Config(c, tx))
             .await
             .map_err(|_| "核心已停止")?;
         rx.await.map_err(|_| "核心已停止".to_string())?
@@ -1006,6 +1016,34 @@ async fn diagnostic_report(State(s): State<Arc<Native>>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn saved_config_keeps_builtin_preferences_and_retires_external_selections() {
+        let saved = |character: &str| {
+            saved_config(
+                &serde_json::to_vec(&serde_json::json!({
+                    "characterId": character, "formLock": "base-rig",
+                    "agentForms": {"claude-code": "codex"}, "manualAnimationEnabled": true,
+                    "ghost": true, "position": {"monitorId": "1", "xPhys": 7, "yPhys": 9}
+                }))
+                .unwrap(),
+            )
+            .unwrap()
+        };
+        let builtin = saved("builtin");
+        assert_eq!(builtin.form_lock.as_deref(), Some("base-rig"));
+        assert_eq!(builtin.agent_forms["claude-code"], "codex");
+        let mut config = saved("custom");
+        assert_eq!(config.form_lock, None);
+        assert!(config.agent_forms.is_empty());
+        assert!(config.ghost && config.manual_animation_enabled);
+        assert_eq!(config.position, builtin.position);
+        let bytes = serde_json::to_vec(&config).unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("characterId"));
+        assert_eq!(saved_config(&bytes).unwrap(), config);
+        config.form_lock = Some("old-outfit".into());
+        assert!(!valid_forms(&config));
+    }
+
     fn event() -> EnvelopeV2 {
         EnvelopeV2 {
             v: 2,

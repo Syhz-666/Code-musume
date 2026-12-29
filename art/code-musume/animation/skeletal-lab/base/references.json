@@ -1,0 +1,408 @@
+{
+  "default": {
+    "idle": [
+      null,
+      {
+        "name": "idle",
+        "image": "spritesheet.png",
+        "frames": 243,
+        "fps": 24
+      },
+      null
+    ],
+    "thinking": [
+      {
+        "name": "thinking-enter",
+        "image": "thinking.png",
+        "frames": 60,
+        "fps": 48
+      },
+      {
+        "name": "thinking",
+        "image": "thinking.png",
+        "frames": 120,
+        "fps": 24
+      },
+      {
+        "name": "thinking-exit",
+        "image": "thinking.png",
+        "frames": 30,
+        "fps": 60
+      }
+    ],
+    "working": [
+      {
+        "name": "working-enter",
+        "image": "working.png",
+        "frames": 36,
+        "fps": 48
+      },
+      {
+        "name": "working",
+        "image": "working.png",
+        "frames": 88,
+        "fps": 24
+      },
+      {
+        "name": "working-exit",
+        "image": "working.png",
+        "frames": 30,
+        "fps": 60
+      }
+    ],
+    "waiting-permission": [
+      {
+        "name": "waiting-permission-enter",
+        "image": "attention.png",
+        "frames": 37,
+        "fps": 44
+      },
+      {
+        "name": "waiting-permission",
+        "image": "attention.png",
+        "frames": 85,
+        "fps": 24
+      },
+      {
+        "name": "waiting-permission-exit",
+        "image": "attention.png",
+        "frames": 24,
+        "fps": 48
+      }
+    ],
+    "notification": [
+      {
+        "name": "notification-enter",
+        "image": "attention.png",
+        "frames": 23,
+        "fps": 24
+      },
+      {
+        "name": "notification",
+        "image": "attention.png",
+        "frames": 43,
+        "fps": 24
+      },
+      null
+    ],
+    "done": [
+      {
+        "name": "done-enter",
+        "image": "spritesheet.png",
+        "frames": 25,
+        "fps": 24
+      },
+      {
+        "name": "done",
+        "image": "thinking.png",
+        "frames": 36,
+        "fps": 24
+      },
+      null
+    ],
+    "error": [
+      {
+        "name": "error-enter",
+        "image": "error.png",
+        "frames": 33,
+        "fps": 24
+      },
+      {
+        "name": "error",
+        "image": "error.png",
+        "frames": 1,
+        "fps": 1
+      },
+      {
+        "name": "error-exit",
+        "image": "error.png",
+        "frames": 33,
+        "fps": 60
+      }
+    ],
+    "sleeping": [
+      {
+        "name": "sleeping-enter",
+        "image": "sleeping.png",
+        "frames": 17,
+        "fps": 24
+      },
+      {
+        "name": "sleeping",
+        "image": "sleeping.png",
+        "frames": 91,
+        "fps": 24
+      },
+      {
+        "name": "sleeping-exit",
+        "image": "sleeping.png",
+        "frames": 17,
+        "fps": 48
+      }
+    ]
+  },
+  "claude": {
+    "idle": [
+      null,
+      {
+        "name": "idle",
+        "image": "claude-idle.webp",
+        "frames": 243,
+        "fps": 24
+      },
+      null
+    ],
+    "thinking": [
+      {
+        "name": "thinking-enter",
+        "image": "claude-thinking.webp",
+        "frames": 52,
+        "fps": 24
+      },
+      {
+        "name": "thinking",
+        "image": "claude-thinking.webp",
+        "frames": 54,
+        "fps": 24
+      },
+      {
+        "name": "thinking-exit",
+        "image": "claude-thinking.webp",
+        "frames": 52,
+        "fps": 48
+      }
+    ],
+    "working": [
+      {
+        "name": "working-enter",
+        "image": "claude-work.webp",
+        "frames": 30,
+        "fps": 24
+      },
+      {
+        "name": "working",
+        "image": "claude-work.webp",
+        "frames": 79,
+        "fps": 24
+      },
+      {
+        "name": "working-exit",
+        "image": "claude-work.webp",
+        "frames": 30,
+        "fps": 48
+      }
+    ],
+    "waiting-permission": [
+      {
+        "name": "waiting-permission-enter",
+        "image": "claude-work.webp",
+        "frames": 28,
+        "fps": 24
+      },
+      {
+        "name": "waiting-permission",
+        "image": "claude-work.webp",
+        "frames": 69,
+        "fps": 24
+      },
+      {
+        "name": "waiting-permission-exit",
+        "image": "claude-work.webp",
+        "frames": 28,
+        "fps": 48
+      }
+    ],
+    "notification": [
+      null,
+      {
+        "name": "notification",
+        "image": "claude-reactions.webp",
+        "frames": 76,
+        "fps": 24
+      },
+      null
+    ],
+    "done": [
+      null,
+      {
+        "name": "done",
+        "image": "claude-reactions.webp",
+        "frames": 110,
+        "fps": 24
+      },
+      null
+    ],
+    "error": [
+      {
+        "name": "error-enter",
+        "image": "claude-rest.webp",
+        "frames": 50,
+        "fps": 24
+      },
+      {
+        "name": "error",
+        "image": "claude-rest.webp",
+        "frames": 41,
+        "fps": 24
+      },
+      {
+        "name": "error-exit",
+        "image": "claude-rest.webp",
+        "frames": 50,
+        "fps": 48
+      }
+    ],
+    "sleeping": [
+      {
+        "name": "sleeping-enter",
+        "image": "claude-sleeping.webp",
+        "frames": 63,
+        "fps": 24
+      },
+      {
+        "name": "sleeping",
+        "image": "claude-sleeping.webp",
+        "frames": 123,
+        "fps": 24
+      },
+      {
+        "name": "sleeping-exit",
+        "image": "claude-sleeping.webp",
+        "frames": 63,
+        "fps": 24
+      }
+    ]
+  },
+  "codex": {
+    "idle": [
+      null,
+      {
+        "name": "idle",
+        "image": "codex-idle.png",
+        "frames": 243,
+        "fps": 24
+      },
+      null
+    ],
+    "thinking": [
+      {
+        "name": "thinking-enter",
+        "image": "codex-thinking.webp",
+        "frames": 46,
+        "fps": 24
+      },
+      {
+        "name": "thinking",
+        "image": "codex-thinking.webp",
+        "frames": 90,
+        "fps": 24
+      },
+      {
+        "name": "thinking-exit",
+        "image": "codex-thinking.webp",
+        "frames": 37,
+        "fps": 48
+      }
+    ],
+    "working": [
+      {
+        "name": "working-enter",
+        "image": "codex-work.webp",
+        "frames": 34,
+        "fps": 24
+      },
+      {
+        "name": "working",
+        "image": "codex-work.webp",
+        "frames": 76,
+        "fps": 24
+      },
+      {
+        "name": "working-exit",
+        "image": "codex-work.webp",
+        "frames": 34,
+        "fps": 48
+      }
+    ],
+    "waiting-permission": [
+      {
+        "name": "waiting-permission-enter",
+        "image": "codex-work.webp",
+        "frames": 38,
+        "fps": 24
+      },
+      {
+        "name": "waiting-permission",
+        "image": "codex-work.webp",
+        "frames": 70,
+        "fps": 24
+      },
+      {
+        "name": "waiting-permission-exit",
+        "image": "codex-work.webp",
+        "frames": 38,
+        "fps": 48
+      }
+    ],
+    "notification": [
+      null,
+      {
+        "name": "notification",
+        "image": "codex-reactions.webp",
+        "frames": 96,
+        "fps": 25
+      },
+      null
+    ],
+    "done": [
+      null,
+      {
+        "name": "done",
+        "image": "codex-reactions.webp",
+        "frames": 91,
+        "fps": 32
+      },
+      null
+    ],
+    "error": [
+      {
+        "name": "error-enter",
+        "image": "codex-rest.webp",
+        "frames": 47,
+        "fps": 24
+      },
+      {
+        "name": "error",
+        "image": "codex-rest.webp",
+        "frames": 56,
+        "fps": 24
+      },
+      {
+        "name": "error-exit",
+        "image": "codex-rest.webp",
+        "frames": 47,
+        "fps": 60
+      }
+    ],
+    "sleeping": [
+      {
+        "name": "sleeping-enter",
+        "image": "codex-rest.webp",
+        "frames": 36,
+        "fps": 24
+      },
+      {
+        "name": "sleeping",
+        "image": "codex-rest.webp",
+        "frames": 71,
+        "fps": 24
+      },
+      {
+        "name": "sleeping-exit",
+        "image": "codex-rest.webp",
+        "frames": 36,
+        "fps": 48
+      }
+    ]
+  }
+}

@@ -1,10 +1,18 @@
 # 内置角色图集
 
-`musume.json` 指定居家睡衣、Claude Code 和 Codex 三个形态的图集与动作。桌面应用与浏览器预览使用同一份清单和 PNG／WebP 文件。
+`musume.json` 指定内置角色「代码娘」的形态。在「设置 → 角色与形态 → 形态」可直接选「基础服装」。选择「自动切换」时，也可分别为 Claude Code 和 Codex 桌面指定「基础服装」。选回各自的默认项即可恢复原有服装。该清单只随应用构建，桌宠不会扫描用户目录。
 
-Claude Code 的八态使用 `claude-idle.webp`、`claude-thinking.webp`、`claude-work.webp`、`claude-reactions.webp`、`claude-rest.webp` 和 `claude-sleeping.webp`。与睡衣、Codex 的四个换装方向分别取自独立原片，打包于 `claude-homewear-change.webp` 和 `claude-codex-change.webp`。持有设计母图和原片时，可用 `python tools/build-claude-atlas.py --install` 重建。
+「居家睡衣」`default`、「基础服装」`base-rig`、「Codex 形态」`codex` 和「Claude Code 形态」`claude` 共用 `base.rig` 和[骨架播放器](../../../../art/code-musume/animation/skeletal-lab/README.md)。桌宠按当前形态装配衣物，实时绘制工作状态或手动预览动作。标准渲染失效时，兼容模式接管图集和换装，骨架继续独立绘制。设置页预览和骨架无法绘制时使用 `homewear-rig.png`、`base-rig.png`、`codex-rig.png`、`claude-rig.png` 的八态静帧。
 
-## 居家睡衣制作记录
+Codex 使用[白紫礼服分件与八态动作](../../../../art/code-musume/animation/skeletal-lab/codex/README.md)。[原版清单](../codex-original/musume.json)和五张图集保留用于同帧对照。构建时只提取各动作分段的帧数和帧率，原图集不进入应用。持有原片时运行 `python tools/build-codex-atlas.py --install` 可重建归档动作及睡衣与 Codex 的双向换装，内置八态仍使用骨架。
+
+睡衣与 Codex、Claude 的换装沿用 `costume-change.webp`、`claude-homewear-change.webp`。桌宠先收势，再从待机衔接换装。基础服装没有单独的换装动画。睡衣静帧和换装共用 192 × 208、16 列的布局，前八格依次对应动作目录。见[睡衣重建说明](../../../../art/code-musume/animation/skeletal-lab/homewear/README.md)。
+
+Claude Code 使用[橙花礼裙分件与八态动作](../../../../art/code-musume/animation/skeletal-lab/claude/README.md)。[原版清单](../claude-original/musume.json)和六张图集留作同帧对照，构建时只读取动作分段的帧数和帧率。与睡衣、Codex 的四个换装方向分别取自独立原片，打包于 `claude-homewear-change.webp` 和 `claude-codex-change.webp`。持有设计母图和原片时，可用 `python tools/build-claude-atlas.py --install` 重建归档和换装，内置八态仍使用骨架。
+
+## 旧版睡衣 PNG 制作记录
+
+以下记录对应 [homewear-original](../homewear-original/musume.json) 的离线对照素材。六张旧图集和取帧清单保留在仓库，桌宠不加载这些文件。
 
 - 基础图集：3072 × 3328，16 列 × 16 行；思考图集：3072 × 2912，16 列 × 14 行。单格保持 192 × 208，透明 RGBA。
 - 待机：243 帧，24fps，10.125 秒一轮，按行跨列连续存放在编号 0–242 的格子中。
@@ -13,10 +21,9 @@ Claude Code 的八态使用 `claude-idle.webp`、`claude-thinking.webp`、`claud
 - 等待使用 3072×2080 的 `attention.png`，依次播放抬手 37 帧／44fps、保持手势 85 帧／24fps（循环）、放手 24 帧／48fps。
 - 提醒、完成、出错与浅眠各使用一帧，位于基础图集编号 246–249。桌宠显示尺寸为 144×156。
 - `row` 与 `column` 是动作起始格；之后按从左到右、从上到下读取 `frames` 个格子。旧包缺少 `column` 时按 0 处理。
-- `Clip.image` 可选，缺省使用形态的 `image`；有值时使用该页。所有页采用同一帧格与列数；旧单页角色包保持兼容。
-- “减少动画”直接显示对应持续段首帧。思考为手靠下巴，工作为双手在腰前，等待为抬手定姿。
+- `Clip.image` 可选，缺省使用形态的 `image`；有值时使用该页。所有页采用同一帧格与列数。
 
-## 制作记录
+## 旧版原片来源
 
 角色来源：项目确认的白色浅蓝长发、粉白睡衣角色，由内置 imagegen 生成。
 待机动画：WorkBuddy 生成，经本地逐帧抠图和黑边修正后由用户确认可替换。确认的透明源帧保存在

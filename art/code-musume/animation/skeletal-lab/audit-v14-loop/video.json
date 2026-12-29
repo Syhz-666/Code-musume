@@ -1,0 +1,482 @@
+[
+  {
+    "id": "idle",
+    "n": 608,
+    "interval": 0.0166529605,
+    "rawLast": {
+      "hi": {
+        "changed": 1134,
+        "over2": 6,
+        "over10": 6,
+        "max": 60,
+        "alpha": 123,
+        "acc": 1398
+      },
+      "mini": {
+        "changed": 13,
+        "over2": 0,
+        "over10": 0,
+        "max": 1,
+        "alpha": 1,
+        "acc": 13
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 141839,
+        "changed10": 2828,
+        "max": 38,
+        "mae": 0.920910216,
+        "rmse": 1.99685557
+      },
+      "opening": {
+        "any": 3745,
+        "changed10": 1,
+        "max": 11,
+        "mae": 0.00929067885,
+        "rmse": 0.128970318
+      },
+      "closing": {
+        "any": 0,
+        "changed10": 0,
+        "max": 0,
+        "mae": 0,
+        "rmse": 0
+      }
+    },
+    "loopSamples": {
+      "ideal": [
+        0,
+        608
+      ],
+      "frames": [
+        0,
+        607
+      ],
+      "diff": {
+        "any": 141839,
+        "changed10": 2828,
+        "max": 38,
+        "mae": 0.920910216,
+        "rmse": 1.99685557
+      }
+    }
+  },
+  {
+    "id": "thinking",
+    "n": 405,
+    "interval": 0.0166666667,
+    "rawLast": {
+      "hi": {
+        "changed": 297126,
+        "over2": 106218,
+        "over10": 35210,
+        "max": 128,
+        "alpha": 22418,
+        "acc": 1367087
+      },
+      "mini": {
+        "changed": 3317,
+        "over2": 727,
+        "over10": 87,
+        "max": 255,
+        "alpha": 787,
+        "acc": 11365
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 142270,
+        "changed10": 13468,
+        "max": 68,
+        "mae": 1.30257355,
+        "rmse": 3.18030168
+      },
+      "opening": {
+        "any": 92945,
+        "changed10": 6108,
+        "max": 54,
+        "mae": 0.743817957,
+        "rmse": 2.30745143
+      },
+      "closing": {
+        "any": 105821,
+        "changed10": 16494,
+        "max": 93,
+        "mae": 1.46204989,
+        "rmse": 4.68350118
+      }
+    },
+    "loopSamples": {
+      "ideal": [
+        75,
+        375
+      ],
+      "frames": [
+        75,
+        375
+      ],
+      "diff": {
+        "any": 139049,
+        "changed10": 2560,
+        "max": 36,
+        "mae": 0.895443207,
+        "rmse": 1.97595563
+      }
+    }
+  },
+  {
+    "id": "working",
+    "n": 295,
+    "interval": 0.0166666667,
+    "rawLast": {
+      "hi": {
+        "changed": 307506,
+        "over2": 94900,
+        "over10": 30237,
+        "max": 127,
+        "alpha": 21779,
+        "acc": 1367590
+      },
+      "mini": {
+        "changed": 3277,
+        "over2": 711,
+        "over10": 113,
+        "max": 255,
+        "alpha": 673,
+        "acc": 10524
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 142090,
+        "changed10": 12637,
+        "max": 78,
+        "mae": 1.30142721,
+        "rmse": 3.35615226
+      },
+      "opening": {
+        "any": 90570,
+        "changed10": 3957,
+        "max": 63,
+        "mae": 0.631037799,
+        "rmse": 2.07776434
+      },
+      "closing": {
+        "any": 101909,
+        "changed10": 14290,
+        "max": 127,
+        "mae": 1.43594973,
+        "rmse": 5.34843032
+      }
+    },
+    "loopSamples": {
+      "ideal": [
+        45,
+        265
+      ],
+      "frames": [
+        45,
+        265
+      ],
+      "diff": {
+        "any": 137301,
+        "changed10": 3437,
+        "max": 51,
+        "mae": 0.896284871,
+        "rmse": 2.03620145
+      }
+    }
+  },
+  {
+    "id": "waiting-permission",
+    "n": 293,
+    "interval": 0.0166640811,
+    "rawLast": {
+      "hi": {
+        "changed": 370534,
+        "over2": 135561,
+        "over10": 54701,
+        "max": 191,
+        "alpha": 23591,
+        "acc": 2220112
+      },
+      "mini": {
+        "changed": 3856,
+        "over2": 1135,
+        "over10": 200,
+        "max": 255,
+        "alpha": 802,
+        "acc": 14711
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 143405,
+        "changed10": 17683,
+        "max": 99,
+        "mae": 1.58694563,
+        "rmse": 4.40888794
+      },
+      "opening": {
+        "any": 102549,
+        "changed10": 9297,
+        "max": 73,
+        "mae": 0.982187946,
+        "rmse": 3.21007738
+      },
+      "closing": {
+        "any": 114768,
+        "changed10": 21227,
+        "max": 154,
+        "mae": 2.09032848,
+        "rmse": 7.33811495
+      }
+    },
+    "loopSamples": {
+      "ideal": [
+        50.4623739,
+        262.995345
+      ],
+      "frames": [
+        50,
+        263
+      ],
+      "diff": {
+        "any": 141343,
+        "changed10": 3467,
+        "max": 44,
+        "mae": 0.931773779,
+        "rmse": 2.06715126
+      }
+    }
+  },
+  {
+    "id": "notification",
+    "n": 165,
+    "interval": 0.0166666667,
+    "rawLast": {
+      "hi": {
+        "changed": 292143,
+        "over2": 103123,
+        "over10": 32663,
+        "max": 128,
+        "alpha": 22623,
+        "acc": 1292938
+      },
+      "mini": {
+        "changed": 3262,
+        "over2": 699,
+        "over10": 89,
+        "max": 255,
+        "alpha": 774,
+        "acc": 10905
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 137358,
+        "changed10": 12725,
+        "max": 61,
+        "mae": 1.23764353,
+        "rmse": 3.03611556
+      },
+      "opening": {
+        "any": 97426,
+        "changed10": 7081,
+        "max": 61,
+        "mae": 0.834766257,
+        "rmse": 2.60855655
+      },
+      "closing": {
+        "any": 93773,
+        "changed10": 14801,
+        "max": 93,
+        "mae": 1.34439684,
+        "rmse": 4.4710164
+      }
+    },
+    "loopSamples": null
+  },
+  {
+    "id": "done",
+    "n": 153,
+    "interval": 0.0166122004,
+    "rawLast": {
+      "hi": {
+        "changed": 242878,
+        "over2": 74079,
+        "over10": 13004,
+        "max": 127,
+        "alpha": 20631,
+        "acc": 746385
+      },
+      "mini": {
+        "changed": 2798,
+        "over2": 444,
+        "over10": 77,
+        "max": 255,
+        "alpha": 698,
+        "acc": 7513
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 139540,
+        "changed10": 11336,
+        "max": 63,
+        "mae": 1.20055413,
+        "rmse": 2.86318714
+      },
+      "opening": {
+        "any": 88165,
+        "changed10": 5843,
+        "max": 79,
+        "mae": 0.697353137,
+        "rmse": 2.38668392
+      },
+      "closing": {
+        "any": 59861,
+        "changed10": 5758,
+        "max": 63,
+        "mae": 0.673618966,
+        "rmse": 2.57943958
+      }
+    },
+    "loopSamples": null
+  },
+  {
+    "id": "error",
+    "n": 326,
+    "interval": 0.0166411043,
+    "rawLast": {
+      "hi": {
+        "changed": 339509,
+        "over2": 128000,
+        "over10": 51319,
+        "max": 160,
+        "alpha": 23435,
+        "acc": 1900784
+      },
+      "mini": {
+        "changed": 3642,
+        "over2": 996,
+        "over10": 132,
+        "max": 255,
+        "alpha": 825,
+        "acc": 12990
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 144163,
+        "changed10": 16851,
+        "max": 85,
+        "mae": 1.47154146,
+        "rmse": 3.82053562
+      },
+      "opening": {
+        "any": 41841,
+        "changed10": 304,
+        "max": 40,
+        "mae": 0.225075693,
+        "rmse": 0.93843781
+      },
+      "closing": {
+        "any": 109736,
+        "changed10": 20179,
+        "max": 130,
+        "mae": 1.83219461,
+        "rmse": 6.03961438
+      }
+    },
+    "loopSamples": {
+      "ideal": [
+        82.6267281,
+        292.949309
+      ],
+      "frames": [
+        83,
+        293
+      ],
+      "diff": {
+        "any": 142077,
+        "changed10": 2024,
+        "max": 27,
+        "mae": 0.877468342,
+        "rmse": 1.88053794
+      }
+    }
+  },
+  {
+    "id": "sleeping",
+    "n": 291,
+    "interval": 0.0166809851,
+    "rawLast": {
+      "hi": {
+        "changed": 220591,
+        "over2": 57417,
+        "over10": 9479,
+        "max": 127,
+        "alpha": 20255,
+        "acc": 594966
+      },
+      "mini": {
+        "changed": 2485,
+        "over2": 329,
+        "over10": 66,
+        "max": 255,
+        "alpha": 626,
+        "acc": 6607
+      },
+      "area": 569585
+    },
+    "decoded": {
+      "join": {
+        "any": 141474,
+        "changed10": 10367,
+        "max": 63,
+        "mae": 1.15945349,
+        "rmse": 2.75653966
+      },
+      "opening": {
+        "any": 22171,
+        "changed10": 70,
+        "max": 21,
+        "mae": 0.0886603827,
+        "rmse": 0.521118331
+      },
+      "closing": {
+        "any": 31797,
+        "changed10": 2094,
+        "max": 51,
+        "mae": 0.308989812,
+        "rmse": 1.55000008
+      }
+    },
+    "loopSamples": {
+      "ideal": [
+        42.4635193,
+        269.76824
+      ],
+      "frames": [
+        42,
+        270
+      ],
+      "diff": {
+        "any": 138963,
+        "changed10": 1948,
+        "max": 44,
+        "mae": 0.833661811,
+        "rmse": 1.83257287
+      }
+    }
+  }
+]

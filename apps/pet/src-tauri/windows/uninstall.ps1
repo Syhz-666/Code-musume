@@ -15,30 +15,7 @@ function Get-OwnedFiles([string]$Config) {
             $file
         }
     }
-    $chars = Join-Path $Config 'characters'
-    Assert-PlainPath $chars
-    if (![IO.Directory]::Exists($chars)) { return }
-    foreach ($dir in [IO.Directory]::GetDirectories($chars)) {
-        $id = [IO.Path]::GetFileName($dir)
-        if ($id -cnotmatch '^import-[a-f0-9]{32}$') { continue }
-        $manifest = Join-Path $dir 'musume.json'
-        Assert-PlainPath $manifest
-        $role = [IO.File]::ReadAllText($manifest) | ConvertFrom-Json
-        if ($role.id -cne $id -or !$role.forms) { throw 'UNSAFE' }
-        $assets = @('LICENSE','LICENSE.txt','LICENSE.md','ATTRIBUTION.md','musume.original.json','pet.original.json')
-        foreach ($form in $role.forms) {
-            $names = @($form.image) + @($form.clips.psobject.Properties | ForEach-Object { $_.Value.image })
-            foreach ($name in $names) {
-                if (!$name) { continue }
-                if ($name -isnot [string] -or $name -notmatch '^[^\\/:*?"<>|]+\.(png|webp)$') { throw 'UNSAFE' }
-                $assets += $name
-            }
-        }
-        foreach ($file in [IO.Directory]::GetFiles($dir)) {
-            if ($assets -contains [IO.Path]::GetFileName($file)) { Assert-PlainPath $file; $file }
-        }
-        $manifest
-    }
+
 }
 
 function Assert-CacheTree([string]$Root) {
@@ -60,11 +37,7 @@ function Remove-Profile([string]$Config, [string]$Local) {
     foreach ($file in $owned) {
         Assert-PlainPath $file
         [IO.File]::Delete($file)
-        if ([IO.Path]::GetFileName($file) -eq 'musume.json') {
-            Remove-EmptyFolder ([IO.Path]::GetDirectoryName($file))
-        }
     }
-    Remove-EmptyFolder (Join-Path $Config 'characters')
     Remove-EmptyFolder $Config
     # WebView2 may retain a file lock briefly after the host exits.
     for ($n=0; [IO.Directory]::Exists($cache); $n++) {

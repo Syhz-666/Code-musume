@@ -67,7 +67,7 @@ function Invoke-FixtureHooks([string]$Action) {
         }
     } finally { $env:USERPROFILE=$original }
 }
-New-Item -ItemType Directory -Path $project,$profileRoot,(Join-Path $env:CODE_MUSUME_CONFIG_DIR 'characters\sample') -Force | Out-Null
+New-Item -ItemType Directory -Path $project,$profileRoot,(Join-Path $env:CODE_MUSUME_CONFIG_DIR 'other') -Force | Out-Null
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 $passed=$false
 try {
@@ -80,10 +80,10 @@ try {
     [IO.File]::WriteAllText((Join-Path $env:CODE_MUSUME_CONFIG_DIR 'config.json'),'{"schemaVersion":1,"autostart":true,"renderer":"dom","reducedMotion":true}')
     $banter=@{enabled=$false;idleEnabled=$false;protocol='open-ai';baseUrl=$url;nickname='fixture';model='mock';promptCache=$false}
     [IO.File]::WriteAllText((Join-Path $env:CODE_MUSUME_CONFIG_DIR 'banter.json'),($banter|ConvertTo-Json))
-    [IO.File]::WriteAllText((Join-Path $env:CODE_MUSUME_CONFIG_DIR 'characters\sample\musume.json'),'{"id":"sample"}')
+    [IO.File]::WriteAllText((Join-Path $env:CODE_MUSUME_CONFIG_DIR 'other\user-data.json'),'{"id":"sample"}')
     $files=@(Get-ChildItem -LiteralPath $project,$profileRoot,$env:CODE_MUSUME_CONFIG_DIR,$env:CODE_MUSUME_DATA_DIR -Recurse -Force -File)
     $receipts=@(Get-ChildItem -LiteralPath (Join-Path $env:CODE_MUSUME_DATA_DIR 'installs') -Filter '*.json')
-    Require-Upgrade ($files.Count -ge 12 -and $receipts.Count -eq 4) 'both scopes, receipts, trust, settings and imported data present'
+    Require-Upgrade ($files.Count -ge 12 -and $receipts.Count -eq 4) 'both scopes, receipts, trust, settings and user data present'
     $hashes=@{}
     foreach($f in $files){$hashes[$f.FullName]=Get-PackageDigest $f.FullName}
     if (!(Test-Path -LiteralPath $run)) { New-Item -Path $run -Force | Out-Null }
@@ -104,7 +104,7 @@ try {
     foreach($file in $hashes.Keys) {
         if ((Get-PackageDigest $file) -ne $hashes[$file]) {throw "Changed file: $([IO.Path]::GetFileName($file))"}
     }
-    Require-Upgrade ($true) 'configuration, characters, trust, hooks and receipts unchanged byte for byte'
+    Require-Upgrade ($true) 'configuration, user data, trust, hooks and receipts unchanged byte for byte'
     Invoke-FixtureHooks 'status'
     $passed=$true
 } finally {

@@ -34,10 +34,7 @@ $backup = Join-Path $config 'config.invalid-00112233-4455-6677-8899-aabbccddeeff
 $private = Join-Path $config 'notes.md'
 $dev = Join-Path $local 'code-musume\installs\codex-dev-unchanged.json'
 $extra = Join-Path $local 'dev.code-musume.pet\other.txt'
-$id = 'import-00112233445566778899aabbccddeeff'
-$role = Join-Path $config "characters\$id"
-$meta = Join-Path $role 'musume.json'
-$custom = Join-Path $config 'characters\custom\musume.json'
+$custom = Join-Path $config 'other\user-data.json'
 $settings = Join-Path $config 'config.json'
 $banter = Join-Path $config 'banter.json'
 $updates = Join-Path $config 'updates.json'
@@ -46,11 +43,7 @@ $otherGuide = Join-Path $config 'onboarding.notes.json'
 Put-Fixture $guide
 Put-Fixture $otherGuide
 Put-Fixture $updates
-foreach ($item in @($source,$settings,$banter,$dev,$private,$backup,$extra,$custom,"$cache\Default\Cache\data","$role\sheet.png","$role\page.webp","$role\LICENSE","$role\pet.original.json")) { Put-Fixture $item }
-Put-Fixture $meta (@{id=$id;forms=@(@{image='..\sheet.png'})} | ConvertTo-Json -Depth 8)
-Expect-Block { Remove-Profile $config $local }
-Check-Fixture ([IO.File]::Exists($settings)) 'failed preflight touched settings'
-Put-Fixture $meta (@{id=$id;forms=@(@{image='sheet.png';clips=@{idle=@{image='page.webp'}}})} | ConvertTo-Json -Depth 8)
+foreach ($item in @($source,$settings,$banter,$dev,$private,$backup,$extra,$custom,"$cache\Default\Cache\data")) { Put-Fixture $item }
 $junction=Join-Path $cache 'redirect'
 try {
     New-Item -ItemType Junction -Path $junction -Target $outside | Out-Null
@@ -61,7 +54,7 @@ try {
 }
 Remove-Profile $config $local
 Remove-Profile $config $local
-foreach ($item in @($role,$cache,$settings,$backup,$banter,$updates,$guide)) {
+foreach ($item in @($cache,$settings,$backup,$banter,$updates,$guide)) {
     Check-Fixture (!(Test-Path -LiteralPath $item)) "leftover $item"
 }
 foreach ($item in @($source,$private,$dev,$extra,$custom,$otherGuide)) {

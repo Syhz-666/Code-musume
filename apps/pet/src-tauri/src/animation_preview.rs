@@ -84,6 +84,21 @@ mod tests {
     }
 
     #[test]
+    fn obsolete_display_preferences_drop_out_without_resetting_the_outfit() {
+        let config: Config = serde_json::from_value(serde_json::json!({
+            "schemaVersion": 1, "renderer": "dom", "reducedMotion": true,
+            "formLock": "claude", "manualAnimationEnabled": true, "ghost": true
+        }))
+        .unwrap();
+        let saved = serde_json::to_value(config).unwrap();
+        assert_eq!(saved["formLock"], "claude");
+        assert_eq!(saved["manualAnimationEnabled"], true);
+        assert_eq!(saved["ghost"], true);
+        assert!(saved.get("renderer").is_none());
+        assert!(saved.get("reducedMotion").is_none());
+    }
+
+    #[test]
     fn old_configuration_defaults_to_disabled_and_never_contains_selected_state() {
         let mut config: Config = serde_json::from_str(r#"{"schemaVersion":1}"#).unwrap();
         assert!(!config.manual_animation_enabled);

@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码娘 · Claude Code 八态试穿</title>
+<style>
+  *{box-sizing:border-box}
+  :root{color-scheme:light;--ink:#302923;--muted:#77685a;--line:#e3dacf;--warm:#ae4c25}
+  body{margin:0;background:#f7f4ee;color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+  main{max-width:1120px;margin:0 auto;padding:24px 30px}
+  header,nav,footer,.tools,.timeline,.labels{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  header{justify-content:space-between;margin-bottom:16px}
+  h1{font-size:24px;font-weight:660;margin:1px 0;letter-spacing:-.5px}
+  .kicker{font:600 11px/1.6 "Segoe UI",sans-serif;letter-spacing:2px;color:var(--warm)}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:8px;color:inherit;background:#fffcf9;padding:7px 13px;white-space:nowrap}
+  button:hover{border-color:var(--warm)}
+  button[aria-pressed=true]{background:#fce1cb;color:#873616;border-color:#edae85}
+  button:disabled{opacity:.4;cursor:default}
+  input{accent-color:var(--warm)}
+  nav button{flex:1}
+  nav button[aria-pressed=true],#play{background:#a94721;color:#fff;border-color:#a94721}
+  #play{min-width:74px;font-weight:600}
+  .compare{background:#fffdf8;box-shadow:0 6px 20px #46310e09;border:1px solid var(--line);border-radius:15px;margin:13px 0 14px;overflow:hidden}
+  .labels{display:grid;grid-template-columns:1fr 1fr;gap:0;font-weight:600}
+  .labels>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:11px 18px}
+  .labels>div+div{border-left:1px solid var(--line);color:var(--warm)}
+  output,.note{font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#e6ebf3;position:relative;border-block:1px solid var(--line)}
+  .stage.night{background:#242b38}
+  .stage:after{content:"";height:100%;width:1px;background:#ffffffad;position:absolute;left:50%;top:0}
+  canvas{display:block;width:min(100%,calc(58vh * 24 / 13));aspect-ratio:24/13;height:auto}
+  .stage.actual canvas{width:min(100%,288px)}
+  .stage.actual{min-height:265px}
+  .track{padding:14px 18px 16px}
+  .timeline{flex-wrap:nowrap}
+  .timeline input{flex:1;min-width:60px;cursor:pointer}
+  #clock{font:13px Consolas,monospace;white-space:nowrap;min-width:112px;text-align:right}
+  footer{justify-content:space-between;color:var(--muted)}
+  #status{margin-top:6px;color:var(--warm);font-weight:500}
+  .tools{margin-bottom:8px}
+  .split{margin-left:auto}
+  @media(min-width:901px) and (max-height:885px){
+    main{padding-block:12px}header{margin-bottom:8px}
+    .labels>div{padding-block:8px}.track{padding-block:10px}
+    .compare{margin-block:9px}.tools{margin-bottom:4px}
+  }
+  @media(max-width:900px){
+    main{padding:12px}.labels>div{display:grid;font-size:13px;padding:8px 10px;gap:2px}
+    nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+    button{padding:6px 7px;font-size:12px}
+    .split{margin:0}.track{padding:9px 8px}#clock{min-width:94px;font-size:11px}
+  }
+  @media(max-width:385px){
+    nav{grid-template-columns:repeat(2,1fr)}
+    .timeline{gap:4px}.timeline input{min-width:32px}
+    #play{min-width:46px}
+  }
+</style>
+<main>
+  <header>
+    <div><div class="kicker">CODE MUSUME　/　CLAUDE CODE</div>
+    <h1>橙花礼裙 · 八态试穿</h1></div>
+    <div class="tools"><button type="button" id="reel">八态连播</button><button type="button" id="loop">循环持续段</button><button type="button" id="live">中途切换</button></div>
+  </header>
+  <nav id="states" aria-label="动画状态"></nav>
+  <div class="compare">
+    <div class="labels">
+      <div>原版 PNG <output id="left"></output></div>
+      <div>共用骨架 v1.20.0 <output id="right"></output></div>
+    </div>
+    <div class="stage" id="stage"><canvas id="pair" width="1536" height="832"></canvas></div>
+    <div class="track">
+      <div class="timeline">
+        <button type="button" id="play">播放</button><button type="button" id="prev" title="上一帧" aria-label="上一帧">‹</button>
+        <button type="button" id="next" title="下一帧" aria-label="下一帧">›</button>
+        <input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="当前时间">
+        <output id="clock"></output>
+      </div>
+    </div>
+  </div>
+  <div class="tools">
+    <button type="button" id="slow">半速</button><button type="button" id="actual">桌宠尺寸</button>
+    <button type="button" id="close">上半身</button><button type="button" id="boots">裙摆和靴子</button>
+    <button type="button" id="night">深色背景</button><button type="button" id="poster" class="split">查看静帧</button>
+  </div>
+  <footer>
+    <div id="status">正在加载两套动画…</div><span class="note">1–8 选择动作　·　空格暂停　·　← → 逐帧</span>
+  </footer>
+</main>
+<script>
+/*LIB*/
+</script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const art = "__ART__", source = "__SOURCE__";
+  const binary = atob("__BASE__");
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const data = await new Response(stream).json();
+  const catalog = claudeTimeline(data.catalog, source.clips);
+  const labels = ["陪着你", "思考中", "干活中", "等你处理", "有个提醒", "这轮好了", "这轮遇到问题", "休息一会儿"];
+  const title = id => labels[catalog.findIndex(s => s.id === id)];
+  const images = {};
+  await Promise.all(Object.entries(source.files).map(async ([name, url]) => {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    images[name] = img;
+  }));
+  installTorso(data, art.torso);
+  installClaude(data, art);
+  claudePerformance(data, catalog);
+  const model = dressClaude(await RigPlayer.loadCharacter(data));
+  const player = fittingPlayer(model, catalog, makePlayer);
+  const screen = Object.assign(document.createElement("canvas"), { width: 768, height: 832 });
+  const view = poseView(screen);
+  const pair = $("pair");
+  const full = Object.assign(document.createElement("canvas"), {width:screen.width*2, height:screen.height});
+  const ctx = pair.getContext("2d", { alpha: false });
+  const fullCtx = full.getContext("2d", { alpha: false });
+  const narrow = matchMedia("(max-width:640px)");
+  const modes = { slow:false, night:false, live:false, loop:false, close:false, boots:false, actual:false, reel:false };
+  let index = 0, time = 0, playing = false, last = 0, liveTime = 0;
+  const mark = (id, v) => {
+    modes[id] = v;
+    $(id).setAttribute("aria-pressed", String(v));
+  };
+  const atlas = new SpritePlayback();
+  const blend = new SpriteTransition(document.createElement("div"));
+  function original(take, t) {
+    let key = take.id;
+    if (t < take.enter) key += "-enter";
+    else if (take.exit && t >= take.enter + take.hold) {
+      key += "-exit";
+      t -= take.enter + take.hold;
+    } else t -= take.enter;
+    const clip = source.clips[key];
+    const frame = Math.min(clip.frames - 1, Math.max(0, Math.floor(t * clip.fps + 1e-8)));
+    const at = clip.row * source.columns + clip.column + frame;
+    return { img: images[clip.image ?? source.image], x: at % source.columns * source.cellWidth,
+      y: Math.floor(at / source.columns) * source.cellHeight,
+      name: title(take.id), frame, total: clip.frames, key };
+  }
+  function follow(target, now, reset = false) {
+    if (reset) {
+      player.seek(target, 0);
+      atlas.reset();
+      blend.reset();
+    } else {
+      player.advance(Math.max(0, now - liveTime), true);
+      if (target !== player.target.id) player.change(target);
+    }
+    liveTime = now;
+    const ms = now * 1000;
+    const sample = atlas.sample(source.clips, target, ms, true, true);
+    blend.paint(images[sample.clip.image ?? source.image], source, sample.clip, sample.index,
+      sample.token, ms, 80);
+    atlas.markPresented(sample);
+    return { img: blend.canvas, x: 0, y: 0, name: title(sample.state), frame: sample.index,
+      total: sample.clip.frames, key: sample.token };
+  }
+  function paint(g, ref, camera = claudeCamera(screen.height), dark = false) {
+    const { width: w, height: h } = screen;
+    const zoom = camera.zoom;
+    g.fillStyle = dark ? "#242b38" : "#e6ebf3";
+    g.fillRect(0, 0, 2 * w, h);
+    g.save();
+    g.beginPath();g.rect(0, 0, w, h);g.clip();
+    g.imageSmoothingQuality = "high";
+    g.drawImage(ref.img, ref.x, ref.y, 192, 208, w/2 + (-camera.x - 96*790/208)*zoom,
+      h/2 + (camera.y - 365 - 395)*zoom, 192*790/208*zoom, 790*zoom);
+    g.restore();
+    view.draw(model, camera);
+    g.drawImage(screen, w, 0);
+  }
+  function frame(i, t) {
+    const take = catalog[i];
+    player.seek(take.id, t);
+    return original(take, t);
+  }
+  let current;
+  function draw() {
+    if (!modes.live) current = frame(index, time);
+    const spec = player.state;
+    // Camera Y increases from the feet to the head in rig space.
+    const cam = modes.close ? {x:0,y:479,zoom:1.57}
+      : modes.boots ? {x:0,y:174,zoom:1.99} : claudeCamera(screen.height);
+    // Downsample both sides together. Direct CSS minification at desktop
+    // scale loses thin outlines on the hands and strands of hair.
+    const small = modes.actual || narrow.matches;
+    const w = modes.actual ? 288 : small ? 576 : full.width;
+    if (pair.width !== w) {
+      pair.width = w;
+      pair.height = w * 13 / 24;
+    }
+    paint(small ? fullCtx : ctx, current, cam, modes.night);
+    if (small) {
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(full, 0, 0, pair.width, pair.height);
+    }
+    const t = modes.live ? player.clock : time;
+    const phase = player.transitioning && modes.live ? "衔接" :
+      t < spec.enter ? "入场" : t >= spec.enter + spec.hold ? "收势" : spec.once ? "单次" : "持续";
+    $("seek").max = spec.total;
+    $("seek").value = t;
+    $("clock").textContent = t.toFixed(3) + " / " + spec.total.toFixed(3);
+    $("left").textContent = current.name + " · " + (current.frame + 1) + " / " + current.total;
+    $("right").textContent = title(spec.id) + " · " + phase;
+    $("status").textContent = modes.live ? "当前目标为「" + labels[index] + "」，点击其他状态查看收势和切换。" :
+      modes.loop ? "持续段正在循环，取消后可看收势。" : "按同一时刻对照，方向键每次前进或后退 1/60 秒。";
+  }
+  function play(v) {
+    playing = v;
+    last = performance.now();
+    $("play").textContent = v ? "暂停" : "播放";
+  }
+  function select(i) {
+    index = i;
+    [...$("states").children].forEach((b,j)=>{ b.setAttribute("aria-pressed",String(i===j)); });
+    $("loop").disabled = catalog[i].once || modes.live;
+    if ($("loop").disabled) mark("loop",false);
+    time = 0;
+    if (modes.live) current = follow(catalog[index].id, liveTime);
+    draw();
+  }
+  function live(v) {
+    mark("live",v);
+    if(v){
+      mark("reel",false);
+      current = follow(catalog[index].id, 0, true);
+    }
+    for(const id of ["prev","next","poster","seek"]) $(id).disabled = v;
+    select(index);
+    play(true);
+  }
+  labels.forEach((text,i)=>{
+    const b=document.createElement("button");
+    b.type="button";
+    b.textContent=text;
+    b.onclick=()=>{mark("reel",false);select(i);play(true)};
+    $("states").append(b);
+  });
+  $("live").onclick=()=>live(!modes.live);
+  $("loop").onclick=()=>{
+    mark("reel",false);
+    mark("loop", !modes.loop);
+    const take=catalog[index];
+    if(modes.loop && time >= take.enter+take.hold) time=take.enter;
+    play(true);
+  };
+  $("reel").onclick=()=>{
+    if(modes.live)live(false);
+    mark("loop",false);mark("reel", !modes.reel);
+    if(modes.reel)select(0);
+    play(true);
+  };
+  for(const id of ["close","boots","actual","slow","night"]) $(id).onclick=()=>{
+    const on = !modes[id];
+    if(["close","boots","actual"].includes(id))
+      for(const m of ["close","boots","actual"])mark(m,false);
+    mark(id,on);
+    $("stage").classList.toggle("night",modes.night);
+    $("stage").classList.toggle("actual",modes.actual);
+    draw();
+  };
+  function jump(t) {
+    if(modes.live)return;
+    play(false);
+    time=Math.max(0,Math.min(catalog[index].total,t));
+    draw();
+  }
+  $("play").onclick=()=>play(!playing);
+  $("seek").oninput=()=>jump(Number($("seek").value));
+  $("poster").onclick=()=>jump(catalog[index].poster);
+  $("prev").onclick=()=>jump(time-1/60);
+  $("next").onclick=()=>jump(time+1/60);
+  document.addEventListener("keydown",e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    const key=e.key;
+    if(/^[1-8]$/.test(key))$("states").children[+key-1].click();
+    else if(key===" ")play(!playing);
+    else if(key==="ArrowLeft"||key==="ArrowRight")jump(time+(key==="ArrowLeft"?-1:1)/60);
+    else return;
+    e.preventDefault();
+  });
+  function tick(now) {
+    if(playing){
+      const dt=Math.max(0,Math.min(.1,(now-last)/1000))*(modes.slow?.5:1);
+      last=now;
+      const s=catalog[index];
+      if(modes.live)current=follow(s.id,liveTime+dt);
+      else {
+        time+=dt;
+        if(modes.loop&&time>=s.enter+s.hold)time-=s.hold;
+        if(time>=s.total) {
+          const carry=time-s.total;
+          if(modes.reel)select((index+1)%catalog.length);
+          time=carry;
+        }
+      }
+      draw();
+    }
+    requestAnimationFrame(tick);
+  }
+  narrow.addEventListener("change", draw);
+  select(0);
+  play(!location.hash.includes("capture"));
+  window.studio = {model,player,screen,view,catalog,original,frame,follow,paint,labels,play,select,jump};
+  requestAnimationFrame(tick);
+})().catch(error=>{
+  document.getElementById("status").textContent="加载失败，"+error.message;
+  console.error(error.stack);
+});
+</script></html>

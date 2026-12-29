@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "id": "builtin",
+  "name": "代码娘",
+  "defaultForm": "codex",
+  "agentForms": {},
+  "forms": [
+    {
+      "id": "codex",
+      "image": "codex-idle.png",
+      "cellWidth": 192,
+      "cellHeight": 208,
+      "columns": 16,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "column": 0,
+          "frames": 243,
+          "fps": 24,
+          "looping": true
+        },
+        "thinking-enter": {
+          "image": "codex-thinking.webp",
+          "row": 0,
+          "column": 0,
+          "frames": 46,
+          "fps": 24,
+          "looping": false
+        },
+        "thinking": {
+          "image": "codex-thinking.webp",
+          "row": 2,
+          "column": 14,
+          "frames": 90,
+          "fps": 24,
+          "looping": true
+        },
+        "thinking-exit": {
+          "image": "codex-thinking.webp",
+          "row": 8,
+          "column": 8,
+          "frames": 37,
+          "fps": 48,
+          "looping": false
+        },
+        "working-enter": {
+          "image": "codex-work.webp",
+          "row": 0,
+          "column": 0,
+          "frames": 34,
+          "fps": 24,
+          "looping": false
+        },
+        "working": {
+          "image": "codex-work.webp",
+          "row": 2,
+          "column": 2,
+          "frames": 76,
+          "fps": 24,
+          "looping": true
+        },
+        "working-exit": {
+          "image": "codex-work.webp",
+          "row": 6,
+          "column": 14,
+          "frames": 34,
+          "fps": 48,
+          "looping": false
+        },
+        "waiting-permission-enter": {
+          "image": "codex-work.webp",
+          "row": 9,
+          "column": 0,
+          "frames": 38,
+          "fps": 24,
+          "looping": false
+        },
+        "waiting-permission": {
+          "image": "codex-work.webp",
+          "row": 11,
+          "column": 6,
+          "frames": 70,
+          "fps": 24,
+          "looping": true
+        },
+        "waiting-permission-exit": {
+          "image": "codex-work.webp",
+          "row": 15,
+          "column": 12,
+          "frames": 38,
+          "fps": 48,
+          "looping": false
+        },
+        "notification": {
+          "image": "codex-reactions.webp",
+          "row": 0,
+          "column": 0,
+          "frames": 96,
+          "fps": 25,
+          "looping": false
+        },
+        "notification-still": {
+          "image": "codex-reactions.webp",
+          "row": 6,
+          "column": 0,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "done": {
+          "image": "codex-reactions.webp",
+          "row": 6,
+          "column": 1,
+          "frames": 91,
+          "fps": 32,
+          "looping": false
+        },
+        "done-still": {
+          "image": "codex-reactions.webp",
+          "row": 11,
+          "column": 12,
+          "frames": 1,
+          "fps": 1,
+          "looping": false
+        },
+        "error-enter": {
+          "image": "codex-rest.webp",
+          "row": 0,
+          "column": 0,
+          "frames": 47,
+          "fps": 24,
+          "looping": false
+        },
+        "error": {
+          "image": "codex-rest.webp",
+          "row": 2,
+          "column": 15,
+          "frames": 56,
+          "fps": 24,
+          "looping": true
+        },
+        "error-exit": {
+          "image": "codex-rest.webp",
+          "row": 6,
+          "column": 7,
+          "frames": 47,
+          "fps": 60,
+          "looping": false
+        },
+        "sleeping-enter": {
+          "image": "codex-rest.webp",
+          "row": 9,
+          "column": 6,
+          "frames": 36,
+          "fps": 24,
+          "looping": false
+        },
+        "sleeping": {
+          "image": "codex-rest.webp",
+          "row": 11,
+          "column": 10,
+          "frames": 71,
+          "fps": 24,
+          "looping": true
+        },
+        "sleeping-exit": {
+          "image": "codex-rest.webp",
+          "row": 16,
+          "column": 1,
+          "frames": 36,
+          "fps": 48,
+          "looping": false
+        }
+      },
+      "lookRows": false
+    }
+  ],
+  "license": null
+}

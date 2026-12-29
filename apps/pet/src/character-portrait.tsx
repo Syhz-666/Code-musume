@@ -1,21 +1,18 @@
-import type { CharacterForm } from "@code-musume/protocol";
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "./bridge";
-import { builtinAssetUrl } from "./builtin-character";
+import { builtinAssetUrl, builtinManifest, type CharacterForm } from "./builtin-character";
 import { Icon } from "./settings-art";
 import { spriteFramePosition } from "./sprite-layout";
 
-export function formName(characterId: string, id: string) {
-  if (characterId === "builtin") {
-    if (id === "default") return "居家睡衣";
-    if (id === "claude") return "Claude 形态";
-    if (id === "codex") return "Codex 形态";
-  }
+export function formName(id: string) {
+  if (id === "base-rig") return "基础服装";
+  if (id === "default") return "居家睡衣";
+  if (id === "claude") return "Claude 形态";
+  if (id === "codex") return "Codex 形态";
   return id;
 }
 
 // Decode just the selected atlas and keep only the idle frame on the canvas.
-export function CharacterPortrait({ id, form }: { id: string; form: CharacterForm }) {
+export function CharacterPortrait({ form }: { form: CharacterForm }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => {
@@ -23,14 +20,8 @@ export function CharacterPortrait({ id, form }: { id: string; form: CharacterFor
     async function paint() {
       const idle = form.clips.idle;
       if (!idle) throw new Error("Missing idle frame");
-      const name = idle.image ?? form.image;
-      const src =
-        id === "builtin"
-          ? builtinAssetUrl(name)
-          : await invoke<string>("get_character_asset", { id, form: form.id, image: name });
-      if (cancelled) return;
       const img = new Image();
-      img.src = src;
+      img.src = builtinAssetUrl(form.image);
       await img.decode();
       const ctx = canvas.current?.getContext("2d");
       if (cancelled || !ctx) return;
@@ -47,7 +38,7 @@ export function CharacterPortrait({ id, form }: { id: string; form: CharacterFor
     return () => {
       cancelled = true;
     };
-  }, [form, id]);
+  }, [form]);
   return (
     <div className="portrait" data-testid="character-portrait" data-state={state}>
       <Icon name="sparkle" size={26} />
@@ -57,10 +48,12 @@ export function CharacterPortrait({ id, form }: { id: string; form: CharacterFor
         width={form.cellWidth}
         height={form.cellHeight}
         hidden={state !== "ready"}
-        aria-label={formName(id, form.id)}
+        aria-label={formName(form.id)}
       />
       {state !== "ready" && <small>{state === "failed" ? "预览暂不可用" : "正在加载…"}</small>}
-      <span>{formName(id, form.id)}</span>
+      <span>
+        {builtinManifest.name} · {formName(form.id)}
+      </span>
     </div>
   );
 }
