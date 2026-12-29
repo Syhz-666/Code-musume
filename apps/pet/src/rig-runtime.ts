@@ -1,4 +1,5 @@
 import {
+  type Actor,
   claudeTimings,
   codexTimings,
   type Motion,
@@ -42,23 +43,74 @@ import {
 } from "../../../art/code-musume/animation/skeletal-lab/homewear/garment.mjs";
 import type { RigOutfit } from "./builtin-character";
 import { outfitData } from "./rig-template";
+import { decodeSheet, type Sheet } from "./sprite-sheet";
 
-export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
-  const data = await outfitData(outfit, signal);
+// The base sheets are identical across fittings. Only cache data embedded
+// in the window's template, never whole actors or their WebGL resources.
+const shared = new Map<string, Promise<Sheet>>();
+function sheet(url: string) {
+  if (!url.startsWith("data:")) return decodeSheet(url, "none");
+  let pending = shared.get(url);
+  if (!pending) {
+    pending = decodeSheet(url, "none").catch((error) => {
+      shared.delete(url);
+      throw error;
+    });
+    shared.set(url, pending);
+  }
+  return pending;
+}
+
+function frameBudget(signal: AbortSignal, background: boolean) {
+  let start = performance.now();
+  return (force = false) => {
+    signal.throwIfAborted();
+    if (!background || (!force && performance.now() - start < 5)) return;
+    return new Promise<void>((resolve, reject) => {
+      const id = requestAnimationFrame(() => {
+        signal.removeEventListener("abort", cancel);
+        start = performance.now();
+        resolve();
+      });
+      function cancel() {
+        cancelAnimationFrame(id);
+        reject(signal.reason);
+      }
+      signal.addEventListener("abort", cancel, { once: true });
+    });
+  };
+}
+
+export async function loadRig(
+  outfit: RigOutfit,
+  signal: AbortSignal,
+  firstPose?: () => DisplayState,
+) {
+  const yieldWork = frameBudget(signal, !!firstPose);
+  const data = await outfitData(outfit, signal, yieldWork);
   let catalog: Motion[] = data.catalog;
   if (outfit !== "base-rig") installTorso(data, torsoUrl);
+  await yieldWork();
   if (outfit === "default") {
     installGarment(data, pajamasUrl);
   } else if (outfit === "claude") {
     catalog = claudeTimeline(data.catalog, claudeTimings);
     installClaude(data, { dress: claudeDress, linen, capes });
+    await yieldWork();
     claudePerformance(data, catalog);
   } else if (outfit === "codex") {
     catalog = codexTimeline(data.catalog, codexTimings, true);
     installFitting(data, { gown, armlets, limbs, sleeves, veils });
+    await yieldWork();
     codexPerformance(data, catalog);
   }
-  const actor = await RigPlayer.loadCharacter(data);
+  await yieldWork();
+  const actor = RigPlayer.createCharacter(data);
+  await Promise.all(
+    Object.entries(data.images).map(async ([id, url]) => {
+      actor.images.set(id, await sheet(url));
+    }),
+  );
   signal.throwIfAborted();
   if (outfit === "default") dress(actor);
   if (outfit === "claude") dressClaude(actor);
@@ -67,6 +119,7 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
     outfit === "codex" || outfit === "claude"
       ? fittingPlayer(actor, catalog, makePlayer)
       : makePlayer(actor);
+  await yieldWork();
   const canvas = document.createElement("canvas");
   canvas.className = "rig-pet";
   canvas.dataset.outfit = outfit;
@@ -79,6 +132,39 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
     codex: codexCamera(312),
     claude: claudeCamera(312),
   }[outfit];
+  // Upload into the destination view itself. Bone 2D keys textures by
+  // image identity, so successive partial draws reuse the previous batches.
+  // This canvas is detached. No display clock or receipt runs until handoff.
+  if (firstPose) {
+    try {
+      player.seek(firstPose(), 0);
+      const images: Actor["images"] = new Map();
+      let pixels = 0;
+      for (const [id, image] of actor.images) {
+        images.set(id, image);
+        pixels += image.width * image.height;
+        if (pixels < 1_000_000) continue;
+        await yieldWork(true);
+        view.draw({ data: actor.data, skeleton: actor.skeleton, images }, camera);
+        pixels = 0;
+      }
+      await yieldWork(true);
+      player.seek(firstPose(), 0);
+      view.draw(actor, camera);
+      if (!gl || gl.isContextLost()) throw new Error("Lost rig rendering context");
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+  }
+  function dispose() {
+    canvas.remove();
+    view.dispose();
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    for (const [id, image] of actor.images) {
+      if (!data.images[id]?.startsWith("data:") && image instanceof ImageBitmap) image.close();
+    }
+  }
   let requested: DisplayState | undefined;
   let last = 0;
   return {
@@ -119,10 +205,6 @@ export async function loadRig(outfit: RigOutfit, signal: AbortSignal) {
         running: !(ready && clip.once && !manual && player.clock >= clip.total),
       };
     },
-    dispose() {
-      canvas.remove();
-      view.dispose();
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    },
+    dispose,
   };
 }

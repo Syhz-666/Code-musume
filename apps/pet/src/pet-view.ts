@@ -27,6 +27,7 @@ import {
   type Clip,
 } from "./builtin-character";
 import { spriteFramePosition } from "./sprite-layout";
+import { decodeSheet, type Sheet } from "./sprite-sheet";
 import { SpriteTransition } from "./sprite-transition";
 import { CostumePlayback, WaitingPresentation } from "./waiting-presentation";
 import "./pet.css";
@@ -74,7 +75,7 @@ function displayFPS() {
     costumeChange ||
     transition.active ||
     visualTarget.state !== displayedState() ||
-    loadedForm !== current.formId ||
+    form?.id !== current.formId ||
     elapsed < touchUntil
   )
     return 60;
@@ -88,17 +89,18 @@ let elapsed = 0,
   visible = true;
 let renderFrames = 0,
   renderSince = performance.now();
-let characterReady = false;
-const atlases = new Map<
-  string,
-  { image: HTMLImageElement; texture: Texture | null; url: string }
->();
-let loadedForm: string | null = null;
-let loadingForm: string | null = null;
+const atlases = new Map<string, { image: Sheet; texture: Texture | null; url: string }>();
+type PendingForm = {
+  target: CharacterForm;
+  controller: AbortController;
+  change: { key: string; clip: Clip; image: string } | null;
+  pageReady: boolean;
+  ready: boolean;
+  rig: Rig | null;
+};
+let pendingForm: PendingForm | null = null;
 let switchScheduled = false;
 let costumeChange: {
-  from: CharacterForm;
-  fromRig: Rig | null;
   key: string;
   clip: Clip;
   playback: CostumePlayback;
@@ -106,7 +108,6 @@ let costumeChange: {
 let characterLoad: Promise<void> | null = null;
 type Rig = Awaited<ReturnType<typeof import("./rig-runtime").loadRig>>;
 let rig: Rig | null = null;
-let rigLoad: AbortController | undefined;
 let wakeDOM = () => {};
 let receiptScheduled = false;
 let acknowledged = "";
@@ -225,12 +226,15 @@ async function initPixi() {
   });
   app.canvas.classList.add("pixi-pet");
   app.canvas.addEventListener("webglcontextlost", switchToDomRenderer, { once: true });
+  // Compile the sprite program offscreen, before a recorded change is timed.
+  sprite = new Sprite(Texture.WHITE);
+  sprite.position.set(-2, -2);
+  app.stage.addChild(sprite);
+  app.render();
+  sprite.visible = false;
   stageNode.appendChild(app.canvas);
-  sprite = new Sprite();
   sprite.anchor.set(0.5);
   sprite.position.set(80, 83);
-  sprite.visible = false;
-  app.stage.addChild(sprite);
   app.ticker.maxFPS = 24;
   app.ticker.remove(app.render, app);
   app.ticker.add(() => {
@@ -245,12 +249,6 @@ function clearFrames() {
   frameKey = "";
   domFrame = "";
 }
-function formPending() {
-  return loadedForm !== visualTarget.formId;
-}
-function costumeClip() {
-  return form?.clips[`form-to-${visualTarget.formId}`];
-}
 function refreshVisualTarget(now: number, immediate = false) {
   const previous = visualTarget;
   visualTarget = waitingPresentation.resolve(
@@ -261,12 +259,33 @@ function refreshVisualTarget(now: number, immediate = false) {
   return previous.formId !== visualTarget.formId;
 }
 function syncCharacter(immediate: boolean) {
-  const key = visualTarget.formId;
-  if (loadingForm === key || (!loadingForm && !formPending())) return;
-  if (!immediate && visible && (costumeChange || (characterReady && costumeClip()))) return;
-  characterLoad = loadForm(visualTarget.formId);
+  if (costumeChange && !immediate) return;
+  const target = builtinForm(visualTarget.formId);
+  if (!immediate && pendingForm?.target === target) return;
+  cancelPreparation();
+  if (form === target) return;
+  const key = `form-to-${target.id}`;
+  const clip = !immediate && visible ? form?.clips[key] : undefined;
+  const job: PendingForm = {
+    target,
+    controller: new AbortController(),
+    change: clip?.image ? { key, clip, image: clip.image } : null,
+    pageReady: false,
+    ready: false,
+    rig: null,
+  };
+  pendingForm = job;
+  characterLoad = prepareForm(job);
 }
-function cachePage(key: string, image: HTMLImageElement, url: string) {
+function cancelPreparation() {
+  if (!pendingForm) return;
+  pendingForm.controller.abort();
+  pendingForm.rig?.dispose();
+  pendingForm = null;
+  costumeChange = null;
+  if (rig) rig.canvas.hidden = false;
+}
+function cachePage(key: string, image: Sheet, url: string) {
   let texture: Texture | null = null;
   if (renderer === "pixi") {
     try {
@@ -283,87 +302,82 @@ function loadPage(name: string) {
   const pending = pendingPages.get(name);
   if (pending) return pending;
   const url = builtinAssetUrl(name);
-  const image = new Image();
-  image.src = url;
-  const load = image
-    .decode()
-    .then(() => cachePage(name, image, url))
+  const load = decodeSheet(url, renderer === "pixi" ? "premultiply" : "dom")
+    .then((image) => cachePage(name, image, url))
     .catch((error) => console.warn(`无法加载内置图集 ${name}`, error))
     .finally(() => pendingPages.delete(name));
   pendingPages.set(name, load);
   return load;
 }
 
-async function loadForm(id: string, playCostume = false) {
-  rigLoad?.abort();
-  rigLoad = undefined;
-  const previous = form;
-  const changeKey = `form-to-${id}`;
-  const changeClip = playCostume && characterReady ? previous?.clips[changeKey] : undefined;
-  if (costumeChange) finishCostume();
-  characterReady = false;
-  loadingForm = id;
-  const epoch = ++loadEpoch;
-  const target = builtinForm(id);
-  // A missing transition must not disable the destination rig or its stills.
-  await Promise.all([loadPage(target.image), changeClip?.image && loadPage(changeClip.image)]);
-  if (epoch !== loadEpoch) return;
-  if (!atlases.has(target.image)) {
+async function prepareForm(job: PendingForm) {
+  const { target, change, controller } = job;
+  const { signal } = controller;
+  const pages = async () => {
+    if (change) {
+      await loadPage(change.image);
+      if (signal.aborted) return;
+      const texture = atlases.get(change.image)?.texture;
+      if (texture && app) {
+        try {
+          app.renderer.texture.initSource(texture.source);
+        } catch (error) {
+          switchToDomRenderer(error);
+        }
+      }
+    }
+    job.pageReady = true;
+    await loadPage(target.image);
+    if (signal.aborted || atlases.has(target.image)) return;
     const backup = builtinForm(target.id === "default" ? "base-rig" : "default");
     await loadPage(backup.image);
-    if (epoch !== loadEpoch) return;
-  }
-  let nextRig: Rig | null = null;
-  const controller = new AbortController();
-  rigLoad = controller;
-  try {
-    const runtime = await import("./rig-runtime");
-    if (controller.signal.aborted) return;
-    nextRig = await runtime.loadRig(target.id, controller.signal);
-  } catch (error) {
-    if (controller.signal.aborted) return;
-    console.warn("骨骼加载失败，使用对应状态的静帧", error);
-  }
-  if (epoch !== loadEpoch) {
-    nextRig?.dispose();
-    return;
-  }
-  rigLoad = undefined;
-  const changing = visible && changeClip?.image && atlases.has(changeClip.image);
-  // Keep the outgoing rig for a possible reversal of the recorded change.
-  if (!changing) transition.reset();
-  clearFrames();
-  loadedForm = id;
-  loadingForm = null;
-  poseReady = false;
-  form = target;
-  if (previous && changeClip && changing) {
-    if (rig) rig.canvas.hidden = true;
-    costumeChange = {
-      from: previous,
-      fromRig: rig,
-      key: changeKey,
-      clip: changeClip,
-      playback: new CostumePlayback(performance.now(), changeClip.frames, changeClip.fps),
-    };
-  } else rig?.dispose();
-  rig = nextRig;
-  if (rig) {
-    rig.canvas.hidden = !!costumeChange;
-    if (sprite) sprite.visible = false;
-    const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
-    if (ds) ds.style.display = "none";
-    stageNode.appendChild(rig.canvas);
-  }
-  characterReady = true;
+  };
+  const prepareRig = async () => {
+    try {
+      const runtime = await import("./rig-runtime");
+      if (signal.aborted) return;
+      const next = await runtime.loadRig(
+        target.id,
+        signal,
+        change ? () => visualTarget.state : undefined,
+      );
+      if (signal.aborted) next.dispose();
+      else job.rig = next;
+    } catch (error) {
+      if (!signal.aborted) console.warn("骨骼加载失败，使用对应状态的静帧", error);
+    }
+  };
+  await Promise.all([pages(), prepareRig()]);
+  if (pendingForm !== job) return;
+  job.ready = true;
+  if (!change) activateForm(job);
   draw();
   renderPixi();
   wakeDOM();
   submitReceipt();
 }
+
+function activateForm(job: PendingForm) {
+  if (!costumeChange) transition.reset();
+  clearFrames();
+  rig?.dispose();
+  form = job.target;
+  rig = job.rig;
+  pendingForm = null;
+  costumeChange = null;
+  loadEpoch++;
+  poseReady = false;
+  if (rig) {
+    if (sprite) sprite.visible = false;
+    const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
+    if (ds) ds.style.display = "none";
+    stageNode.appendChild(rig.canvas);
+  }
+}
 function visualReady() {
   return (
-    loadedForm === current.formId &&
+    form?.id === current.formId &&
+    !pendingForm &&
     visualTarget.state === displayedState() &&
     poseReady &&
     !costumeChange &&
@@ -371,15 +385,7 @@ function visualReady() {
   );
 }
 function submitReceipt() {
-  if (
-    !isTauri() ||
-    !visible ||
-    !characterReady ||
-    !visualReady() ||
-    receiptScheduled ||
-    manualPreviewActive()
-  )
-    return;
+  if (!isTauri() || !visible || !visualReady() || receiptScheduled || manualPreviewActive()) return;
   const receiptKey = () =>
     `${current.instanceId}:${current.revision}:${loadEpoch}:${animationPreview.revision}`;
   const key = receiptKey();
@@ -396,13 +402,7 @@ function submitReceipt() {
     // A second frame callback follows submission of both canvas and DOM updates.
     requestAnimationFrame(() => {
       receiptScheduled = false;
-      if (
-        !visible ||
-        !characterReady ||
-        !visualReady() ||
-        manualPreviewActive() ||
-        key !== receiptKey()
-      ) {
+      if (!visible || !visualReady() || manualPreviewActive() || key !== receiptKey()) {
         submitReceipt();
         return;
       }
@@ -465,7 +465,7 @@ function updateBubble() {
 function apply(p: Projection, immediate = false) {
   current = p;
   if (immediate) {
-    if (costumeChange) finishCostume();
+    cancelPreparation();
     transition.reset();
     rig?.reset();
   }
@@ -543,32 +543,29 @@ function reportFrame(
   }
 }
 function scheduleCostume() {
-  if (!transition.active && !switchScheduled) {
-    const target = visualTarget.formId;
-    switchScheduled = true;
-    requestAnimationFrame(() => {
-      switchScheduled = false;
-      if (
-        visible &&
-        characterReady &&
-        !loadingForm &&
-        target === visualTarget.formId &&
-        formPending() &&
-        costumeClip()
-      ) {
-        characterLoad = loadForm(visualTarget.formId, true);
-      }
-    });
-  }
-}
-function finishCostume(returning = false) {
-  if (!costumeChange) return;
-  if (returning) {
-    rig?.dispose();
-    rig = costumeChange.fromRig;
-  } else costumeChange.fromRig?.dispose();
-  costumeChange = null;
-  rig?.reset();
+  const job = pendingForm;
+  if (!job?.pageReady || !job.change || switchScheduled || transition.active) return;
+  const change = job.change;
+  switchScheduled = true;
+  requestAnimationFrame(() => {
+    switchScheduled = false;
+    if (!visible || job !== pendingForm || costumeChange || job.target.id !== visualTarget.formId)
+      return;
+    if (atlases.has(change.image)) {
+      if (rig) rig.canvas.hidden = true;
+      costumeChange = {
+        key: change.key,
+        clip: change.clip,
+        playback: new CostumePlayback(performance.now(), change.clip.frames, change.clip.fps),
+      };
+    } else if (job.ready) {
+      // A missing recording must not disable the destination rig.
+      activateForm(job);
+    } else return;
+    draw();
+    renderPixi();
+    wakeDOM();
+  });
 }
 function draw() {
   if (!visible) return;
@@ -591,19 +588,17 @@ function draw() {
     !manualPreviewActive() && elapsed < touchUntil && state === "idle"
       ? Math.sin(((touchUntil - elapsed) / 850) * Math.PI) * 15
       : 0;
-  if (!form || !characterReady) return;
-  const returning = costumeChange?.from.id === visualTarget.formId;
+  if (!form) return;
+  const returning = !!costumeChange && form.id === visualTarget.formId;
   const changeSample = costumeChange?.playback.sample(elapsed, returning);
-  if (costumeChange && changeSample?.done) {
+  if (changeSample?.done && pendingForm && (returning || pendingForm.ready)) {
     if (returning) {
-      form = costumeChange.from;
-      loadedForm = visualTarget.formId;
-    }
-    finishCostume(returning);
+      cancelPreparation();
+      rig?.reset();
+    } else activateForm(pendingForm);
     syncCharacter(false);
-    if (!characterReady) return;
   }
-  const preparingCostume = !costumeChange && formPending() && !!costumeClip();
+  const preparingCostume = !costumeChange && !!pendingForm?.change;
   if (rig && !costumeChange) {
     try {
       rig.canvas.hidden = false;
@@ -644,10 +639,9 @@ function draw() {
     }
   }
   const paintedForm =
-    costumeChange?.from ??
-    (atlases.has(form.image)
+    costumeChange || atlases.has(form.image)
       ? form
-      : builtinManifest.forms.find((item) => atlases.has(item.image)));
+      : builtinManifest.forms.find((item) => atlases.has(item.image));
   if (!paintedForm) return;
   const segment = costumeChange?.key ?? (preparingCostume ? "idle" : state);
   const clip = costumeChange?.clip ?? paintedForm.clips[segment];
@@ -754,8 +748,8 @@ async function main() {
     banter = snapshot;
     updateBubble();
   }).catch(() => () => {});
-  if (characterLoad) await characterLoad;
-  else await loadForm(visualTarget.formId);
+  syncCharacter(false);
+  await characterLoad;
   apply(current);
   if (isTauri()) {
     await listen<boolean>("pet-visibility", async (e) => {
@@ -782,8 +776,7 @@ async function main() {
     () => {
       stopped = true;
       loadEpoch++;
-      rigLoad?.abort();
-      costumeChange?.fromRig?.dispose();
+      cancelPreparation();
       rig?.dispose();
       clearTimeout(domTimer);
       wakeDOM = () => {};

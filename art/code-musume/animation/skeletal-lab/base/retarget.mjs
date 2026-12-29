@@ -235,7 +235,17 @@ export function openPalms(data, sweeps) {
   const { enter, hold, total } = raise;
   const arm =
     /^(clavicle|fold|arm|upperDepth|deltoid|forearm|elbowRim|bend|inside|depth|carpus|wrist|palm|(?:thumb|index|middle|ring|little)[123])\.[lr]$/;
-  const opposite = (id) => id.replace(/\.[lr](?=-|$)/, (s) => (s === ".l" ? ".r" : ".l"));
+  // Each hand mesh repeats the same few bone names across thousands of
+  // vertex weights. Mirror each name only once per fitting.
+  const mirrored = new Map();
+  function opposite(id) {
+    if (!mirrored.has(id))
+      mirrored.set(
+        id,
+        id.replace(/\.[lr](?=-|$)/, (s) => (s === ".l" ? ".r" : ".l")),
+      );
+    return mirrored.get(id);
+  }
   const channels = (obj, fn) =>
     Object.fromEntries(Object.entries(obj).map(([id, keys]) => [id, fn(keys, id)]));
   // Waiting is an open hand beside the shoulder. Use the shared raise through

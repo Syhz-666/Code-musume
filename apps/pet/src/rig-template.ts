@@ -24,13 +24,18 @@ async function readTemplate(): Promise<Template> {
   return data;
 }
 
-function copySkin({ attachments, ...skin }: Skin, outfit: RigOutfit): Skin {
+async function copySkin(
+  { attachments, ...skin }: Skin,
+  outfit: RigOutfit,
+  yieldWork: YieldWork,
+): Promise<Skin> {
   const copy: Skin["attachments"] = {};
   for (const [slot, group] of Object.entries(attachments)) {
     // fitSlitLegs rewrites UVs and bone-local coordinates in place. The
     // other fittings replace attachment records or add new ones.
     if (outfit === "codex" && /^(thigh|shin|instep)\.[lr]$/.test(slot)) {
       copy[slot] = structuredClone(group);
+      await yieldWork();
     } else {
       copy[slot] = Object.fromEntries(Object.entries(group).map(([id, mesh]) => [id, { ...mesh }]));
     }
@@ -38,7 +43,13 @@ function copySkin({ attachments, ...skin }: Skin, outfit: RigOutfit): Skin {
   return { ...skin, attachments: copy };
 }
 
-export async function outfitData(outfit: RigOutfit, signal: AbortSignal): Promise<Template> {
+type YieldWork = () => void | Promise<void>;
+
+export async function outfitData(
+  outfit: RigOutfit,
+  signal: AbortSignal,
+  yieldWork: YieldWork,
+): Promise<Template> {
   signal.throwIfAborted();
   // A cancelled fitting must not abort the shared read for a newer request.
   template ??= readTemplate().catch((error) => {
@@ -48,18 +59,24 @@ export async function outfitData(outfit: RigOutfit, signal: AbortSignal): Promis
   const { images, skeleton, ...metadata } = await template;
   signal.throwIfAborted();
   const { skins, animations, ...rest } = skeleton;
+  // openPalms replaces entire channels but edits joint keys. Retargeting
+  // also writes play ranges and the catalog's release map. Yield between
+  // takes so this work can overlap the gesture already playing.
+  const takes: Take[] = [];
+  for (const { deform, ...take } of animations) {
+    takes.push({
+      ...structuredClone(take),
+      deform: { ...deform, base: { ...deform.base } },
+    });
+    await yieldWork();
+  }
   return {
     ...structuredClone(metadata),
     images: { ...images },
     skeleton: {
       ...structuredClone(rest),
-      skins: skins.map((skin) => copySkin(skin, outfit)),
-      // openPalms replaces entire channels but edits joint keys. Retargeting
-      // also writes play ranges and the catalog's release map.
-      animations: animations.map(({ deform, ...take }) => ({
-        ...structuredClone(take),
-        deform: { ...deform, base: { ...deform.base } },
-      })),
+      skins: await Promise.all(skins.map((skin) => copySkin(skin, outfit, yieldWork))),
+      animations: takes,
     },
   };
 }

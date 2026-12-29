@@ -1,5 +1,6 @@
 import type { CharacterForm, Clip } from "./builtin-character";
 import { spriteFramePosition } from "./sprite-layout";
+import type { Sheet } from "./sprite-sheet";
 
 /** Brief premultiplied blend between poses, shared by Pixi and the DOM renderer. */
 export class SpriteTransition {
@@ -23,7 +24,7 @@ export class SpriteTransition {
   }
 
   paint(
-    image: HTMLImageElement,
+    image: Sheet,
     form: CharacterForm,
     clip: Clip,
     index: number,
@@ -44,7 +45,7 @@ export class SpriteTransition {
   }
 
   private mix(
-    image: HTMLImageElement | HTMLCanvasElement,
+    image: Sheet | HTMLCanvasElement,
     form: CharacterForm,
     key: string,
     now: number,

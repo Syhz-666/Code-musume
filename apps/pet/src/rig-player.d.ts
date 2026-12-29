@@ -10,8 +10,10 @@ declare module "virtual:rig-player" {
   }
   export interface Actor {
     data: { catalog: Motion[]; rigVersion: string };
+    images: Map<string, HTMLImageElement | ImageBitmap>;
+    skeleton: object;
   }
-  export const RigPlayer: { loadCharacter(data: unknown): Promise<Actor> };
+  export const RigPlayer: { createCharacter(data: unknown): Actor };
   export type ClipTimings = Record<string, { frames: number; fps: number }>;
   export const codexTimings: ClipTimings;
   export const claudeTimings: ClipTimings;
