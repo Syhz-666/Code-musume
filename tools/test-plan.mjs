@@ -156,6 +156,8 @@ const rules = [
 // workspace build, an installer check or a desktop run. Keep CI rules intact.
 const codexMotion =
   /^art\/code-musume\/animation\/skeletal-lab\/codex\/(fitting|garment|performance|timeline)\.mjs$/;
+const codexChange =
+  /^art\/code-musume\/animation\/skeletal-lab\/(base\/curves|costume\/(magic|performance|stage|wardrobe))\.mjs$/;
 const codexAssets =
   /^apps\/pet\/assets\/codex-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/codex\/art\/(gown|armlets|limbs|sleeves|veils)\.png$/;
 const claudeMotion =
@@ -171,8 +173,13 @@ const localRules = [
     "",
   ],
   [codexMotion, "Codex 礼服与动作播放", "syntax frontend build", "animation"],
+  [codexChange, "睡衣与 Codex 骨架换装", "syntax frontend build", "animation"],
   [codexAssets, "Codex 分层素材与动作时长", "frontend build", "animation"],
-  [/^apps\/pet\/assets\/codex-original\/codex-[\w-]+\.(png|webp)$/, "原版 Codex 逐帧对照素材", ""],
+  [
+    /^apps\/pet\/assets\/codex-original\/(codex-[\w-]+\.(png|webp)|costume-change\.webp)$/,
+    "原版 Codex 逐帧对照素材",
+    "",
+  ],
   [/^tools\/build-(codex|claude)-atlas\.py$/, "离线图集重建，按需复核换装素材", ""],
   [
     /^apps\/pet\/assets\/homewear-original\/(musume\.json|[\w-]+\.png)$/,
@@ -224,7 +231,8 @@ const windowTargets = [
     /^apps\/pet\/src\/rig-(runtime|template)\.ts$|^apps\/pet\/assets\/builtin\/base(\.rig|-rig\.png)$|^art\/code-musume\/animation\/skeletal-lab\/(base\/(motion-player\.mjs|material\.js)|build\/player\.js)$/,
     "character/rig",
   ],
-  [/^apps\/pet\/assets\/builtin\/(codex-.*\.(png|webp)|costume-change\.webp)$/, "animation/codex"],
+  [/^apps\/pet\/assets\/builtin\/codex-.*\.(png|webp)$/, "animation/codex"],
+  [codexChange, "animation/codex"],
   [codexMotion, "animation/codex"],
   [codexAssets, "animation/codex"],
   [claudeMotion, "animation/claude"],

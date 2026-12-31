@@ -5,7 +5,7 @@ import { RIG_VERSION, type RigOutfit } from "./builtin-character";
 // Only the parts that the outfit installers write need independent storage.
 // Keep the original JSON arrays for read-only geometry and deformation samples.
 type Skin = { attachments: Record<string, Record<string, object>> };
-type Take = { deform: { base: Record<string, unknown> } };
+type Take = { name: string; deform: { base: Record<string, unknown> } };
 type Template = {
   rigVersion: string;
   images: Record<string, string>;

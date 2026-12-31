@@ -1,4 +1,4 @@
-"""Rebuild archived Codex motion references and the live costume-change atlas."""
+"""Rebuild the archived Codex motion and costume-change references."""
 
 import argparse
 import json
@@ -129,8 +129,6 @@ def main():
     parser.add_argument("--install", action="store_true")
     args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads((BUILTIN / "musume.json").read_text(encoding="utf-8"))
-    codex = next(form for form in manifest["forms"] if form["id"] == "codex")
     reference = json.loads((ORIGINAL / "musume.json").read_text(encoding="utf-8"))
     archived = next(form for form in reference["forms"] if form["id"] == "codex")
     neutral = first_cell(ORIGINAL / archived["image"])
@@ -177,22 +175,17 @@ def main():
     into_codex = read_frames("costume-change-v2/homewear-to-codex-original.mp4", effect=True)
     out_of_codex = read_frames("costume-change-v2/codex-to-homewear-original.mp4")
     page = Atlas("costume-change.webp", change)
-    page.add("to-codex", end_at(start_at(into_codex[27:101], homewear), neutral), fps=30)
-    page.add("to-homewear", end_at(start_at(out_of_codex[26:102], neutral), homewear), fps=30)
+    page.add("codex", end_at(start_at(into_codex[27:101], homewear), neutral), fps=30)
+    page.add("default", end_at(start_at(out_of_codex[26:102], neutral), homewear), fps=30)
     pages.append(page)
 
     for page in pages:
         page.save(OUTPUT)
-    for form in manifest["forms"]:
-        if form["id"] == "default":
-            form["clips"]["form-to-codex"] = change["to-codex"]
-    codex["clips"]["form-to-default"] = change["to-homewear"]
+    reference["changes"] = change
     archived["clips"] = clips
     (OUTPUT / "codex-original.json").write_text(
         json.dumps(reference, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
-    (OUTPUT / "musume.json").write_text(manifest_text, encoding="utf-8", newline="\n")
 
     sheet = Image.new("RGB", (11 * 144, len(pages) * 180), "#f4f5f7")
     draw = ImageDraw.Draw(sheet)
@@ -206,10 +199,8 @@ def main():
 
     if args.install:
         for page in pages:
-            target = BUILTIN if page.filename == "costume-change.webp" else ORIGINAL
-            shutil.copyfile(OUTPUT / page.filename, target / page.filename)
+            shutil.copyfile(OUTPUT / page.filename, ORIGINAL / page.filename)
         shutil.copyfile(OUTPUT / "codex-original.json", ORIGINAL / "musume.json")
-        shutil.copyfile(OUTPUT / "musume.json", BUILTIN / "musume.json")
 
 
 if __name__ == "__main__":

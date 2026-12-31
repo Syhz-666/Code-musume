@@ -1,6 +1,6 @@
 # Codex 白紫礼服
 
-桌宠内置的 `codex` 形态使用第二轮礼服和共用动作骨架 v1.20.0。运行时与试穿页共用分件装配、八态动作、时间映射和画面取景。构建时从[原版清单](../../../../../apps/pet/assets/codex-original/musume.json)提取各段的帧数和帧率。五张原图集只供离线对照，睡衣和 Claude Code 与 Codex 之间的换装沿用现有片段。
+桌宠内置的 `codex` 形态使用第二轮礼服和共用动作骨架 v1.20.0。运行时与试穿页共用分件装配、八态动作、时间映射和画面取景。构建时从[原版清单](../../../../../apps/pet/assets/codex-original/musume.json)提取各段的帧数和帧率。与睡衣之间使用[双向骨架换装](../costume/README.md)，五张八态原图集和一张睡衣换装图集只供离线对照。与 Claude Code 之间的换装沿用现有片段。
 
 更新礼服或动作后，在仓库根目录依次运行以下命令，刷新设置页及无 WebGL 2 时使用的八态静帧。第二条命令会写入 `apps/pet/assets/builtin/codex-rig.png`。
 

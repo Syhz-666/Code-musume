@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码娘 · 双向换装对照</title>
+<style>
+:root{color-scheme:light;font:15px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#243351;background:#f3f6fb;--blue:#335dbb;--stage:#e8edf6}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1020px;width:96vw;margin:clamp(12px,3vh,40px) auto}
+header,.row,.tabs,.views,.bar,.buttons{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+h1{font-size:23px;margin:0;letter-spacing:.02em}
+p{margin:6px 0;color:#53647f;font-size:13px}
+section{margin:16px 0 10px;padding:16px;border-radius:22px;box-shadow:0 14px 40px #1d38630c;background:white;border:1px solid #d7dfec}
+button,select{font:inherit;border:1px solid #d7dfec;color:inherit;cursor:pointer;background:white;border-radius:10px;padding:7px 13px}
+button:hover,select:hover{background:#e9f2ff}
+button.active,#play{background:var(--blue);color:white;border-color:var(--blue)}
+button:disabled{opacity:.4}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #61aaed}
+#play{min-width:77px}
+label{display:flex;align-items:center;gap:3px;cursor:pointer;font-size:14px}
+input{accent-color:var(--blue)}
+.tabs,.views{gap:5px}
+.views button,.views select{font-size:13px;padding:5px 10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:3px;position:relative;overflow:hidden;border-radius:14px;margin:14px 0 12px}
+figure{margin:0;min-width:0;text-align:center;background:var(--stage);padding:8px 0;position:relative}
+figcaption{position:absolute;left:10px;top:9px;background:#ffffffdc;padding:3px 9px;color:#2c3f5d;border-radius:7px;font-size:12px;font-weight:600}
+canvas{width:min(100%,52vh);height:auto;display:block;margin:auto;aspect-ratio:12/13}
+.small figure{min-height:245px;display:grid;align-content:center}
+.small canvas{width:144px;max-width:100%}
+.hem canvas{width:min(100%,76vh);aspect-ratio:24/17}
+.pair.solo{grid-template-columns:1fr}
+.pair.solo figure:first-child{display:none}
+#queue{color:#38688e;font-size:13px}
+#info{font-variant-numeric:tabular-nums;color:#455877;font-size:13px}
+#time{padding:2px 0;flex:1;min-width:90px;cursor:pointer}
+#beat{font-weight:600;color:var(--blue);font-size:14px}
+.bar{margin:12px 1px 16px}
+#status{position:absolute;inset:0;display:grid;place-items:center;padding:22px;background:#f1f5fc;color:#2f4a82}
+#status:empty{display:none}
+#markers button{font-size:12px;background:#f5f8fd;color:#34588e;border-color:transparent;padding:4px 10px}
+#markers button:hover{border-color:var(--blue)}
+#markers{gap:4px}
+#bg{width:7em}
+footer{padding:0 6px}
+@media(max-width:650px){section{padding:10px}.row{gap:10px}.tabs button{padding:6px}figcaption{position:static;display:inline-block}h1{font-size:20px}.bar{margin-bottom:10px}#beat{width:100%}.buttons{gap:5px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>代码娘 · 双向换装</h1><p>居家睡衣 × Codex 白紫礼服　/　独立预览</p></div>
+  <div class="tabs">
+    <button type="button" data-target="codex" class="active">睡衣 → Codex</button>
+    <button type="button" data-target="default">Codex → 睡衣</button>
+  </div>
+</header>
+<section>
+  <div class="row">
+    <div class="views">
+      <button type="button" data-view="full" class="active">全身</button>
+      <button type="button" data-view="upper">头肩与手势</button>
+      <button type="button" data-view="arms">衣袖与双手</button>
+      <button type="button" data-view="lower">裙摆</button>
+      <button type="button" data-view="feet">脚部</button>
+      <button type="button" data-view="actual">桌宠尺寸</button>
+    </div>
+    <div class="views">
+      <label><input type="checkbox" id="solo">只看新版</label>
+      <label><input type="checkbox" checked id="fx">新版光效</label>
+      <select id="bg" aria-label="背景"><option value="#e8edf6">雾蓝底</option><option value="#20283b">深色底</option><option value="#ffffff">纯白底</option><option value="#828b9e">灰色底</option></select>
+    </div>
+  </div>
+  <div class="pair" id="pair">
+    <figure><figcaption>原版 · 30 fps</figcaption><canvas width="576" height="624" id="before"></canvas></figure>
+    <figure><figcaption>新版 · 实时骨架</figcaption><canvas width="576" height="624" id="after"></canvas></figure>
+    <div id="status" role="status">正在装配礼服与睡衣…</div>
+  </div>
+  <div class="row"><span id="beat"></span><span id="queue" role="status"></span><div class="buttons" id="markers"></div></div>
+  <div class="bar">
+    <input id="time" type="range" aria-label="播放进度" step="1" value="0" min="0" max="148">
+    <span id="info"></span>
+  </div>
+  <div class="row">
+    <div class="buttons">
+      <button type="button" id="play">播放</button><button type="button" id="prev" aria-label="上一帧">←</button><button type="button" id="next" aria-label="下一帧">→</button>
+      <button type="button" id="restart">重播</button>
+      <select id="speed" aria-label="播放速度"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select>
+    </div>
+    <div class="buttons"><label><input id="both" type="checkbox" checked>双向连播</label><label><input id="loop" type="checkbox">循环往返</label></div>
+  </div>
+</section>
+<footer><p>空格播放或暂停，方向键按 1/60 秒步进。左右按播放时间对齐。播放中选择另一个方向，会等当前动作收完再换回。</p></footer>
+</main>
+<script id="payload" type="application/octet-stream"><!--PAYLOAD--></script>
+<script>/*STUDIO*/</script>
+</body>
+</html>

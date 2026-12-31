@@ -4,9 +4,9 @@
 
 「居家睡衣」`default`、「基础服装」`base-rig`、「Codex 形态」`codex` 和「Claude Code 形态」`claude` 共用 `base.rig` 和[骨架播放器](../../../../art/code-musume/animation/skeletal-lab/README.md)。桌宠按当前形态装配衣物，实时绘制工作状态或手动预览动作。标准渲染失效时，兼容模式接管图集和换装，骨架继续独立绘制。设置页预览和骨架无法绘制时使用 `homewear-rig.png`、`base-rig.png`、`codex-rig.png`、`claude-rig.png` 的八态静帧。
 
-Codex 使用[白紫礼服分件与八态动作](../../../../art/code-musume/animation/skeletal-lab/codex/README.md)。[原版清单](../codex-original/musume.json)和五张图集保留用于同帧对照。构建时只提取各动作分段的帧数和帧率，原图集不进入应用。持有原片时运行 `python tools/build-codex-atlas.py --install` 可重建归档动作及睡衣与 Codex 的双向换装，内置八态仍使用骨架。
+Codex 使用[白紫礼服分件与八态动作](../../../../art/code-musume/animation/skeletal-lab/codex/README.md)。[原版清单](../codex-original/musume.json)、五张八态图集和一张换装图集保留用于同帧对照。构建时只提取八态各分段的帧数和帧率，原图集不进入应用。持有原片时运行 `python tools/build-codex-atlas.py --install` 可重建归档，不会改写内置清单。
 
-睡衣与 Codex、Claude 的换装沿用 `costume-change.webp`、`claude-homewear-change.webp`。桌宠先收势，再从待机衔接换装。基础服装没有单独的换装动画。睡衣静帧和换装共用 192 × 208、16 列的布局，前八格依次对应动作目录。见[睡衣重建说明](../../../../art/code-musume/animation/skeletal-lab/homewear/README.md)。
+睡衣与 Codex 之间使用[双向骨架换装](../../../../art/code-musume/animation/skeletal-lab/costume/README.md)。桌宠先收势，再从待机衔接换装。两段在清单中标为 `rig: true`，以 60 Hz 采样，帧数包含末尾站姿。基础服装没有单独的换装动画。睡衣静帧和 Claude 换装图集共用 192 × 208、16 列的布局。见[睡衣重建说明](../../../../art/code-musume/animation/skeletal-lab/homewear/README.md)。
 
 Claude Code 使用[橙花礼裙分件与八态动作](../../../../art/code-musume/animation/skeletal-lab/claude/README.md)。[原版清单](../claude-original/musume.json)和六张图集留作同帧对照，构建时只读取动作分段的帧数和帧率。与睡衣、Codex 的四个换装方向分别取自独立原片，打包于 `claude-homewear-change.webp` 和 `claude-codex-change.webp`。持有设计母图和原片时，可用 `python tools/build-claude-atlas.py --install` 重建归档和换装，内置八态仍使用骨架。
 

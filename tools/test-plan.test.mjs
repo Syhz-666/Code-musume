@@ -136,9 +136,14 @@ test("local selection keeps non-UI work headless and refuses uncertain expansion
   }
   const tools = select(["tools/test-plan.mjs", "AGENTS.md"], { local: true });
   assert.deepEqual(tools.checks, ["selection", "syntax", "docs"]);
-  const images = ["costume-change.webp", "codex-rig.png", "claude-rig.png"].map(
+  const images = ["codex-rig.png", "claude-rig.png"].map(
     (name) => `apps/pet/assets/builtin/${name}`,
   );
+  const stage = "art/code-musume/animation/skeletal-lab/costume/stage.mjs";
+  assert.deepEqual(select([stage], { local: true }).localCases, ["animation/codex"]);
+  const old = select(["apps/pet/assets/codex-original/costume-change.webp"], { local: true });
+  assert.deepEqual(old.checks, []);
+  assert.deepEqual(old.reviewFiles, []);
   assert.deepEqual(select(images, { local: true }).localCases, [
     "animation/codex",
     "animation/claude",

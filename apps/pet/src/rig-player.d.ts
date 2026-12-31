@@ -9,6 +9,7 @@ declare module "virtual:rig-player" {
     once: boolean;
   }
   export interface Actor {
+    readonly time: number;
     data: { catalog: Motion[]; rigVersion: string };
     images: Map<string, HTMLImageElement | ImageBitmap>;
     skeleton: object;
@@ -18,7 +19,10 @@ declare module "virtual:rig-player" {
   export const codexTimings: ClipTimings;
   export const claudeTimings: ClipTimings;
   export function poseView(canvas: HTMLCanvasElement): {
-    draw(actor: Actor, camera: { x: number; y: number; zoom: number }): void;
+    draw(
+      actor: Pick<Actor, "data" | "skeleton" | "images">,
+      camera: { x: number; y: number; zoom: number },
+    ): void;
     dispose(): void;
   };
   export function makePlayer(actor: Actor): {
@@ -90,4 +94,25 @@ declare module "*/codex/fitting.mjs" {
 declare module "*/codex/performance.mjs" {
   import type { Motion } from "virtual:rig-player";
   export function codexPerformance(data: unknown, catalog: Motion[]): void;
+}
+
+declare module "*/costume/stage.mjs" {
+  import type { Actor } from "virtual:rig-player";
+  export type Outfit = "default" | "codex";
+  export type Orders = Record<Outfit, string[]>;
+  export function prepareCostume(
+    data: unknown,
+    art: Record<"torso" | "pink" | "gown" | "armlets" | "sleeves" | "veils" | "limbs", string>,
+    clips: Record<Outfit, { frames: number; fps: number }>,
+    codexIdle: object,
+  ): Orders;
+  export function createStage(
+    actor: Actor,
+    orders: Orders,
+    height: number,
+    draw: (outfit: Outfit, camera: { x: number; y: number; zoom: number }) => HTMLCanvasElement,
+  ): {
+    canvas: HTMLCanvasElement;
+    paint(target: Outfit, seconds: number, fx: boolean, idleTime: number): HTMLCanvasElement;
+  };
 }

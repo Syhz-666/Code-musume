@@ -34,7 +34,7 @@ describe("bundled Code Musume character", () => {
       const form = builtinManifest.forms.find((item) => item.id === id);
       if (!form) throw new Error("Missing rig outfit");
       expect(builtinAssetUrl(form.image)).toContain(image);
-      expect(Object.keys(form.clips).filter((key) => !key.startsWith("form-to-"))).toEqual(states);
+      expect(Object.keys(form.clips)).toEqual(states);
       for (const [index, state] of states.entries()) {
         expect(form.clips[state]).toEqual({
           row: Math.floor(index / form.columns),
@@ -47,27 +47,20 @@ describe("bundled Code Musume character", () => {
     }
   });
 
-  it("keeps the six directional costume recordings for the three automatic outfits", () => {
-    const changes = builtinManifest.forms.flatMap(({ id, clips }) =>
-      Object.entries(clips)
-        .filter(([key]) => key.startsWith("form-to-"))
-        .map(([key, clip]) => {
-          expect(clip).toMatchObject({
-            fps: clip.image === "costume-change.webp" ? 30 : 24,
-            looping: false,
-          });
-          const image = clip.image ?? "";
-          expect(builtinAssetUrl(image)).toContain(image);
-          return [id, key.slice("form-to-".length), image, clip.frames];
-        }),
+  it("uses two rig changes and keeps the four Claude recordings", () => {
+    const routes = builtinManifest.forms.flatMap(({ id, changes }) =>
+      Object.values(changes).map(({ key, recording, frames, fps }) => {
+        if (recording) expect(builtinAssetUrl(recording.image)).toContain(recording.image);
+        return [id, key.slice("form-to-".length), recording?.image ?? "rig", frames, fps];
+      }),
     );
-    expect(changes).toEqual([
-      ["default", "codex", "costume-change.webp", 74],
-      ["default", "claude", "claude-homewear-change.webp", 99],
-      ["claude", "codex", "claude-codex-change.webp", 104],
-      ["claude", "default", "claude-homewear-change.webp", 99],
-      ["codex", "default", "costume-change.webp", 76],
-      ["codex", "claude", "claude-codex-change.webp", 106],
+    expect(routes).toEqual([
+      ["default", "codex", "rig", 149, 60],
+      ["default", "claude", "claude-homewear-change.webp", 99, 24],
+      ["claude", "codex", "claude-codex-change.webp", 104, 24],
+      ["claude", "default", "claude-homewear-change.webp", 99, 24],
+      ["codex", "default", "rig", 153, 60],
+      ["codex", "claude", "claude-codex-change.webp", 106, 24],
     ]);
   });
 });

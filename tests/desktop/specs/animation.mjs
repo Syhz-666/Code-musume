@@ -184,7 +184,9 @@ export function register(initialConfig) {
           const actual = await view();
           return (
             actual.segment === segment &&
-            actual.atlas === "costume-change.webp" &&
+            actual.atlas === "base.rig" &&
+            actual.animationPhase === "costume" &&
+            Number(actual.frameCount) === (segment === "form-to-codex" ? 149 : 153) &&
             Number(actual.frame) > 0 &&
             actual.visualReady === "false"
           );
@@ -451,7 +453,7 @@ export function register(initialConfig) {
     );
     assert.equal(
       (await frames()).findLast((frame) => frame.segment === "form-to-default")?.frame,
-      75,
+      152,
     );
     await nativeInvoke("set_animation_preview_enabled", { enabled: false });
     await pet({ renderer, form: "default", state: "idle", atlas: "base.rig" });

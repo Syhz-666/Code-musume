@@ -41,13 +41,14 @@ import {
   homewearCamera,
   installGarment,
 } from "../../../art/code-musume/animation/skeletal-lab/homewear/garment.mjs";
-import type { RigOutfit } from "./builtin-character";
+import { builtinForm, type RigOutfit } from "./builtin-character";
 import { clearTemplate, outfitData } from "./rig-template";
 import { closeSheet, decodeSheet, type Sheet } from "./sprite-sheet";
 
 // The base sheets are identical across fittings. Only cache data embedded
 // in the window's template, never whole actors or their WebGL resources.
 const shared = new Map<string, Promise<Sheet>>();
+const codexArt = { gown, armlets, limbs, sleeves, veils };
 window.addEventListener(
   "pagehide",
   () => {
@@ -108,7 +109,7 @@ export async function loadRig(
     claudePerformance(data, catalog);
   } else if (outfit === "codex") {
     catalog = codexTimeline(data.catalog, codexTimings, true);
-    installFitting(data, { gown, armlets, limbs, sleeves, veils });
+    installFitting(data, codexArt);
     await yieldWork();
     codexPerformance(data, catalog);
   }
@@ -191,6 +192,23 @@ export async function loadRig(
     return {
       outfit,
       canvas,
+      idle: data.skeleton.animations.find((take) => take.name === "idle"),
+      get idleTime() {
+        return actor.time;
+      },
+      resume(now: number) {
+        last = now;
+      },
+      // While hidden or detached, each fitting can draw the shared change
+      // pose with its own uploaded textures. Neither state player advances.
+      drawCostume(pose: Actor, angle: typeof camera, height: number) {
+        if (!gl || gl.isContextLost()) throw new Error("Lost costume rendering context");
+        const width = Math.round((height * 12) / 13);
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        view.draw({ data: pose.data, skeleton: pose.skeleton, images: actor.images }, angle);
+        return canvas;
+      },
       reset() {
         requested = undefined;
       },
@@ -234,4 +252,50 @@ export async function loadRig(
   } finally {
     signal.removeEventListener("abort", dispose);
   }
+}
+
+type Fitting = Awaited<ReturnType<typeof loadRig>>;
+
+export async function loadCostume(source: Fitting, target: Fitting, signal: AbortSignal) {
+  const to = target.outfit;
+  if (
+    !(
+      (to === "codex" && source.outfit === "default") ||
+      (to === "default" && source.outfit === "codex")
+    )
+  ) {
+    throw new Error("Unsupported rig costume change");
+  }
+  const codex = builtinForm("default").changes["form-to-codex"];
+  const home = builtinForm("codex").changes["form-to-default"];
+  const codexIdle = (to === "codex" ? target : source).idle;
+  if (!codexIdle) throw new Error("Missing Codex resting pose");
+  if (!codex || !home) throw new Error("Missing costume timing");
+  const yieldWork = frameBudget(signal, true);
+  const [data, { prepareCostume, createStage }] = await Promise.all([
+    outfitData("codex", signal, yieldWork),
+    import("../../../art/code-musume/animation/skeletal-lab/costume/stage.mjs"),
+  ]);
+  await yieldWork();
+  const orders = prepareCostume(
+    data,
+    { ...codexArt, torso: torsoUrl, pink: pajamasUrl },
+    { codex, default: home },
+    codexIdle,
+  );
+  await yieldWork();
+  const actor = RigPlayer.createCharacter(data);
+  await yieldWork();
+  const height = Math.round(312 * Math.min(window.devicePixelRatio || 1, 2));
+  const stage = createStage(actor, orders, height, (id, camera) =>
+    (id === to ? target : source).drawCostume(actor, camera, height),
+  );
+  stage.canvas.className = "rig-pet";
+  stage.canvas.dataset.costume = to;
+  stage.canvas.style.top = "5px";
+  stage.canvas.setAttribute("aria-hidden", "true");
+  return {
+    canvas: stage.canvas,
+    paint: (seconds: number) => stage.paint(to, seconds, true, source.idleTime),
+  };
 }

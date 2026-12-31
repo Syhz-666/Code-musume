@@ -175,5 +175,23 @@
       "lookRows": false
     }
   ],
-  "license": null
+  "license": null,
+  "changes": {
+    "codex": {
+      "image": "costume-change.webp",
+      "row": 0,
+      "column": 0,
+      "frames": 74,
+      "fps": 30,
+      "looping": false
+    },
+    "default": {
+      "image": "costume-change.webp",
+      "row": 4,
+      "column": 10,
+      "frames": 76,
+      "fps": 30,
+      "looping": false
+    }
+  }
 }

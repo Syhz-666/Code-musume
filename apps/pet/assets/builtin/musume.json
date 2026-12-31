@@ -72,11 +72,9 @@
           "looping": false
         },
         "form-to-codex": {
-          "image": "costume-change.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 74,
-          "fps": 30,
+          "rig": true,
+          "frames": 149,
+          "fps": 60,
           "looping": false
         },
         "form-to-claude": {
@@ -236,11 +234,9 @@
           "looping": false
         },
         "form-to-default": {
-          "image": "costume-change.webp",
-          "row": 4,
-          "column": 10,
-          "frames": 76,
-          "fps": 30,
+          "rig": true,
+          "frames": 153,
+          "fps": 60,
           "looping": false
         },
         "form-to-claude": {
