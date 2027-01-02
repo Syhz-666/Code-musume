@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码娘 · 换装预览</title>
+<style>
+  :root{
+    font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
+    --ink:#2c2c36; --mute:#686b77; --line:#e2dfda; --orange:#bc542a; --sand:#fff3e9;
+    --size:min(1152px,96vw); --height:clamp(270px,calc(100svh - 310px),628px);
+    color:var(--ink);background:#f7f5f1;font-size:14px;color-scheme:light;
+  }
+  *{box-sizing:border-box}
+  body{margin:0}
+  #status[hidden],#trigger[hidden]{display:none}
+  button,input,select{font:inherit;color:inherit;accent-color:var(--orange)}
+  button,select{border:1px solid transparent;background:none;border-radius:9px;cursor:pointer;line-height:1.3}
+  button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px}
+  button:hover,select:hover{background:#f3f0ec}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #97b9df;outline-offset:2px}
+  svg{display:block;flex:none}
+  small{font-size:12px}
+  main{width:var(--size);max-width:1260px;margin:auto;padding:16px 0 15px}
+  header,.tools,.transport,.playback,.controls,.cap,.tog,.progress,.time,footer{display:flex;align-items:center}
+  header,.transport,.cap,footer{justify-content:space-between}
+  header{gap:15px;margin-bottom:14px}
+  h1{font-size:20px;font-weight:650;line-height:1.3;display:flex;align-items:center;gap:10px;margin:0;letter-spacing:0.01em}
+  h1 span{font-size:15px;font-weight:450;color:var(--mute);padding-left:11px;border-left:1px solid #d9d6d0}
+  .tools{gap:20px}
+  .tog{cursor:pointer;gap:8px;font-size:13px;font-weight:500}
+  .tog input{margin:0;width:30px;height:18px;appearance:none;border-radius:20px;background:#d5d4d5;cursor:pointer}
+  .tog input:before{content:"";display:block;background:white;width:12px;height:12px;margin:3px;border-radius:50%;box-shadow:0 1px 2px #33271814}
+  .tog input:checked{background:var(--orange)}
+  .tog input:checked:before{transform:translateX(12px)}
+  .playback button{border-radius:50%;width:37px;height:37px;padding:7px}
+  .playback svg{width:19px;height:19px}
+  .colors{display:flex;gap:8px;margin:0;border:0;padding:0 0 0 2px}
+  .colors button{background:var(--swatch);width:21px;height:21px;border-radius:50%;border:1px solid #3233421c;padding:0}
+  .colors [aria-pressed=true]{outline:1.5px solid var(--ink);outline-offset:2px}
+  #routes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:10px}
+  #routes button{position:relative;background:#fffefc;border-color:var(--line);height:45px;gap:11px;font-size:14px;font-weight:530;white-space:nowrap}
+  #routes button svg{width:17px;color:#959399}
+  #routes button[aria-pressed=true],#routes button:hover{color:#8c3b1b;background:var(--sand);border-color:#e89c76}
+  #routes button[aria-pressed=true]{box-shadow:inset 0 0 0 0.7px #e89c76}
+  #routes button[aria-pressed=true] svg{color:var(--orange)}
+  #routes button.next{border-style:dashed;border-color:var(--orange)}
+  article{overflow:hidden;border-radius:16px;background:#fff;box-shadow:0 3px 12px #2d24150b,0 0 0 1px #dad4cf}
+  figure{position:relative;margin:0;min-width:0}
+  .stage{--bg:#253247;--text:#d6dfeb;--rule:#ffffff1a;
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));color:var(--text);background:var(--bg)}
+  .stage.solo{grid-template-columns:1fr}
+  .stage.solo figure:first-child{display:none}
+  .stage:not(.solo) figure+figure{box-shadow:inset 1px 0 var(--rule)}
+  .stage.light{--bg:#e7ecf4;--text:#454e5c;--rule:#182a421c}
+  .stage.paper{--bg:#fff;--text:#545968;--rule:#17253c1c}
+  .cap{font-size:13px;font-weight:550;padding:12px 18px 0}
+  .cap .counter{font:13px Consolas,monospace;opacity:.76}
+  .frame{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:min(var(--height),calc(var(--size)*0.54));width:100%;display:grid;place-items:center;overflow:hidden}
+  .solo .frame{height:min(var(--height),calc(var(--size)*1.083))}
+  canvas{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;min-width:0;min-height:0}
+  .actual canvas{width:144px;height:156px}
+  .console{padding:11px 20px 13px}
+  .progress{gap:17px;margin-bottom:9px}
+  #range{margin:0;min-width:50px;flex:1;height:19px;cursor:pointer;appearance:none;background:transparent}
+  #range::-webkit-slider-runnable-track{height:5px;border-radius:10px;background:linear-gradient(to right,var(--orange) 0 var(--at),#e4e4e7 var(--at) 100%)}
+  #range::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--orange);border:2px solid white;box-shadow:0 0 0 1px #b03b1445;border-radius:50%;margin-top:-5px}
+  .time{font:13px Consolas,monospace;gap:7px;color:var(--mute)}
+  #now{color:var(--ink);font-weight:bold}
+  .controls,.playback{gap:6px}
+  #play{background:var(--orange);color:white;width:41px;height:41px;padding:10px}
+  #play:hover{background:#9e421f}
+  #play[aria-pressed=false] .pause,#play[aria-pressed=true] .start{display:none}
+  .controls select{padding:7px 10px;border-color:var(--line);font-size:13px}
+  #trigger,#entry{color:#933f20;background:var(--sand);border-color:#efc4aa;font-size:13px}
+  #trigger{margin-right:8px;color:white;background:#b64a20;border-color:#b64a20}
+  #trigger:hover{background:#9c401b}
+  #beat{font-weight:600;margin:0 auto 0 12px;font-size:14px}
+  #beats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;border-top:1px solid #eeeae6;padding-top:10px;margin-top:10px}
+  #beats span{color:var(--mute);margin-right:8px;font-size:12px}
+  #beats button{padding:5px 10px;font-size:13px;color:#5c5b68;border-radius:6px}
+  #beats [aria-current=true]{background:#fdefe5;color:#a2431e}
+  footer{gap:12px;margin-top:11px;color:var(--mute);font-size:12px}
+  kbd{font:12px Consolas,monospace;padding:0 3px}
+  #queue{color:#8c421e}
+  #status{position:fixed;inset:0;display:grid;place-content:center;background:#f7f5f1;z-index:5}
+  @media(max-width:960px){
+    #routes button{gap:5px;font-size:13px}
+    #beats{gap:3px}#beats button{padding:5px 7px}#beats span{display:none}
+    main{padding-top:12px}.console{padding:12px}
+  }
+  @media(max-width:890px){
+    .transport{gap:8px;flex-wrap:wrap}
+    .controls{flex-wrap:wrap}
+  }
+  @media(max-width:770px){
+    #routes{grid-template-columns:repeat(2,minmax(0,1fr))}#routes button{height:36px}
+    :root{--size:96vw;--height:65vh}
+    header{gap:9px;flex-wrap:wrap}.tools{gap:12px}
+    .transport{gap:6px}
+    .time{gap:4px;font-size:12px}.progress{gap:8px}
+    h1{font-size:18px}.keyboard{display:none}
+    .cap{padding:10px 10px 2px;font-size:12px}.cap .counter{font-size:11px}
+  }
+  @media(max-width:570px){
+    h1 span{font-size:14px}header{padding:0 3px}.tools{width:100%;justify-content:space-between}
+    .tog{font-size:13px}.controls{width:100%;margin-top:3px}
+    .controls select,#entry{flex:1;font-size:12px;padding:7px 3px}
+    #trigger{padding:6px;margin-right:0;font-size:12px}
+    #routes button{padding:0 2px;font-size:12px}#routes button svg{width:14px}
+    #beat{font-size:13px;margin-left:auto;margin-right:4px}
+    #beats button{font-size:12px} .cap small{display:none}
+    footer{margin:10px 4px}
+    .actual .frame{height:175px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>
+      <svg viewBox="0 0 40 40" width="35" height="35" aria-hidden="true">
+        <path fill="#f19d59" transform="rotate(0 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#dc6f38" transform="rotate(30 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#f19d59" transform="rotate(60 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#dc6f38" transform="rotate(90 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#f19d59" transform="rotate(120 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#dc6f38" transform="rotate(150 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#f19d59" transform="rotate(180 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#dc6f38" transform="rotate(210 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#f19d59" transform="rotate(240 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#dc6f38" transform="rotate(270 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#f19d59" transform="rotate(300 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+<path fill="#dc6f38" transform="rotate(330 20 20)" d="M20 1Q27 9 20 18Q13 9 20 1Z"/>
+        <circle fill="#854322" cx="20" cy="20" r="6.1"/>
+        <circle fill="#ffc383" cx="20" cy="20" r="3.6"/>
+      </svg>
+      代码娘<span>换装预览</span>
+    </h1>
+    <div class="tools">
+      <label class="tog"><input type="checkbox" id="compare" checked>原版对照</label>
+      <label class="tog"><input type="checkbox" id="fx" checked>新版光效</label>
+      <fieldset class="colors" aria-label="预览底色">
+        <button type="button" aria-pressed="true" data-color="night" style="--swatch:#253247" title="深蓝底" aria-label="深蓝底"></button>
+        <button type="button" aria-pressed="false" data-color="light" style="--swatch:#dde5f2" title="浅灰底" aria-label="浅灰底"></button>
+        <button type="button" aria-pressed="false" data-color="paper" style="--swatch:white" title="纯白底" aria-label="纯白底"></button>
+      </fieldset>
+    </div>
+  </header>
+  <nav id="routes" aria-label="换装方向"></nav>
+  <article>
+    <section class="stage night" id="stage" aria-label="同一时间的换装画面">
+      <figure>
+        <figcaption class="cap"><span><span id="reference">原版</span> <small id="referenceRate"> · 24 fps</small></span><span class="counter" id="sourceFrame"></span></figcaption>
+        <div class="frame"><canvas id="before" width="576" height="624" aria-label="原版序列动画"></canvas></div>
+      </figure>
+      <figure>
+        <figcaption class="cap"><span>新版骨架 <small id="effects"> · 60 fps</small></span><span class="counter" id="newFrame"></span></figcaption>
+        <div class="frame"><canvas id="after" width="576" height="624" aria-label="新版骨骼动画"></canvas></div>
+      </figure>
+    </section>
+    <div class="console">
+      <div class="progress">
+        <input type="range" id="range" aria-label="新版帧号" min="0" max="248" value="0" step="1">
+        <div class="time"><span id="now">0.000</span>/<span id="end"></span>s</div>
+      </div>
+      <div class="transport">
+        <div class="playback">
+          <button type="button" id="restart" title="回到第一帧 (Home)" aria-label="回到第一帧">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1 6M3 4v6h6"/></svg>
+          </button>
+          <button type="button" id="prev" title="上一帧 (←)" aria-label="上一帧">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h2v16H5zm14.2 1v14L9 12z"/></svg>
+          </button>
+          <button type="button" id="play" aria-label="播放" aria-pressed="false" title="播放 / 暂停 (Space)">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path class="start" d="M5.5 2 22 12 5.5 22Z"/><path class="pause" d="M4 3h5v18H4zm11 0h5v18h-5z"/></svg>
+          </button>
+          <button type="button" id="next" title="下一帧 (→)" aria-label="下一帧">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17 4h2v16h-2zM4.8 5v14L15 12z"/></svg>
+          </button>
+        </div>
+        <div id="beat"></div>
+        <button type="button" id="trigger" hidden title="从正在显示的待机姿势开始换装">现在换装</button>
+        <div class="controls">
+          <select aria-label="换装触发时机" id="entry" title="换装触发时机">
+            <option value="neutral">标准站姿</option>
+            <option value="breath">呼吸中</option>
+            <option value="closing">正在闭眼</option>
+            <option value="closed">双眼闭合</option>
+            <option value="opening">正在睁眼</option>
+            <option value="manual">自选时机</option>
+          </select>
+          <select aria-label="查看部位" id="view">
+            <option value="full">全身</option>
+            <option value="actual">桌宠尺寸</option>
+            <option value="face">头部与表情</option>
+            <option value="hands">手势与袖口</option>
+            <option value="skirt">裙摆与垂袖</option>
+            <option value="feet">脚踝与鞋</option>
+          </select>
+          <select aria-label="播放速度" id="speed">
+            <option value="1">1×</option>
+            <option value="0.5">0.5×</option>
+            <option value="0.25">0.25×</option>
+            <option value="0.1">0.1×</option>
+          </select>
+          <select aria-label="播放方式" id="mode">
+            <option value="all">四段连播</option>
+            <option value="pair">两套往返</option>
+            <option value="once">单段播放</option>
+          </select>
+        </div>
+      </div>
+      <nav id="beats" aria-label="动作节点"></nav>
+    </div>
+  </article>
+  <footer>
+    <span id="queue" role="status"></span>
+    <span class="keyboard"><kbd>空格</kbd> 播放 / 暂停　 <kbd>←</kbd> <kbd>→</kbd> 逐帧　 <kbd>Home</kbd> <kbd>End</kbd> 首尾帧</span>
+  </footer>
+</main>
+<div id="status" role="status">正在加载三套服装和原版对照…</div>
+<script id="payload" type="application/octet-stream"><!--PAYLOAD--></script>
+<script>/*STUDIO*/</script>
+</body>
+</html>

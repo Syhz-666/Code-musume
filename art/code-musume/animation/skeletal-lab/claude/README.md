@@ -1,6 +1,6 @@
 # Claude Code 橙花礼裙
 
-桌宠和试穿页共用骨架 v1.20.0、礼裙分件和动作时间轴。试穿页左侧按播放时间读取[原版 Claude Code 图集](../../../../../apps/pet/assets/claude-original/musume.json)，右侧实时绘制八态。桌宠构建只读取原版分段的帧数和帧率。与居家睡衣、Codex 之间的四段换装沿用原片。
+桌宠和试穿页共用骨架 v1.20.0、礼裙分件和动作时间轴。试穿页左侧按播放时间读取[原版 Claude Code 图集](../../../../../apps/pet/assets/claude-original/musume.json)，右侧实时绘制八态。桌宠构建只读取原版八态分段的帧数和帧率。与居家睡衣、Codex 之间的[四段换装](../costume/claude/README.md)共用这套骨架。
 
 ## 实时试穿
 

@@ -273,7 +273,7 @@ export function register(initialConfig) {
       await selectWindow("settings");
       await setRendererConfig({ ...config, renderer });
       await pet({ renderer, form: "default", atlas: "base.rig" });
-      const change = async (source, target, page) => {
+      const change = async (source, target, samples) => {
         await nativeInvoke("set_config", { config: { ...config, formLock: target } });
         await browser.waitUntil(
           async () => {
@@ -281,7 +281,9 @@ export function register(initialConfig) {
             return (
               frame.visualForm === source &&
               frame.segment === `form-to-${target}` &&
-              frame.atlas === page &&
+              frame.atlas === "base.rig" &&
+              frame.animationPhase === "costume" &&
+              Number(frame.frameCount) === samples &&
               Number(frame.frame) > 0 &&
               frame.visualReady === "false"
             );
@@ -296,9 +298,9 @@ export function register(initialConfig) {
           animationRunning: true,
         });
       };
-      await change("default", "claude", "claude-homewear-change.webp");
-      await change("claude", "codex", "claude-codex-change.webp");
-      await change("codex", "claude", "claude-codex-change.webp");
+      await change("default", "claude", 249);
+      await change("claude", "codex", 261);
+      await change("codex", "claude", 266);
       assert.deepEqual(
         await browser.execute(() =>
           Array.from(document.querySelectorAll(".rig-pet"), (c) => c.dataset.outfit),
@@ -334,7 +336,7 @@ export function register(initialConfig) {
         );
       }
       await nativeInvoke("set_animation_preview_enabled", { enabled: false });
-      await change("claude", "default", "claude-homewear-change.webp");
+      await change("claude", "default", 249);
     }
   });
   it("[animation/interrupt] keeps Codex gestures held and sequences interrupted state changes", async () => {

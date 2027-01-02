@@ -50,7 +50,7 @@ describe("System reduced-motion preference", () => {
       await hook("claude-code", "UserPromptSubmit");
       const change = await waitForChange("claude");
       assert.equal(change.renderer, renderer);
-      assert.equal(change.atlas, "claude-homewear-change.webp");
+      assert.equal(change.atlas, "base.rig");
       await pet({
         renderer,
         state: "thinking",

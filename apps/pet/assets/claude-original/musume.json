@@ -175,5 +175,39 @@
       "lookRows": false
     }
   ],
-  "license": null
+  "license": null,
+  "changes": {
+    "default-to-claude": {
+      "image": "claude-homewear-change.webp",
+      "row": 0,
+      "column": 0,
+      "frames": 99,
+      "fps": 24,
+      "looping": false
+    },
+    "claude-to-default": {
+      "image": "claude-homewear-change.webp",
+      "row": 6,
+      "column": 3,
+      "frames": 99,
+      "fps": 24,
+      "looping": false
+    },
+    "codex-to-claude": {
+      "image": "claude-codex-change.webp",
+      "row": 0,
+      "column": 0,
+      "frames": 106,
+      "fps": 24,
+      "looping": false
+    },
+    "claude-to-codex": {
+      "image": "claude-codex-change.webp",
+      "row": 6,
+      "column": 10,
+      "frames": 104,
+      "fps": 24,
+      "looping": false
+    }
+  }
 }

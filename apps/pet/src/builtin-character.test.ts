@@ -47,20 +47,22 @@ describe("bundled Code Musume character", () => {
     }
   });
 
-  it("uses two rig changes and keeps the four Claude recordings", () => {
+  it("plays all six costume changes on the rig clock including the resting endpoint", () => {
     const routes = builtinManifest.forms.flatMap(({ id, changes }) =>
-      Object.values(changes).map(({ key, recording, frames, fps }) => {
-        if (recording) expect(builtinAssetUrl(recording.image)).toContain(recording.image);
-        return [id, key.slice("form-to-".length), recording?.image ?? "rig", frames, fps];
-      }),
+      Object.values(changes).map(({ key, frames, fps }) => [
+        id,
+        key.slice("form-to-".length),
+        frames,
+        fps,
+      ]),
     );
     expect(routes).toEqual([
-      ["default", "codex", "rig", 149, 60],
-      ["default", "claude", "claude-homewear-change.webp", 99, 24],
-      ["claude", "codex", "claude-codex-change.webp", 104, 24],
-      ["claude", "default", "claude-homewear-change.webp", 99, 24],
-      ["codex", "default", "rig", 153, 60],
-      ["codex", "claude", "claude-codex-change.webp", 106, 24],
+      ["default", "codex", 149, 60],
+      ["default", "claude", 249, 60],
+      ["claude", "codex", 261, 60],
+      ["claude", "default", 249, 60],
+      ["codex", "default", 153, 60],
+      ["codex", "claude", 266, 60],
     ]);
   });
 });

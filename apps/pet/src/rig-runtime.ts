@@ -1,5 +1,6 @@
 import {
   type Actor,
+  type Camera,
   claudeTimings,
   codexTimings,
   type Motion,
@@ -45,10 +46,12 @@ import { builtinForm, type RigOutfit } from "./builtin-character";
 import { clearTemplate, outfitData } from "./rig-template";
 import { closeSheet, decodeSheet, type Sheet } from "./sprite-sheet";
 
-// The base sheets are identical across fittings. Only cache data embedded
-// in the window's template, never whole actors or their WebGL resources.
+// The flower appears in the outgoing view, even if the change is cancelled.
+// Keep its sheet identity stable across retries, just like the common base.
 const shared = new Map<string, Promise<Sheet>>();
+const sharedImage = (url: string | undefined) => url === capes || url?.startsWith("data:");
 const codexArt = { gown, armlets, limbs, sleeves, veils };
+const claudeArt = { dress: claudeDress, linen, capes };
 window.addEventListener(
   "pagehide",
   () => {
@@ -104,7 +107,7 @@ export async function loadRig(
     installGarment(data, pajamasUrl);
   } else if (outfit === "claude") {
     catalog = claudeTimeline(data.catalog, claudeTimings);
-    installClaude(data, { dress: claudeDress, linen, capes });
+    installClaude(data, claudeArt);
     await yieldWork();
     claudePerformance(data, catalog);
   } else if (outfit === "codex") {
@@ -131,7 +134,7 @@ export async function loadRig(
       if (disposeView)
         canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
       for (const [id, image] of actor.images) {
-        if (!data.images[id]?.startsWith("data:")) closeSheet(image);
+        if (!sharedImage(data.images[id])) closeSheet(image);
       }
       actor.images.clear();
     }
@@ -143,7 +146,7 @@ export async function loadRig(
   try {
     await Promise.all(
       Object.entries(data.images).map(async ([id, url]) => {
-        const sharedSheet = url.startsWith("data:");
+        const sharedSheet = sharedImage(url);
         const image = await (sharedSheet ? sheet(url) : decodeSheet(url, "none", signal));
         if (!disposed) actor.images.set(id, image);
         else if (!sharedSheet) closeSheet(image);
@@ -192,6 +195,7 @@ export async function loadRig(
     return {
       outfit,
       canvas,
+      images: actor.images,
       idle: data.skeleton.animations.find((take) => take.name === "idle"),
       get idleTime() {
         return actor.time;
@@ -201,13 +205,19 @@ export async function loadRig(
       },
       // While hidden or detached, each fitting can draw the shared change
       // pose with its own uploaded textures. Neither state player advances.
-      drawCostume(pose: Actor, angle: typeof camera, height: number) {
-        if (!gl || gl.isContextLost()) throw new Error("Lost costume rendering context");
-        const width = Math.round((height * 12) / 13);
-        if (canvas.width !== width) canvas.width = width;
-        if (canvas.height !== height) canvas.height = height;
-        view.draw({ data: pose.data, skeleton: pose.skeleton, images: actor.images }, angle);
-        return canvas;
+      costumePass(pose: Actor, other: Actor["images"], height: number) {
+        // Borrow the other outfit's flower or silk tails. Prefer textures
+        // already uploaded to this view for all common parts.
+        const images = new Map([...other, ...actor.images]);
+        const layer = { data: pose.data, skeleton: pose.skeleton, images };
+        return (angle: Camera) => {
+          if (!gl || gl.isContextLost()) throw new Error("Lost costume rendering context");
+          const width = Math.round((height * 12) / 13);
+          if (canvas.width !== width) canvas.width = width;
+          if (canvas.height !== height) canvas.height = height;
+          view.draw(layer, angle);
+          return canvas;
+        };
       },
       reset() {
         requested = undefined;
@@ -257,45 +267,75 @@ export async function loadRig(
 type Fitting = Awaited<ReturnType<typeof loadRig>>;
 
 export async function loadCostume(source: Fitting, target: Fitting, signal: AbortSignal) {
-  const to = target.outfit;
-  if (
-    !(
-      (to === "codex" && source.outfit === "default") ||
-      (to === "default" && source.outfit === "codex")
-    )
-  ) {
+  const from = source.outfit,
+    to = target.outfit;
+  const clip = builtinForm(from).changes[`form-to-${to}`];
+  if (from === "base-rig" || to === "base-rig" || from === to || !clip) {
     throw new Error("Unsupported rig costume change");
   }
-  const codex = builtinForm("default").changes["form-to-codex"];
-  const home = builtinForm("codex").changes["form-to-default"];
-  const codexIdle = (to === "codex" ? target : source).idle;
-  if (!codexIdle) throw new Error("Missing Codex resting pose");
-  if (!codex || !home) throw new Error("Missing costume timing");
   const yieldWork = frameBudget(signal, true);
-  const [data, { prepareCostume, createStage }] = await Promise.all([
-    outfitData("codex", signal, yieldWork),
-    import("../../../art/code-musume/animation/skeletal-lab/costume/stage.mjs"),
-  ]);
-  await yieldWork();
-  const orders = prepareCostume(
-    data,
-    { ...codexArt, torso: torsoUrl, pink: pajamasUrl },
-    { codex, default: home },
-    codexIdle,
-  );
-  await yieldWork();
-  const actor = RigPlayer.createCharacter(data);
-  await yieldWork();
+  const art = { ...codexArt, torso: torsoUrl, pink: pajamasUrl };
+  const rest = (id: RigOutfit) => (id === from ? source.idle : id === to ? target.idle : undefined);
   const height = Math.round(312 * Math.min(window.devicePixelRatio || 1, 2));
-  const stage = createStage(actor, orders, height, (id, camera) =>
-    (id === to ? target : source).drawCostume(actor, camera, height),
-  );
+  const bind = async (data: unknown) => {
+    await yieldWork();
+    const actor = RigPlayer.createCharacter(data);
+    await yieldWork();
+    const outgoing = source.costumePass(actor, target.images, height);
+    const incoming = target.costumePass(actor, source.images, height);
+    const draw = (id: RigOutfit, camera: Camera) => (id === to ? incoming : outgoing)(camera);
+    return { actor, draw };
+  };
+  const prepare = async () => {
+    // Both tailors fit the narrow instep on a private copy of the template.
+    const copy = outfitData("codex", signal, yieldWork);
+    if (from === "claude" || to === "claude") {
+      const [data, { prepareRoute }] = await Promise.all([
+        copy,
+        import("../../../art/code-musume/animation/skeletal-lab/costume/claude/stage.mjs"),
+      ]);
+      await yieldWork();
+      const build = prepareRoute(
+        data,
+        { ...art, ...claudeArt },
+        {
+          from,
+          to,
+          clip,
+          rests: { claude: rest("claude"), codex: rest("codex") },
+          timings: { claude: claudeTimings, codex: codexTimings },
+        },
+      );
+      const { actor, draw } = await bind(data);
+      return build(actor, height, draw);
+    }
+    const [data, { prepareCostume, createStage }] = await Promise.all([
+      copy,
+      import("../../../art/code-musume/animation/skeletal-lab/costume/stage.mjs"),
+    ]);
+    await yieldWork();
+    const codex = builtinForm("default").changes["form-to-codex"];
+    const home = builtinForm("codex").changes["form-to-default"];
+    const idle = rest("codex");
+    if (!idle || !codex || !home) throw new Error("Missing Codex costume timing or resting pose");
+    const orders = prepareCostume(data, art, { codex, default: home }, idle);
+    const { actor, draw } = await bind(data);
+    const stage = createStage(actor, orders, height, draw);
+    return {
+      canvas: stage.canvas,
+      paint: (seconds: number, phase: number) => stage.paint(to, seconds, true, phase),
+    };
+  };
+  const stage = await prepare();
+  signal.throwIfAborted();
   stage.canvas.className = "rig-pet";
   stage.canvas.dataset.costume = to;
   stage.canvas.style.top = "5px";
   stage.canvas.setAttribute("aria-hidden", "true");
   return {
     canvas: stage.canvas,
-    paint: (seconds: number) => stage.paint(to, seconds, true, source.idleTime),
+    // The source keeps breathing during preparation and stops on its last
+    // visible pose when the first costume frame is actually presented.
+    paint: (seconds: number) => stage.paint(seconds, source.idleTime),
   };
 }

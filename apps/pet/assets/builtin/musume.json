@@ -78,11 +78,9 @@
           "looping": false
         },
         "form-to-claude": {
-          "image": "claude-homewear-change.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 99,
-          "fps": 24,
+          "rig": true,
+          "frames": 249,
+          "fps": 60,
           "looping": false
         }
       },
@@ -152,19 +150,15 @@
           "looping": false
         },
         "form-to-codex": {
-          "image": "claude-codex-change.webp",
-          "row": 6,
-          "column": 10,
-          "frames": 104,
-          "fps": 24,
+          "rig": true,
+          "frames": 261,
+          "fps": 60,
           "looping": false
         },
         "form-to-default": {
-          "image": "claude-homewear-change.webp",
-          "row": 6,
-          "column": 3,
-          "frames": 99,
-          "fps": 24,
+          "rig": true,
+          "frames": 249,
+          "fps": 60,
           "looping": false
         }
       },
@@ -240,11 +234,9 @@
           "looping": false
         },
         "form-to-claude": {
-          "image": "claude-codex-change.webp",
-          "row": 0,
-          "column": 0,
-          "frames": 106,
-          "fps": 24,
+          "rig": true,
+          "frames": 266,
+          "fps": 60,
           "looping": false
         }
       },

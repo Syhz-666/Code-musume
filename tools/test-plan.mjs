@@ -161,7 +161,7 @@ const codexChange =
 const codexAssets =
   /^apps\/pet\/assets\/codex-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/codex\/art\/(gown|armlets|limbs|sleeves|veils)\.png$/;
 const claudeMotion =
-  /^art\/code-musume\/animation\/skeletal-lab\/claude\/(garment|performance|timeline)\.mjs$/;
+  /^art\/code-musume\/animation\/skeletal-lab\/(claude\/(garment|performance|timeline)|costume\/claude\/(entry|fitting|light|routes|stage|takes))\.mjs$/;
 const claudeAssets =
   /^apps\/pet\/assets\/claude-original\/musume\.json$|^art\/code-musume\/animation\/skeletal-lab\/claude\/art\/(cape|sleeves|turnaround)\.png$/;
 const localRules = [
@@ -197,7 +197,7 @@ const localRules = [
     "syntax homewear",
   ],
   [/^tests\/desktop\/specs\/[\w-]+\.mjs$/, "桌面测试脚本", "selection syntax"],
-  [/^art\/code-musume\/animation\/skeletal-lab\/.*\.html$/, "离线预览，按需人工复核", ""],
+  [/^art\/code-musume\/animation\/skeletal-lab\/.*\.(html|css)$/, "离线预览，按需人工复核", ""],
   [
     /^tools\/(check|test-plan(\.test)?|test-suites|desktop)\.mjs$|^tests\/desktop\/(wdio\.conf|attempt|helpers|diagnostics)\.mjs$/,
     "选测与桌面调度",

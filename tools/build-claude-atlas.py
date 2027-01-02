@@ -353,11 +353,9 @@ def inspect_sheet(clips, pages, neutral):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--install", action="store_true", help="update reference sheets and bundled costume changes")
+    cli.add_argument("--install", action="store_true", help="update the offline Claude reference archive")
     args = cli.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads((BUILTIN / "musume.json").read_text(encoding="utf-8"))
-    forms = {form["id"]: form for form in manifest["forms"]}
     neutral = neutral_cell()
     poses = {"claude": neutral}
     for form_id, page in {
@@ -423,8 +421,7 @@ def main():
         # Overlapping blue light and warm cloth can pick up green at the
         # resized, semitransparent edges. Keep the two shared poses byte-exact.
         selected[1:-1] = [despill_green(frame) for frame in selected[1:-1]]
-        page.add(path, selected)
-        forms[source]["clips"][f"form-to-{target}"] = changes[path]
+        page.add(f"{source}-to-{target}", selected)
 
     pages = [idle, thinking, work, reactions, rest, sleeping, home_change, codex_change]
     state_names = ("idle", "thinking", "working", "waiting-permission", "notification", "done", "error", "sleeping")
@@ -437,20 +434,19 @@ def main():
     # Keep the live rig and its fallback poses in the desktop manifest.
     reference = json.loads((ORIGINAL / "musume.json").read_text(encoding="utf-8"))
     reference["forms"][0].update(image=idle.filename, clips=clips)
+    reference["changes"] = changes
     for page in pages:
         page.save(OUTPUT)
     for name, data in (
-        ("musume.json", manifest), ("claude-original.json", reference), ("source-report.json", report),
+        ("claude-original.json", reference), ("source-report.json", report),
     ):
         (OUTPUT / name).write_text(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n",
         )
     if args.install:
         for page in pages:
-            folder = BUILTIN if page in (home_change, codex_change) else ORIGINAL
-            shutil.copyfile(OUTPUT / page.filename, folder / page.filename)
+            shutil.copyfile(OUTPUT / page.filename, ORIGINAL / page.filename)
         shutil.copyfile(OUTPUT / "claude-original.json", ORIGINAL / "musume.json")
-        shutil.copyfile(OUTPUT / "musume.json", BUILTIN / "musume.json")
 
 
 if __name__ == "__main__":

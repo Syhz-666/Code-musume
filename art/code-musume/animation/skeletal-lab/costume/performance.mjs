@@ -23,7 +23,7 @@ function retime(track, stamps) {
   );
 }
 
-function fingers(take, skin, source, from, to, timeline) {
+export function fingers(take, skin, source, from, to, timeline) {
   const src = `hand${from}`,
     dst = `hand${to}`;
   const reflect = from !== to;
@@ -59,7 +59,7 @@ const fore = (Math.atan2(27, 69) * 180) / Math.PI;
 const relaxed = [0, upper + 8.87, fore + 8.87, 22.16];
 // Angles in the local chest frame, down = zero. Wrist and carpus follow the
 // same forearm. The half-angle turns the seam without turning the fingers twice.
-function arm(take, side, keys) {
+export function arm(take, side, keys) {
   const s = side === ".r" ? -1 : 1;
   const poses = [[0, ...relaxed], ...keys, [take.duration, ...relaxed]];
   const clavicle = [],
@@ -129,7 +129,7 @@ function stance(take, keys) {
     }
   }
 }
-function spine(take, idle, keys) {
+export function spine(take, idle, keys) {
   // Pelvis offset, lean, throat, head, neck extension, lag of the locks,
   // optional roll of the right foot around its toes.
   const targets = [
@@ -170,7 +170,7 @@ function spine(take, idle, keys) {
   stance(take, keys);
 }
 
-function gesture(name, duration, source, beats) {
+export function gesture(name, duration, source, beats) {
   const take = {
     ...source,
     id: name,

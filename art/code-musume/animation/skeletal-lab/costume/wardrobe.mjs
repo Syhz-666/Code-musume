@@ -46,7 +46,7 @@ function sweep(t, start, crest, fade, end) {
 // the same contact. Ease back to the normal fitting as the silk settles.
 // The toes draw together just before entering the narrower toe box. Neither
 // this adjustment nor the garment registration changes the standing targets.
-function shoes(actor, slots) {
+export function shoes(actor, slots) {
   const { skeleton } = actor;
   const trousers = slots.get("pj.trousers");
   const pieces = [];
@@ -124,7 +124,7 @@ function shoes(actor, slots) {
   };
 }
 // The lifted wrist gathers a little of the hanging bell at the elbow.
-function tuck(actor, slot, side, amount) {
+export function tuck(actor, slot, side, amount) {
   if (!amount) return;
   const arm = actor.bone(`forearm${side}`),
     wrist = actor.bone(`wrist${side}`);
@@ -151,7 +151,7 @@ function tuck(actor, slot, side, amount) {
 // The clasp is lower than any of the eight working gestures. Fold the
 // sleeve lengthwise on the forearm rather than leaving two open bells
 // face-on at the waist. Row zero is also the seam of the inside lining.
-function clasp(actor, slots, side, strength) {
+export function clasp(actor, slots, side, strength) {
   const sign = side === ".r" ? -1 : 1;
   const arm = actor.bone(`forearm${side}`),
     wrist = actor.bone(`wrist${side}`);

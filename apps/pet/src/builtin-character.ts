@@ -1,7 +1,5 @@
 import versions from "../../../art/code-musume/animation/skeletal-lab/base/versions.json";
 import rigStillsUrl from "../assets/builtin/base-rig.png";
-import claudeCodexChangeUrl from "../assets/builtin/claude-codex-change.webp";
-import claudeHomewearChangeUrl from "../assets/builtin/claude-homewear-change.webp";
 import claudeUrl from "../assets/builtin/claude-rig.png";
 import codexUrl from "../assets/builtin/codex-rig.png";
 import homewearUrl from "../assets/builtin/homewear-rig.png";
@@ -20,7 +18,6 @@ export type Costume = {
   key: string;
   frames: number;
   fps: number;
-  recording: (Clip & { image: string }) | null;
 };
 
 export const builtinManifest = {
@@ -33,9 +30,7 @@ export const builtinManifest = {
     for (const [name, clip] of Object.entries(clips)) {
       if (!clip) continue;
       if ("rig" in clip) {
-        changes[name] = { key: name, frames: clip.frames, fps: clip.fps, recording: null };
-      } else if ("image" in clip && name.startsWith("form-to-")) {
-        changes[name] = { key: name, frames: clip.frames, fps: clip.fps, recording: clip };
+        changes[name] = { key: name, frames: clip.frames, fps: clip.fps };
       } else defined[name] = clip;
     }
     return { ...form, id, clips: defined, changes } as const;
@@ -57,8 +52,6 @@ export function builtinForm(id: string): CharacterForm {
 export function builtinAssetUrl(image: string) {
   if (image === "homewear-rig.png") return homewearUrl;
   if (image === "base-rig.png") return rigStillsUrl;
-  if (image === "claude-codex-change.webp") return claudeCodexChangeUrl;
-  if (image === "claude-homewear-change.webp") return claudeHomewearChangeUrl;
   if (image === "claude-rig.png") return claudeUrl;
   if (image === "codex-rig.png") return codexUrl;
   throw new Error("Unknown builtin atlas");

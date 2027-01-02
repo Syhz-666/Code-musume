@@ -15,14 +15,12 @@ declare module "virtual:rig-player" {
     skeleton: object;
   }
   export const RigPlayer: { createCharacter(data: unknown): Actor };
+  export type Camera = { x: number; y: number; zoom: number };
   export type ClipTimings = Record<string, { frames: number; fps: number }>;
   export const codexTimings: ClipTimings;
   export const claudeTimings: ClipTimings;
   export function poseView(canvas: HTMLCanvasElement): {
-    draw(
-      actor: Pick<Actor, "data" | "skeleton" | "images">,
-      camera: { x: number; y: number; zoom: number },
-    ): void;
+    draw(actor: Pick<Actor, "data" | "skeleton" | "images">, camera: Camera): void;
     dispose(): void;
   };
   export function makePlayer(actor: Actor): {
@@ -97,12 +95,16 @@ declare module "*/codex/performance.mjs" {
 }
 
 declare module "*/costume/stage.mjs" {
-  import type { Actor } from "virtual:rig-player";
+  import type { Actor, Camera } from "virtual:rig-player";
   export type Outfit = "default" | "codex";
   export type Orders = Record<Outfit, string[]>;
+  export type Art = Record<
+    "torso" | "pink" | "gown" | "armlets" | "sleeves" | "veils" | "limbs",
+    string
+  >;
   export function prepareCostume(
     data: unknown,
-    art: Record<"torso" | "pink" | "gown" | "armlets" | "sleeves" | "veils" | "limbs", string>,
+    art: Art,
     clips: Record<Outfit, { frames: number; fps: number }>,
     codexIdle: object,
   ): Orders;
@@ -110,9 +112,34 @@ declare module "*/costume/stage.mjs" {
     actor: Actor,
     orders: Orders,
     height: number,
-    draw: (outfit: Outfit, camera: { x: number; y: number; zoom: number }) => HTMLCanvasElement,
+    draw: (outfit: Outfit, camera: Camera) => HTMLCanvasElement,
   ): {
     canvas: HTMLCanvasElement;
     paint(target: Outfit, seconds: number, fx: boolean, idleTime: number): HTMLCanvasElement;
+  };
+}
+
+declare module "*/costume/claude/stage.mjs" {
+  import type { Art, Outfit } from "*/costume/stage.mjs";
+  import type { Actor, Camera, ClipTimings } from "virtual:rig-player";
+
+  type Dress = Outfit | "claude";
+  export function prepareRoute(
+    data: unknown,
+    art: Art & Record<"dress" | "linen" | "capes", string>,
+    options: {
+      from: Dress;
+      to: Dress;
+      clip: { frames: number; fps: number };
+      rests: { claude: object | undefined; codex: object | undefined };
+      timings: Record<"codex" | "claude", ClipTimings>;
+    },
+  ): (
+    actor: Actor,
+    height: number,
+    draw: (outfit: Dress, camera: Camera) => HTMLCanvasElement,
+  ) => {
+    canvas: HTMLCanvasElement;
+    paint(seconds: number, idleTime: number): HTMLCanvasElement;
   };
 }

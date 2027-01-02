@@ -97,7 +97,6 @@ type PendingForm = {
   controller: AbortController;
   change: Costume | null;
   stage: CostumeStage | null;
-  changeReady: boolean;
   ready: boolean;
   rig: Rig | null;
 };
@@ -105,7 +104,7 @@ let pendingForm: PendingForm | null = null;
 let switchScheduled = false;
 let costumeChange:
   | (Costume & {
-      stage: CostumeStage | null;
+      stage: CostumeStage;
       playback: CostumePlayback;
     })
   | null = null;
@@ -236,7 +235,7 @@ async function initPixi() {
   app = instance;
   app.canvas.classList.add("pixi-pet");
   app.canvas.addEventListener("webglcontextlost", switchToDomRenderer, { once: true });
-  // Compile the sprite program offscreen, before a recorded change is timed.
+  // Compile the fallback sprite program offscreen.
   sprite = new Sprite(Texture.WHITE);
   sprite.position.set(-2, -2);
   app.stage.addChild(sprite);
@@ -290,7 +289,6 @@ function syncCharacter(immediate: boolean) {
     controller: new AbortController(),
     change: immediate ? null : (form?.changes[key] ?? null),
     stage: null,
-    changeReady: false,
     ready: false,
     rig: null,
   };
@@ -298,10 +296,7 @@ function syncCharacter(immediate: boolean) {
   characterLoad = prepareForm(job);
 }
 function stopCostume() {
-  if (costumeChange?.stage) {
-    costumeChange.stage.canvas.remove();
-    transition.reset();
-  }
+  costumeChange?.stage.canvas.remove();
   costumeChange = null;
   if (rig) rig.canvas.hidden = false;
 }
@@ -347,20 +342,6 @@ async function prepareForm(job: PendingForm) {
   const { target, change, controller } = job;
   const { signal } = controller;
   const pages = async () => {
-    if (change?.recording) {
-      const { image } = change.recording;
-      await loadPage(image);
-      if (signal.aborted) return;
-      const texture = atlases.get(image)?.texture;
-      if (texture && app) {
-        try {
-          app.renderer.texture.initSource(texture.source);
-        } catch (error) {
-          switchToDomRenderer(error);
-        }
-      }
-      job.changeReady = true;
-    }
     await loadPage(target.image);
     if (signal.aborted || atlases.has(target.image)) return;
     const backup = builtinForm(target.id === "default" ? "base-rig" : "default");
@@ -383,7 +364,7 @@ async function prepareForm(job: PendingForm) {
   };
   await Promise.all([pages(), prepareRig()]);
   if (pendingForm !== job) return;
-  if (job.change && !job.change.recording) {
+  if (job.change) {
     // Both views must be ready before the first sample. An interrupted
     // preparation leaves the live player and its shared textures alone.
     if (rig && job.rig) {
@@ -396,7 +377,6 @@ async function prepareForm(job: PendingForm) {
     }
     if (pendingForm !== job) return;
     if (!job.stage) job.change = null;
-    job.changeReady = true;
   }
   job.ready = true;
   if (!job.change) activateForm(job);
@@ -407,7 +387,7 @@ async function prepareForm(job: PendingForm) {
 }
 
 function activateForm(job: PendingForm) {
-  if (!costumeChange) transition.reset();
+  transition.reset();
   stopCostume();
   clearFrames();
   rig?.dispose();
@@ -593,8 +573,8 @@ function reportFrame(
 }
 function scheduleCostume() {
   const job = pendingForm;
-  if (!job?.changeReady || !job.change || switchScheduled || transition.active) return;
-  const change = job.change;
+  if (!job?.stage || !job.change || switchScheduled) return;
+  const { change, stage } = job;
   switchScheduled = true;
   requestAnimationFrame(() => {
     switchScheduled = false;
@@ -606,18 +586,17 @@ function scheduleCostume() {
       job.target.id !== visualTarget.formId
     )
       return;
-    if (job.stage || (change.recording && atlases.has(change.recording.image))) {
-      if (rig) rig.canvas.hidden = true;
-      if (job.stage) stageNode.appendChild(job.stage.canvas);
+    if (!rig) {
+      activateForm(job);
+    } else {
+      rig.canvas.hidden = true;
+      stageNode.appendChild(stage.canvas);
       costumeChange = {
         ...change,
-        stage: job.stage,
+        stage,
         playback: new CostumePlayback(performance.now(), change.frames, change.fps),
       };
-    } else if (job.ready) {
-      // A missing recording must not disable the destination rig.
-      activateForm(job);
-    } else return;
+    }
     draw();
     renderPixi();
     wakeDOM();
@@ -626,8 +605,7 @@ function scheduleCostume() {
 function finishCostume(job: PendingForm, returning: boolean) {
   if (returning) {
     cancelPreparation();
-    if (job.stage) rig?.resume(elapsed);
-    else rig?.reset();
+    rig?.resume(elapsed);
   } else activateForm(job);
   syncCharacter(false);
 }
@@ -658,7 +636,7 @@ function draw() {
   if (changeSample?.done && pendingForm && (returning || pendingForm.ready)) {
     finishCostume(pendingForm, returning);
   }
-  if (costumeChange?.stage && pendingForm && changeSample) {
+  if (costumeChange && pendingForm && changeSample) {
     try {
       const { key, frames, fps, stage, playback } = costumeChange;
       const { index } = changeSample;
@@ -698,13 +676,6 @@ function draw() {
         !pendingForm && manualPreviewActive(),
       );
       const atNeutral = preparingCostume && sample.ready;
-      transition.bridgeRig(
-        rig.canvas,
-        form,
-        elapsed,
-        atNeutral && !!pendingForm?.change?.recording,
-      );
-      rig.canvas.style.visibility = transition.active ? "hidden" : "visible";
       if (sprite) sprite.visible = false;
       const ds = stageNode.querySelector<HTMLElement>(".dom-sprite");
       if (ds) ds.style.display = "none";
@@ -736,30 +707,21 @@ function draw() {
       transition.reset();
     }
   }
-  const paintedForm =
-    costumeChange || atlases.has(form.image)
-      ? form
-      : builtinManifest.forms.find((item) => atlases.has(item.image));
+  const paintedForm = atlases.has(form.image)
+    ? form
+    : builtinManifest.forms.find((item) => atlases.has(item.image));
   if (!paintedForm) return;
-  const segment = costumeChange?.key ?? (pendingForm ? "idle" : state);
-  const clip = costumeChange?.recording ?? paintedForm.clips[segment];
+  const segment = pendingForm ? "idle" : state;
+  const clip = paintedForm.clips[segment];
   if (!clip) return;
-  const index = costumeChange && changeSample ? changeSample.index : 0;
+  const index = 0;
   const imageName = clip.image ?? paintedForm.image;
   const atlas = atlases.get(imageName);
   if (!atlas) return;
-  transition.paint(
-    atlas.image,
-    paintedForm,
-    clip,
-    index,
-    `${imageName}:${segment}`,
-    elapsed,
-    costumeChange || preparingCostume ? 80 : 180,
-  );
-  poseReady = !costumeChange && paintedForm.id === form.id;
+  transition.paint(atlas.image, paintedForm, clip, index, `${imageName}:${segment}`, elapsed);
+  poseReady = paintedForm.id === form.id;
   const position = spriteFramePosition(paintedForm.columns, clip, index);
-  const phase = costumeChange ? "costume" : "still";
+  const phase = "still";
   Object.assign(hostNode.dataset, {
     clip: state,
     frame: String(index),
@@ -819,7 +781,6 @@ function draw() {
       sprite.height = (144 * paintedForm.cellHeight) / paintedForm.cellWidth;
     }
   }
-  costumeChange?.playback.markPresented(index);
   if (preparingCostume) scheduleCostume();
   reportFrame(index, clip.frames, clip.fps, state, segment, phase);
   if (app) app.ticker.maxFPS = displayFPS();
@@ -831,7 +792,9 @@ async function main() {
   const domTick = () => {
     if (!visible) return;
     draw();
-    domTimer = setTimeout(domTick, 1000 / displayFPS());
+    // The cost of compositing two outfits is part of this frame's budget.
+    const spent = costumeChange ? performance.now() - elapsed : 0;
+    domTimer = setTimeout(domTick, Math.max(0, 1000 / displayFPS() - spent));
   };
   wakeDOM = () => {
     if (!visible || renderer !== "dom") return;

@@ -14,7 +14,7 @@ const sky = "#88dcff",
 const colors = [ice, mint, sky, "#ffffff", blush];
 const windowAt = (time, a, b, c, d) => smooth(a, b, time) * smooth(d, c, time);
 
-function light(g, x, y, rx, ry, color, strength) {
+export function light(g, x, y, rx, ry, color, strength) {
   // The desktop camera ends at model row 759. Roll off inside that line,
   // especially when the lowest halo brushes the soles on a dark desktop.
   ry = Math.min(ry, 755 - y);
@@ -32,7 +32,7 @@ function light(g, x, y, rx, ry, color, strength) {
   g.restore();
 }
 
-function star(g, x, y, size, angle, color) {
+export function star(g, x, y, size, angle, color) {
   g.save();
   g.translate(x, y);
   g.rotate(angle);
